@@ -12,17 +12,21 @@ import androidx.compose.ui.graphics.Color
 
 /** Монохромная палитра SCGO: только чёрный, белый и оттенки серого. */
 object ScgoColors {
-    val Bg0 = Color(0xFF000000)
-    val Bg1 = Color(0xFF060607)
-    /** Тёмно-серый «графит» вместо прежних фиолетового и синего. */
-    val Violet = Color(0xFF7C7C82)
+    val Bg0 = Color(0xFF0E0E10)
+    val Bg1 = Color(0xFF131315)
+    /** Плоские поверхности: карточки и вложенные элементы. Никаких градиентов и свечения. */
+    val Surface = Color(0xFF1A1A1D)
+    val Surface2 = Color(0xFF26262A)
+    val Selected = Color(0xFF34343A)
+    val Divider = Color(0xFF2E2E33)
+    val Violet = Color(0xFF8A8A92)
     val Blue = Color(0xFF3E3E44)
     /** Раньше настраивался; теперь акцент всегда белый. Поле оставлено для совместимости. */
     var accent by mutableStateOf(Color.White)
     val Cyan: Color get() = Color.White
     val TextPrimary = Color(0xFFFFFFFF)
-    val TextSecondary = Color(0xFFC9C9CE)
-    val TextDim = Color(0xFF8E8E93)
+    val TextSecondary = Color(0xFFB4B4BA)
+    val TextDim = Color(0xFF85858C)
     val Success = Color(0xFFFFFFFF)
     val Danger = Color(0xFFD0D0D5)
     val Amber = Color(0xFFE4E4E8)
