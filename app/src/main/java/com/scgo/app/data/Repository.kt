@@ -74,6 +74,10 @@ class ScheduleRepository(
         }
 
     fun observeBells(): Flow<List<BellEntity>> = db.bells().observeAll()
+    /** Дни, на которые у источника есть уроки (с даты [from]) — по ним определяются каникулы. */
+    suspend fun lessonDays(origin: String, from: LocalDate): Set<LocalDate> =
+        db.lessons().fromDay(origin, from.toEpochDay()).mapNotNull { it.epochDay }.map { LocalDate.ofEpochDay(it) }.toSet()
+
     suspend fun loadBells(): List<BellEntity> = db.bells().getAll().ifEmpty { defaultBells() }
 
     private fun LessonEntity.toDomain(bells: Map<Int, BellEntity>): Lesson {
