@@ -21,6 +21,8 @@ data class Lesson(
     val teacher: String,
     val startMin: Int,
     val endMin: Int,
+    /** Урок добавлен вручную поверх расписания дневника. */
+    val manual: Boolean = false,
 )
 
 data class AppSettings(
