@@ -100,7 +100,7 @@ fun WeekTable(
                         Modifier.weight(1f).padding(2.dp).heightIn(min = 54.dp).fillMaxHeight().clip(shape)
                             .background(if (l != null) subjectColor(l.subject).copy(alpha = 0.18f) else ScgoColors.Surface)
                             .let { m -> if (live) m.border(1.dp, Color.White, shape) else m }
-                            .let { m -> if (l != null) m.clickable(shape = shape) { if (custom) onEdit(l) else details = l } else m }
+                            .let { m -> if (l != null) m.clickable(shape = shape) { if (custom || l.manual) onEdit(l) else details = l } else m }
                             .padding(4.dp),
                         contentAlignment = Alignment.Center,
                     ) {

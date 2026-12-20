@@ -194,7 +194,7 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
                 WeekTable(shown, weekState.second, today, nowMin, custom) { editing = Editing(it) }
             }
         }
-        if (custom) {
+        if (settings.source != Source.NONE) {
             Box(
                 Modifier.align(Alignment.BottomEnd).padding(20.dp).size(58.dp).clip(CircleShape)
                     .background(Color.White)
@@ -206,10 +206,13 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
 
     editing?.let { e ->
         LessonDialog(
-            initial = e.lesson, defaultDay = selected.dayOfWeek.value, allowedDays = (1..7).toList(),
+            initial = e.lesson, defaultDay = selected.dayOfWeek.value,
+            allowedDays = if (custom) (1..7).toList() else listOf(selected.dayOfWeek.value),
             onDismiss = { editing = null },
             onSave = { days2, n, subj, room, teacher ->
-                vm.saveLesson(e.lesson?.id ?: 0L, days2, n, subj, room, teacher); editing = null
+                if (custom) vm.saveLesson(e.lesson?.id ?: 0L, days2, n, subj, room, teacher)
+                else vm.saveExtraLesson(e.lesson?.id ?: 0L, selected, n, subj, room, teacher)
+                editing = null
             },
             onDelete = e.lesson?.let { l -> { vm.deleteLesson(l.id); editing = null } },
         )
@@ -243,7 +246,7 @@ private fun DayContent(
                         )
                     }
                     val isNow = date == today && nowMin >= l.startMin && nowMin < l.endMin
-                    LessonRow(l, lessons, isNow, if (custom) ({ onEdit(l) }) else null)
+                    LessonRow(l, lessons, isNow, if (custom || l.manual) ({ onEdit(l) }) else null)
                 }
             }
         }
@@ -318,7 +321,7 @@ private fun LessonDialog(
                     Text("$number", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp), textAlign = TextAlign.Center)
                     Icon(Icons.Rounded.Add, "Больше", tint = ScgoColors.Cyan, modifier = Modifier.size(36.dp).clip(CircleShape).clickable(shape = CircleShape) { if (number < 12) number++ }.padding(6.dp))
                 }
-                if (initial == null) {
+                if (initial == null && allowedDays.size > 1) {
                     Text("Дни недели", color = ScgoColors.TextSecondary, fontSize = 13.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         allowedDays.forEach { d ->
