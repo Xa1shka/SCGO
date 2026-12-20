@@ -43,4 +43,6 @@ data class AppSettings(
     val digestOn: Boolean = false,
     /** Индивидуальные цвета предметов: ключ — название в нижнем регистре. */
     val subjectColors: Map<String, Int> = emptyMap(),
+    /** Новогоднее оформление (снег, гирлянда, отсчёт) в сезон. */
+    val newYearOn: Boolean = true,
 )
