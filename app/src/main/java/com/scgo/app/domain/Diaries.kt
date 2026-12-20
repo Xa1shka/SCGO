@@ -17,8 +17,7 @@ data class Diary(
 object DiaryCatalog {
     val all: List<Diary> = listOf(
         Diary("sgo", "Сетевой Город. Образование", "Электронный дневник в большинстве регионов России", DiaryStatus.READY, tab = 1),
-        Diary("mosh", "Моя школа (school.mos.ru)", "Московская электронная школа", DiaryStatus.BETA, "https://school.mos.ru", 0),
-        Diary("fgis", "ФГИС «Моя школа»", "Федеральный портал myschool.edu.ru", DiaryStatus.SOON, "https://myschool.edu.ru"),
+        Diary("mosh", "Моя школа", "Электронный дневник «Моя школа». Сейчас вход работает через school.mos.ru (Москва); остальные регионы — в разработке", DiaryStatus.BETA, "https://myschool.edu.ru", 0),
         Diary("eljur", "ЭлЖур", "Электронный журнал eljur.ru", DiaryStatus.SOON, "https://eljur.ru"),
         Diary("dnevnik", "Дневник.ру", "Электронный дневник dnevnik.ru", DiaryStatus.SOON, "https://dnevnik.ru"),
     )
