@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.scgo.app.data.net.DnevnikRuClient
 import com.scgo.app.data.net.NsSchool
 import com.scgo.app.domain.DiaryCatalog
 import com.scgo.app.domain.Regions
@@ -117,8 +118,8 @@ fun ConnectScreen(vm: ScgoViewModel, initialPage: Int, onClose: () -> Unit) {
     var page by rememberSaveable { mutableIntStateOf(initialPage) }
     Column(Modifier.fillMaxSize()) {
         TopBar("Подключение дневника", onClose)
-        SegmentedSwitch(listOf("Моя школа", "NetSchool", "Другие"), page) {
-            if (it != page) { vm.resetConnect(); page = it }
+        SegmentedSwitch(listOf("Моя школа", "NetSchool", "Другие"), minOf(page, 2)) {
+            if (it != minOf(page, 2)) { vm.resetConnect(); page = it }
         }
         Gap(10.dp)
         AnimatedContent(
@@ -134,6 +135,8 @@ fun ConnectScreen(vm: ScgoViewModel, initialPage: Int, onClose: () -> Unit) {
             when (p) {
                 0 -> MoshContent(vm, onClose)
                 1 -> NetSchoolContent(vm, onClose)
+                3 -> EljurContent(vm, onClose)
+                4 -> DnevnikContent(vm, onClose)
                 else -> DiariesContent { vm.resetConnect(); page = it }
             }
         }
@@ -330,6 +333,104 @@ private fun MoshContent(vm: ScgoViewModel, onClose: () -> Unit) {
                     vm.connectMosh(cookies, onClose)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EljurContent(vm: ScgoViewModel, onClose: () -> Unit) {
+    val state by vm.connect.collectAsStateWithLifecycle()
+    var school by rememberSaveable { mutableStateOf("") }
+    var user by remember { mutableStateOf("") }
+    var pass by remember { mutableStateOf("") }
+    val loading = state is ConnectState.Loading
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text("ЭлЖур", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("Экспериментально", color = ScgoColors.Amber, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+            Text(
+                "Введите адрес вашего журнала — тот, что открывается в браузере, например school123.eljur.ru, — и логин с паролем от ЭлЖур.",
+                color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp),
+            )
+            ScgoField(school, { school = it; vm.resetConnect() }, "Адрес школы (school123.eljur.ru)", keyboard = KeyboardType.Uri)
+            Gap(8.dp)
+            ScgoField(user, { user = it }, "Логин")
+            Gap(8.dp)
+            ScgoField(pass, { pass = it }, "Пароль", password = true)
+            Gap(12.dp)
+            GradientButton(
+                if (loading) "Подключение…" else "Подключить",
+                Modifier.fillMaxWidth(),
+                enabled = !loading && school.isNotBlank() && user.isNotBlank() && pass.isNotEmpty(),
+            ) { vm.connectEljur(school, user, pass, onClose) }
+            Gap(6.dp)
+            Text(
+                "Логин и пароль хранятся только на телефоне в зашифрованном виде и отправляются только в ЭлЖур.",
+                color = ScgoColors.TextDim, fontSize = 12.sp,
+            )
+        }
+        if (loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ScgoColors.Cyan) }
+        ErrorText(state)
+        Gap(20.dp)
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun DnevnikContent(vm: ScgoViewModel, onClose: () -> Unit) {
+    val state by vm.connect.collectAsStateWithLifecycle()
+    val loading = state is ConnectState.Loading
+    val webViewRef = remember { arrayOfNulls<WebView>(1) }
+    var finished by remember { mutableStateOf(false) }
+
+    BackHandler {
+        val w = webViewRef[0]
+        if (w != null && w.canGoBack()) w.goBack() else onClose()
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Text("Экспериментально", color = ScgoColors.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Войдите на официальной странице Дневник.ру ниже (в том числе через Госуслуги). SCGO не видит ваш пароль: " +
+                    "после входа приложение получит только токен доступа и закроет экран само.",
+                color = ScgoColors.TextSecondary, fontSize = 13.sp,
+            )
+        }
+        Gap(8.dp)
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp))) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        fun grab(url: String?): Boolean {
+                            val t = DnevnikRuClient.tokenFromUrl(url) ?: return false
+                            if (!finished) { finished = true; vm.connectDnevnik(t, onClose) }
+                            return true
+                        }
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean =
+                                grab(request?.url?.toString())
+                            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { grab(url) }
+                            override fun onPageFinished(view: WebView?, url: String?) { grab(url) }
+                        }
+                        loadUrl(DnevnikRuClient.loginUrl)
+                        webViewRef[0] = this
+                    }
+                },
+                onRelease = { it.destroy(); webViewRef[0] = null },
+            )
+        }
+        Column(Modifier.padding(16.dp)) {
+            if (loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ScgoColors.Cyan) }
+            ErrorText(state)
+            Gap(6.dp)
+            GhostButton("Отмена", Modifier.fillMaxWidth(), onClick = onClose)
         }
     }
 }

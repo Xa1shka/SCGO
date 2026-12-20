@@ -18,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,7 +44,6 @@ import com.scgo.app.ui.theme.GlassCard
 import com.scgo.app.ui.theme.Pill
 import com.scgo.app.ui.theme.ProgressBar
 import com.scgo.app.ui.theme.ScgoColors
-import com.scgo.app.ui.theme.ScgoLogo
 import com.scgo.app.ui.theme.ScgoFonts
 import com.scgo.app.ui.theme.SectionTitle
 import java.time.LocalDate
@@ -105,7 +106,10 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
 @Composable
 private fun Header(today: LocalDate) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        ScgoLogo(size = 20)
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(com.scgo.app.R.drawable.scgo_logo), "SCGO",
+            Modifier.size(34.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)),
+        )
         Box(Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.End) {
             Text(

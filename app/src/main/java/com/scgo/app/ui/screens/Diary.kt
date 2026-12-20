@@ -75,7 +75,7 @@ fun DiaryScreen(vm: ScgoViewModel, s: AppSettings) {
                 Text("Дневник не подключён", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(6.dp)
                 Text(
-                    "Подключите NetSchool или «Мою школу» в Настройках — здесь появятся домашние задания, оценки и учителя.",
+                    "Подключите дневник (NetSchool, «Моя школа», ЭлЖур или Дневник.ру) в Настройках — здесь появятся домашние задания, оценки и учителя.",
                     color = ScgoColors.TextSecondary, fontSize = 13.sp,
                 )
             }

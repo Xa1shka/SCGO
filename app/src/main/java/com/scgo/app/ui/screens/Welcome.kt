@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -25,18 +26,18 @@ import com.scgo.app.R
 import com.scgo.app.ui.theme.Gap
 import com.scgo.app.ui.theme.GlassCard
 import com.scgo.app.ui.theme.ScgoColors
-import com.scgo.app.ui.theme.ScgoLogo
 
 @Composable
-fun WelcomeScreen(onNetSchool: () -> Unit, onMosh: () -> Unit, onCustom: () -> Unit) {
+fun WelcomeScreen(onNetSchool: () -> Unit, onMosh: () -> Unit, onEljur: () -> Unit, onDnevnik: () -> Unit, onCustom: () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Gap(20.dp)
-        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(130.dp))
-        Gap(6.dp)
-        ScgoLogo(size = 44)
+        Image(
+            painterResource(R.drawable.scgo_logo), "SCGO",
+            Modifier.size(150.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(34.dp)),
+        )
         Gap(10.dp)
         Text(
             "РАСПИСАНИЕ · ЗВОНКИ · ПЕРЕМЕНЫ",
@@ -47,7 +48,9 @@ fun WelcomeScreen(onNetSchool: () -> Unit, onMosh: () -> Unit, onCustom: () -> U
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             OptionCard("01", "NetSchool", "Подключить «Сетевой город. Образование» по логину и паролю", onNetSchool)
             OptionCard("02", "Моя школа", "Войти через официальный сайт «Моей школы» (экспериментально)", onMosh)
-            OptionCard("03", "Моё расписание", "Без электронного дневника: создайте расписание вручную", onCustom)
+            OptionCard("03", "ЭлЖур", "Войти по логину и паролю от eljur.ru (экспериментально)", onEljur)
+            OptionCard("04", "Дневник.ру", "Войти через официальную страницу dnevnik.ru (экспериментально)", onDnevnik)
+            OptionCard("05", "Моё расписание", "Без электронного дневника: создайте расписание вручную", onCustom)
         }
         Gap(22.dp)
         Text(

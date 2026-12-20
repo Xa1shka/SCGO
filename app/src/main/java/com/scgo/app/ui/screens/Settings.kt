@@ -43,7 +43,7 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     vm: ScgoViewModel, s: AppSettings,
-    onNetSchool: () -> Unit, onMosh: () -> Unit, onCustom: () -> Unit, onBells: () -> Unit,
+    onNetSchool: () -> Unit, onMosh: () -> Unit, onEljur: () -> Unit, onDnevnik: () -> Unit, onCustom: () -> Unit, onBells: () -> Unit,
 ) {
     val syncing by vm.syncing.collectAsStateWithLifecycle()
     val syncMsg by vm.syncMessage.collectAsStateWithLifecycle()
@@ -74,7 +74,12 @@ fun SettingsScreen(
             }
             Gap(14.dp)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (s.source == Source.NETSCHOOL) GhostButton("Сменить аккаунт NetSchool", Modifier.fillMaxWidth(), onClick = onNetSchool)
+                when (s.source) {
+                    Source.NETSCHOOL -> GhostButton("Сменить аккаунт NetSchool", Modifier.fillMaxWidth(), onClick = onNetSchool)
+                    Source.ELJUR -> GhostButton("Сменить аккаунт ЭлЖур", Modifier.fillMaxWidth(), onClick = onEljur)
+                    Source.DNEVNIK -> GhostButton("Войти в Дневник.ру заново", Modifier.fillMaxWidth(), onClick = onDnevnik)
+                    else -> {}
+                }
                 if (s.source != Source.CUSTOM) {
                     GhostButton("Перейти на «Моё расписание»", Modifier.fillMaxWidth(), onClick = onCustom)
                 }
@@ -93,10 +98,12 @@ fun SettingsScreen(
             )
             DiaryCatalog.all.forEach { d ->
                 Gap(12.dp)
-                val active = (d.tab == 1 && s.source == Source.NETSCHOOL) || (d.tab == 0 && s.source == Source.MOSH)
+                val active = d.source != null && d.source == s.source
                 val open: (() -> Unit)? = when (d.tab) {
                     1 -> onNetSchool
                     0 -> onMosh
+                    3 -> onEljur
+                    4 -> onDnevnik
                     else -> null
                 }
                 Row(
@@ -155,7 +162,7 @@ fun SettingsScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Новогоднее настроение", color = ScgoColors.TextPrimary, fontSize = 15.sp)
-                    Text("Снег, гирлянда и отсчёт до Нового года (декабрь — середина января)", color = ScgoColors.TextDim, fontSize = 12.sp)
+                    Text("Снег на всех экранах. Отсчёт до Нового года на главной — в декабре и первой половине января", color = ScgoColors.TextDim, fontSize = 12.sp)
                 }
                 Switch(
                     checked = s.newYearOn, onCheckedChange = { vm.setNewYear(it) },
