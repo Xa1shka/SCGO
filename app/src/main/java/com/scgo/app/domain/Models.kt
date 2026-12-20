@@ -49,4 +49,6 @@ data class AppSettings(
     val newYearOn: Boolean = true,
     /** Режим разработчика: диагностика и служебные действия в настройках. */
     val devMode: Boolean = false,
+    /** Язык интерфейса (код). Пока доступен только RU. */
+    val language: String = "RU",
 )
