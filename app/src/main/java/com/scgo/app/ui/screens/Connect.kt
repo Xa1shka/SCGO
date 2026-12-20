@@ -7,7 +7,7 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
+import com.scgo.app.ui.theme.ScgoEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -80,7 +80,7 @@ fun TopBar(title: String, onBack: () -> Unit) {
             Icons.AutoMirrored.Rounded.ArrowBack, "Назад", tint = ScgoColors.TextPrimary,
             modifier = Modifier.size(44.dp).clip(CircleShape).clickable(shape = CircleShape, onClick = onBack).padding(10.dp),
         )
-        Text(title, color = ScgoColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+        Text(title, color = ScgoColors.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -97,15 +97,15 @@ private fun SegmentedSwitch(options: List<String>, selected: Int, onSelect: (Int
     val shape = RoundedCornerShape(50)
     BoxWithConstraints(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(shape).background(ScgoColors.Surface)) {
         val itemW = maxWidth / options.size
-        val x by animateDpAsState(itemW * selected, tween(300, easing = FastOutSlowInEasing), label = "segX")
-        Box(Modifier.offset(x = x).width(itemW).height(44.dp).padding(4.dp).clip(shape).background(ScgoColors.Selected))
-        Row(Modifier.fillMaxWidth().height(44.dp)) {
+        val x by animateDpAsState(itemW * selected, tween(300, easing = ScgoEasing), label = "segX")
+        Box(Modifier.offset(x = x).width(itemW).height(48.dp).padding(4.dp).clip(shape).background(ScgoColors.Selected))
+        Row(Modifier.fillMaxWidth().height(48.dp)) {
             options.forEachIndexed { i, title ->
                 val tint by animateColorAsState(if (i == selected) Color.White else ScgoColors.TextDim, tween(220), label = "segTint")
                 Box(
                     Modifier.weight(1f).fillMaxHeight().clickable(shape = shape) { onSelect(i) },
                     contentAlignment = Alignment.Center,
-                ) { Text(title, color = tint, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
+                ) { Text(title, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, maxLines = 1) }
             }
         }
     }
@@ -126,8 +126,8 @@ fun ConnectScreen(vm: ScgoViewModel, initialPage: Int, onClose: () -> Unit) {
             modifier = Modifier.weight(1f).fillMaxWidth(),
             transitionSpec = {
                 val dir = if (targetState > initialState) 1 else -1
-                (fadeIn(tween(260, delayMillis = 40)) + slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> dir * w / 5 }) togetherWith
-                    (fadeOut(tween(140)) + slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> -dir * w / 6 })
+                (fadeIn(tween(260, delayMillis = 40)) + slideInHorizontally(tween(320, easing = ScgoEasing)) { w -> dir * w / 5 }) togetherWith
+                    (fadeOut(tween(140)) + slideOutHorizontally(tween(320, easing = ScgoEasing)) { w -> -dir * w / 6 })
             },
             label = "connectPage",
         ) { p ->

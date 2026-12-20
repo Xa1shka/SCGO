@@ -60,7 +60,7 @@ fun StatsScreen(vm: ScgoViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Статистика", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Статистика", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
         SectionTitle("Сегодня")
         GlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -160,7 +160,7 @@ fun StatsScreen(vm: ScgoViewModel) {
 @Composable
 private fun Big(value: String, label: String) {
     Column {
-        Text(value, color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(value, color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
         Text(label, color = ScgoColors.TextSecondary, fontSize = 12.sp)
     }
 }

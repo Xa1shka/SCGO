@@ -45,7 +45,7 @@ fun WidgetsScreen(s: AppSettings) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Виджеты", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Виджеты", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
         GlassCard(Modifier.fillMaxWidth()) {
             Text("Как это работает", color = ScgoColors.Cyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Gap(4.dp)

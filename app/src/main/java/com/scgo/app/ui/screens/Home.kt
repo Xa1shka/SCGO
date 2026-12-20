@@ -35,7 +35,6 @@ import com.scgo.app.domain.fmtSec
 import com.scgo.app.domain.weekdayName
 import com.scgo.app.ui.ScgoViewModel
 import com.scgo.app.ui.theme.CountdownRing
-import com.scgo.app.ui.theme.Garland
 import com.scgo.app.ui.theme.NewYearCard
 import com.scgo.app.ui.theme.isNewYearSeason
 import com.scgo.app.ui.theme.Gap
@@ -44,6 +43,7 @@ import com.scgo.app.ui.theme.Pill
 import com.scgo.app.ui.theme.ProgressBar
 import com.scgo.app.ui.theme.ScgoColors
 import com.scgo.app.ui.theme.ScgoLogo
+import com.scgo.app.ui.theme.ScgoFonts
 import com.scgo.app.ui.theme.SectionTitle
 import java.time.LocalDate
 
@@ -59,7 +59,6 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         val festive = settings.newYearOn && isNewYearSeason(today)
-        if (festive) Garland()
         Header(today)
         if (festive) {
             val now by vm.now.collectAsStateWithLifecycle()
@@ -131,7 +130,7 @@ private fun Hero(
     status: String, range: String, title: String, subtitle: String,
     caption: String, secLeft: Int, progress: Float, footer: String,
 ) {
-    GlassCard(Modifier.fillMaxWidth(), corner = 28.dp, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp)) {
+    GlassCard(Modifier.fillMaxWidth(), corner = 32.dp, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Pill(status, ScgoColors.TextPrimary)
             Box(Modifier.weight(1f))
@@ -151,7 +150,8 @@ private fun Hero(
                     Gap(4.dp)
                     Text(
                         fmtSec(secLeft), color = ScgoColors.TextPrimary,
-                        style = TextStyle(fontSize = 44.sp, fontWeight = FontWeight.Light, fontFeatureSettings = "tnum"),
+                        fontFamily = ScgoFonts.pixel,
+                        style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Normal),
                     )
                 }
             }
@@ -186,7 +186,7 @@ private fun NextCard(label: String, l: Lesson, secTo: Int) {
 
 @Composable
 private fun InfoCard(title: String, text: String) {
-    GlassCard(Modifier.fillMaxWidth(), corner = 28.dp) {
+    GlassCard(Modifier.fillMaxWidth(), corner = 32.dp) {
         Text(title, color = ScgoColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         Gap(4.dp)
         Text(text, color = ScgoColors.TextDim, fontSize = 14.sp)
@@ -195,7 +195,7 @@ private fun InfoCard(title: String, text: String) {
 
 @Composable
 private fun FinishedCard(snap: DaySnapshot) {
-    GlassCard(Modifier.fillMaxWidth(), corner = 28.dp, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp)) {
+    GlassCard(Modifier.fillMaxWidth(), corner = 32.dp, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp)) {
         Pill("День завершён", ScgoColors.TextPrimary)
         Gap(16.dp)
         Text("Уроки закончились", color = ScgoColors.TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, lineHeight = 34.sp)

@@ -2,7 +2,7 @@ package com.scgo.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
+import com.scgo.app.ui.theme.ScgoEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -112,7 +112,7 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Расписание", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text("Расписание", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
                     Text(
                         "${weekdayName(selected).replaceFirstChar { it.uppercase() }}, ${dateLong(selected)}",
                         color = ScgoColors.TextSecondary, fontSize = 14.sp,
@@ -159,9 +159,9 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
                     contentKey = { it.first },
                     transitionSpec = {
                         val dir = if (targetState.first >= initialState.first) 1 else -1
-                        (fadeIn(tween(260, delayMillis = 40, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> dir * w / 4 }) togetherWith
-                            (fadeOut(tween(140)) + slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> -dir * w / 6 })
+                        (fadeIn(tween(260, delayMillis = 40, easing = ScgoEasing)) +
+                            slideInHorizontally(tween(320, easing = ScgoEasing)) { w -> dir * w / 4 }) togetherWith
+                            (fadeOut(tween(140)) + slideOutHorizontally(tween(320, easing = ScgoEasing)) { w -> -dir * w / 6 })
                     },
                     label = "day",
                 ) { (date, list) ->
@@ -227,7 +227,7 @@ private fun DayContent(
 
 @Composable
 private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(22.dp)
     val chipBg by animateColorAsState(if (selected) ScgoColors.Selected else ScgoColors.Surface, tween(240), label = "chip")
     Column(
         modifier.clip(shape)
@@ -235,15 +235,15 @@ private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, modifier:
             .clickable(shape = shape, onClick = onClick).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(weekdayShort(d.dayOfWeek.value), fontSize = 12.sp, color = if (selected) Color.White else ScgoColors.TextSecondary)
-        Text("${d.dayOfMonth}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (isToday) ScgoColors.Cyan else ScgoColors.TextPrimary)
+        Text(weekdayShort(d.dayOfWeek.value), fontSize = 12.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, color = if (selected) Color.White else ScgoColors.TextSecondary)
+        Text("${d.dayOfMonth}", fontSize = 16.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, fontWeight = FontWeight.Normal, color = if (isToday) ScgoColors.Cyan else ScgoColors.TextPrimary)
     }
 }
 
 @Composable
 private fun LessonRow(l: Lesson, isNow: Boolean, onClick: (() -> Unit)?) {
     val color = subjectColor(l.subject)
-    GlassCard(Modifier.fillMaxWidth(), corner = 18.dp, onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), highlight = if (isNow) color else null) {
+    GlassCard(Modifier.fillMaxWidth(), corner = 24.dp, onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), highlight = if (isNow) color else null) {
         Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.width(52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(fmtHm(l.startMin), color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -280,6 +280,7 @@ private fun LessonDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF0C0C0E),
+        shape = RoundedCornerShape(32.dp),
         title = { Text(if (initial == null) "Новый урок" else "Урок", color = ScgoColors.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

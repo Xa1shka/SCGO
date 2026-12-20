@@ -51,7 +51,7 @@ fun SettingsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Настройки", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Настройки", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
 
         SectionTitle("Аккаунт и школа")
         GlassCard(Modifier.fillMaxWidth()) {

@@ -41,7 +41,7 @@ fun WelcomeScreen(onNetSchool: () -> Unit, onMosh: () -> Unit, onCustom: () -> U
         Text(
             "РАСПИСАНИЕ · ЗВОНКИ · ПЕРЕМЕНЫ",
             color = ScgoColors.TextDim, fontSize = 10.sp, letterSpacing = 2.6.sp,
-            fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center,
+            fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, textAlign = TextAlign.Center,
         )
         Gap(38.dp)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -61,9 +61,9 @@ fun WelcomeScreen(onNetSchool: () -> Unit, onMosh: () -> Unit, onCustom: () -> U
 private fun OptionCard(index: String, title: String, desc: String, onClick: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(index, color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = FontFamily.Monospace, letterSpacing = 1.6.sp, modifier = Modifier.width(34.dp))
+            Text(index, color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, letterSpacing = 1.6.sp, modifier = Modifier.width(34.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = ScgoColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Light)
+                Text(title, color = ScgoColors.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
                 Gap(2.dp)
                 Text(desc, color = ScgoColors.TextDim, fontSize = 12.5.sp)
             }
