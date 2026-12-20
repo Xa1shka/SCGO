@@ -215,8 +215,12 @@ fun GlassCard(
 }
 
 /**
- * Текст в одну строку: если не помещается по ширине, кегль плавно уменьшается (до [minSize]),
- * а не переносится на вторую строку. Если и на минимуме не влезло — многоточие.
+ * Текст, который сам подгоняется под ширину.
+ *  - wrap = false (вкладки, узкие подписи): одна строка, кегль уменьшается до [minSize], без «…».
+ *  - wrap = true (кнопки, карточки, заголовки): текст переносится на следующие строки (до [maxLines]),
+ *    кегль уменьшается только если не помещается даже так.
+ * Важно: пока идёт подгонка, overflow = Clip. С Ellipsis Compose сам обрезает текст и
+ * didOverflowWidth всегда false, из-за чего кегль не уменьшался и появлялись «…».
  */
 @Composable
 fun FitText(
@@ -228,12 +232,20 @@ fun FitText(
     fontFamily: FontFamily? = null,
     fontWeight: FontWeight? = null,
     textAlign: TextAlign? = null,
+    wrap: Boolean = false,
+    maxLines: Int = 3,
 ) {
     var size by remember(text, fontSize) { mutableStateOf(fontSize) }
+    val atMin = size.value <= minSize.value
     Text(
         text, modifier = modifier, color = color, fontSize = size, fontFamily = fontFamily, fontWeight = fontWeight,
-        textAlign = textAlign, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-        onTextLayout = { r -> if (r.didOverflowWidth && size.value > minSize.value) size = (size.value - 0.5f).sp },
+        textAlign = textAlign, maxLines = if (wrap) maxLines else 1, softWrap = wrap,
+        overflow = if (wrap && atMin) TextOverflow.Ellipsis else TextOverflow.Clip,
+        onTextLayout = { r ->
+            if ((r.didOverflowWidth || r.didOverflowHeight) && size.value > minSize.value) {
+                size = (size.value - 0.5f).coerceAtLeast(minSize.value).sp
+            }
+        },
     )
 }
 
@@ -249,7 +261,7 @@ fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean
             .padding(horizontal = 28.dp, vertical = 17.dp),
         contentAlignment = Alignment.Center,
     ) {
-        FitText(text, color = Color.Black, fontSize = 15.sp, minSize = 9.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel)
+        FitText(text, color = Color.Black, fontSize = 15.sp, minSize = 10.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel, wrap = true)
     }
 }
 
@@ -262,7 +274,7 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = Scgo
             .background(ScgoColors.Surface2)
             .padding(horizontal = 24.dp, vertical = 15.dp),
         contentAlignment = Alignment.Center,
-    ) { FitText(text, color = color, fontSize = 14.sp, minSize = 9.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel) }
+    ) { FitText(text, color = color, fontSize = 14.sp, minSize = 10.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel, wrap = true) }
 }
 
 /** Заголовок раздела: обычная серая подпись. */
@@ -270,7 +282,7 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = Scgo
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     FitText(
         text, modifier = modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp),
-        color = ScgoColors.TextDim, fontSize = 13.sp, minSize = 9.sp, fontFamily = ScgoFonts.pixel,
+        color = ScgoColors.TextDim, fontSize = 13.sp, minSize = 10.sp, fontFamily = ScgoFonts.pixel, wrap = true, maxLines = 2,
     )
 }
 
@@ -321,7 +333,7 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
     FitText(
-        text, color = color, fontSize = 12.sp, minSize = 8.sp, fontFamily = ScgoFonts.pixel,
+        text, color = color, fontSize = 12.sp, minSize = 9.sp, fontFamily = ScgoFonts.pixel, wrap = true, maxLines = 2,
         modifier = modifier.clip(RoundedCornerShape(50)).background(ScgoColors.Surface2)
             .padding(horizontal = 12.dp, vertical = 5.dp),
     )
