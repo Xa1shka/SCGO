@@ -3,6 +3,7 @@ package com.scgo.app.ui.theme
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateDpAsState
@@ -82,13 +83,11 @@ fun GalaxyBackground(modifier: Modifier = Modifier, variant: Int = 0) {
 @Composable
 fun AnimatedContentScope.BlurBox(
     modifier: Modifier = Modifier,
-    radius: Dp = 14.dp,
+    radius: Dp = 0.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val r by transition.animateDp(transitionSpec = { tween(320) }, label = "swapBlur") { st ->
-        if (st == EnterExitState.Visible) 0.dp else radius
-    }
-    Box(modifier.blur(r, BlurredEdgeTreatment.Unbounded), content = content)
+    // Размытие убрано: оно смазывало картинку и грузило GPU. Плавность даёт сам AnimatedContent.
+    Box(modifier, content = content)
 }
 
 /** Нажатие с пружинным «проседанием» без стандартной волны. */
@@ -120,12 +119,10 @@ fun Modifier.pressFx(
     onClick: () -> Unit,
 ): Modifier {
     var pressed by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "fxScale")
-    val blurDp by animateDpAsState(if (pressed) blurRadius else 0.dp, tween(if (pressed) 90 else 260), label = "fxBlur")
+    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, spring(dampingRatio = 0.75f, stiffness = 650f), label = "fxScale")
     val latest by rememberUpdatedState(onClick)
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
-        .blur(blurDp, BlurredEdgeTreatment.Unbounded)
         .semantics { role = Role.Button; semanticsOnClick(action = { latest(); true }) }
         .pointerInput(enabled) {
             if (enabled) {
@@ -173,17 +170,16 @@ fun GlassCard(
         val d = delayMs
         if (d != null) {
             delay(d)
-            progress.animateTo(1f, tween(420))
+            progress.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
         }
     }
     val p = progress.value
     var m = modifier
-        .onGloballyPositioned { if (delayMs == null) delayMs = (it.positionInRoot().y / 9f).toLong().coerceIn(0L, 300L) }
+        .onGloballyPositioned { if (delayMs == null) delayMs = (it.positionInRoot().y / 14f).toLong().coerceIn(0L, 180L) }
         .graphicsLayer {
             alpha = p.coerceIn(0f, 1f)
-            translationY = (1f - p) * 36f
+            translationY = (1f - p) * 22f
         }
-        .blur((10f * (1f - p)).dp, BlurredEdgeTreatment.Unbounded)
     if (onClick != null) m = m.pressFx(shape = shape, blurRadius = 3.dp, pressedScale = 0.98f, onClick = onClick)
     Column(m.glass(shape, bright = highlight != null).padding(contentPadding), content = content)
 }
