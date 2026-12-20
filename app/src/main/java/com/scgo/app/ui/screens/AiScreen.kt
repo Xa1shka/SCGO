@@ -93,6 +93,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -125,29 +127,21 @@ private fun fmtSize(b: Long): String =
     if (b >= 1_000_000_000L) "%.1f ГБ".format(b / 1_000_000_000.0) else "%d МБ".format(b / 1_000_000L)
 
 /**
- * Раздел «AI». Пока нет рабочей модели (или открыт выбор моделей) — экран со списком моделей.
- * Как только выбранная модель скачана, открывается чат; сменить модель можно в меню чата.
+ * Раздел «AI»: сразу открывается чат. Если модели ещё нет, при первом вопросе появляется окно со списком моделей.
+ * Выбрать, скачать, сменить или удалить модель можно в любой момент, не выходя из чата (нажмите на название модели вверху).
  */
 @Composable
 fun AiScreen() {
     val ctx = LocalContext.current
     val ai = (ctx.applicationContext as ScgoApp).container.ai
-    val slots by ai.slots.collectAsStateWithLifecycle()
-    val activeId by ai.activeId.collectAsStateWithLifecycle()
-    var picker by rememberSaveable { mutableStateOf(false) }
-    val ready = slots[activeId]?.status == SlotStatus.READY
-    if (ready && !picker) AiChat(ai, onModels = { picker = true })
-    else AiSetup(ai, slots, activeId, canClose = ready, onClose = { picker = false })
+    AiChat(ai)
 }
 
 // ============================================================================ ВЫБОР И СКАЧИВАНИЕ МОДЕЛЕЙ
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AiSetup(ai: AiManager, slots: Map<String, ModelSlot>, activeId: String, canClose: Boolean, onClose: () -> Unit) {
-    // запрос из виджета не должен «зависнуть», пока открыт выбор модели
-    val action = DeepLink.aiAction
-    LaunchedEffect(action) { if (action != null) DeepLink.aiAction = null }
+private fun ModelPickerDialog(ai: AiManager, slots: Map<String, ModelSlot>, activeId: String, forced: Boolean, onDismiss: () -> Unit) {
     var askDelete by remember { mutableStateOf<AiModel?>(null) }
 
     askDelete?.let { m ->
@@ -160,66 +154,57 @@ private fun AiSetup(ai: AiManager, slots: Map<String, ModelSlot>, activeId: Stri
         )
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("AI", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontFamily = ScgoFonts.pixel)
-
-        if (canClose) GhostButton("Назад в чат", Modifier.fillMaxWidth()) { onClose() }
-
-        GlassCard(Modifier.fillMaxWidth()) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 24.dp).heightIn(max = 680.dp)
+                .clip(RoundedCornerShape(32.dp)).background(ScgoColors.Bg0)
+                .verticalScroll(rememberScrollState()).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.AutoAwesome, null, tint = Color.Black, modifier = Modifier.size(26.dp))
-                }
-                Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                    Text("Свой ИИ в телефоне", color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Выберите модель и скачайте один раз — дальше без интернета", color = ScgoColors.TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
-                }
+                Text(
+                    if (forced) "Скачайте модель" else "Модели ИИ", color = ScgoColors.TextPrimary, fontSize = 22.sp,
+                    fontFamily = ScgoFonts.pixel, modifier = Modifier.weight(1f),
+                )
+                RoundIcon(Icons.Rounded.Close, "Закрыть") { onDismiss() }
             }
-            Gap(12.dp)
             Text(
-                "Задавайте вопросы, просите объяснить тему или проверить решение. Моделям с фото можно показать задание — " +
-                    "ИИ разберёт его по шагам. Ваши запросы и фото не уходят в сеть.",
+                if (forced) "Чтобы ИИ ответил, выберите и скачайте одну модель. Ваш вопрос сохранится: когда загрузка закончится, вы вернётесь в чат."
+                else "Скачивайте и меняйте модели прямо в чате. Качать можно в фоне: загрузка идёт, пока вы пользуетесь приложением.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp, lineHeight = 19.sp,
             )
-            Gap(12.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill("Офлайн", Color.White); Pill("Приватно", Color.White); Pill("Без регистрации", Color.White)
             }
-        }
 
-        ai.models.forEach { m ->
-            ModelCard(
-                ai = ai, m = m, slot = slots[m.id] ?: ModelSlot(total = m.sizeBytes),
-                active = m.id == activeId, onDelete = { askDelete = m }, onPicked = onClose,
-            )
-        }
-
-        GlassCard(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Скоро: другие модели", color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Ещё мощнее и ещё быстрее", color = ScgoColors.TextSecondary, fontSize = 13.sp)
-                }
-                Box(Modifier.width(10.dp))
-                Pill("Скоро", Color.White)
+            ai.models.forEach { m ->
+                ModelCard(
+                    ai = ai, m = m, slot = slots[m.id] ?: ModelSlot(total = m.sizeBytes),
+                    active = m.id == activeId, onDelete = { askDelete = m }, onPicked = onDismiss,
+                )
             }
-            Gap(8.dp)
+
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Скоро: другие модели", color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Ещё мощнее и ещё быстрее", color = ScgoColors.TextSecondary, fontSize = 13.sp)
+                    }
+                    Box(Modifier.width(10.dp))
+                    Pill("Скоро", Color.White)
+                }
+                Gap(8.dp)
+                Text(
+                    "Мы готовим новые модели: умнее и мощнее для современных телефонов и быстрее для слабых. " +
+                        "Появятся в обновлениях — следите за версиями.",
+                    color = ScgoColors.TextSecondary, fontSize = 13.sp, lineHeight = 19.sp,
+                )
+            }
             Text(
-                "Мы готовим новые модели: умнее и мощнее для современных телефонов и быстрее для слабых. " +
-                    "Появятся в обновлениях — следите за версиями.",
-                color = ScgoColors.TextSecondary, fontSize = 13.sp, lineHeight = 19.sp,
+                "Совет: качайте по Wi-Fi, по одной модели за раз. ИИ может ошибаться: важное перепроверяйте.",
+                color = ScgoColors.TextDim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
-
-        Text(
-            "Совет: качайте по Wi-Fi, по одной модели за раз. Лишние модели можно удалить, они занимают место. " +
-                "ИИ может ошибаться: важное перепроверяйте.",
-            color = ScgoColors.TextDim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        Gap(8.dp)
     }
 }
 
@@ -309,7 +294,7 @@ private fun ConfirmDialog(title: String, text: String, confirm: String, onConfir
 }
 
 @Composable
-private fun AiChat(ai: AiManager, onModels: () -> Unit) {
+private fun AiChat(ai: AiManager) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val msgs by ai.messages.collectAsStateWithLifecycle()
@@ -317,7 +302,12 @@ private fun AiChat(ai: AiManager, onModels: () -> Unit) {
     val engine by ai.engine.collectAsStateWithLifecycle()
     val chats by ai.chats.collectAsStateWithLifecycle()
     val currentId by ai.currentId.collectAsStateWithLifecycle()
-    @Suppress("UNUSED_VARIABLE") val activeModelId by ai.activeId.collectAsStateWithLifecycle()
+    val slots by ai.slots.collectAsStateWithLifecycle()
+    val activeId by ai.activeId.collectAsStateWithLifecycle()
+    val activeReady = slots[activeId]?.status == SlotStatus.READY
+    val downloading = ai.models.firstOrNull { slots[it.id]?.status == SlotStatus.DOWNLOADING }
+    var picker by rememberSaveable { mutableStateOf(false) }
+    var pickerForced by rememberSaveable { mutableStateOf(false) }
 
     var input by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<Bitmap?>(null) }
@@ -371,6 +361,8 @@ private fun AiChat(ai: AiManager, onModels: () -> Unit) {
     }
 
     LaunchedEffect(Unit) { ai.warmUp() }
+    // первая модель скачалась: возвращаемся в чат, текст вопроса остаётся в поле ввода
+    LaunchedEffect(activeReady) { if (activeReady && pickerForced) { picker = false; pickerForced = false } }
     val da = DeepLink.aiAction
     LaunchedEffect(da) { if (da != null) { DeepLink.aiAction = null; runAction(da) } }
     LaunchedEffect(msgs.size, msgs.lastOrNull()?.text?.length) { if (msgs.isNotEmpty()) list.animateScrollToItem(msgs.size - 1) }
@@ -378,10 +370,12 @@ private fun AiChat(ai: AiManager, onModels: () -> Unit) {
     fun send() {
         if (generating) return
         if (input.isBlank() && pending == null) return
+        if (!activeReady) { pickerForced = true; picker = true; return }
         ai.send(input, pending)
         input = ""; pending = null
     }
 
+    if (picker) ModelPickerDialog(ai, slots, activeId, pickerForced) { picker = false; pickerForced = false }
     if (askDeleteChat) ConfirmDialog(
         "Удалить чат?", "Переписка «$title» будет удалена без возможности восстановления.", "Удалить",
         onConfirm = { askDeleteChat = false; ai.deleteCurrentChat() }, onDismiss = { askDeleteChat = false },
@@ -431,9 +425,9 @@ private fun AiChat(ai: AiManager, onModels: () -> Unit) {
                     DropdownMenuItem(
                         text = { Text("Модели ИИ", color = Color.White) },
                         leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White) },
-                        onClick = { chatsMenu = false; onModels() },
+                        onClick = { chatsMenu = false; pickerForced = false; picker = true },
                     )
-                    DropdownMenuItem(
+                    if (activeReady) DropdownMenuItem(
                         text = { Text("Удалить модель", color = Red) },
                         leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = Red) },
                         onClick = { chatsMenu = false; askDeleteModel = true },
@@ -442,13 +436,38 @@ private fun AiChat(ai: AiManager, onModels: () -> Unit) {
             }
             Column(Modifier.weight(1f).padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 FitText(title, color = ScgoColors.TextPrimary, fontSize = 17.sp, minSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, wrap = true, maxLines = 2, modifier = Modifier.fillMaxWidth())
-                FitText(ai.model.title, color = ScgoColors.TextDim, fontSize = 12.sp, minSize = 9.sp, textAlign = TextAlign.Center, wrap = true, maxLines = 2, modifier = Modifier.fillMaxWidth())
+                Box(
+                    Modifier.padding(top = 2.dp).clip(RoundedCornerShape(50)).background(ScgoColors.Surface)
+                        .clickable(shape = RoundedCornerShape(50)) { pickerForced = false; picker = true }
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FitText(
+                        if (activeReady) ai.model.title + "  ▾" else "Выбрать модель  ▾",
+                        color = ScgoColors.TextSecondary, fontSize = 12.sp, minSize = 9.sp, textAlign = TextAlign.Center,
+                        wrap = true, maxLines = 2,
+                    )
+                }
             }
             RoundIcon(Icons.Rounded.DeleteOutline, "Удалить чат", enabled = msgs.isNotEmpty()) { askDeleteChat = true }
         }
 
+        // идущая загрузка модели: видна прямо в чате, по нажатию открывает список
+        downloading?.let { m ->
+            val sl = slots[m.id] ?: ModelSlot(total = m.sizeBytes)
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp))
+                    .background(ScgoColors.Surface).clickable(shape = RoundedCornerShape(18.dp)) { pickerForced = false; picker = true }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Text("Скачиваю «${m.title}» · ${(sl.progress * 100).toInt()}%", color = ScgoColors.TextPrimary, fontSize = 13.sp)
+                Gap(6.dp)
+                ProgressBar(sl.progress)
+            }
+        }
+
         // состояние движка
-        when (engine.phase) {
+        if (activeReady) when (engine.phase) {
             EnginePhase.LOADING -> Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                 Text("Загружаю модель в память… это занимает до минуты", color = ScgoColors.TextSecondary, fontSize = 12.sp)
                 Gap(6.dp)
