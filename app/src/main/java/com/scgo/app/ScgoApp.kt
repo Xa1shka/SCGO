@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.room.Room
 import com.scgo.app.data.ScheduleRepository
 import com.scgo.app.data.db.ScgoDatabase
+import com.scgo.app.data.diary.DiaryStore
 import com.scgo.app.data.secure.SecureStore
 import com.scgo.app.data.settings.SettingsStore
 
@@ -26,5 +27,6 @@ class AppContainer(context: Context) {
     val db: ScgoDatabase = Room.databaseBuilder(context, ScgoDatabase::class.java, "scgo.db")
         .fallbackToDestructiveMigration()
         .build()
-    val repo = ScheduleRepository(context.applicationContext, db, settings, secure)
+    val diary = DiaryStore(context)
+    val repo = ScheduleRepository(context.applicationContext, db, settings, secure, diary)
 }
