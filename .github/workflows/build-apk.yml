@@ -23,7 +23,15 @@ jobs:
       - name: Build Debug + Release APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease --stacktrace
+          set -o pipefail
+          ./gradlew assembleDebug assembleRelease --console=plain 2>&1 | tee build.log
+      - name: Show compile errors
+        if: failure()
+        run: |
+          echo "## Ошибки сборки" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          grep -E "^e: |error:|What went wrong|Execution failed|Could not" build.log | sed 's#file:///home/runner/work/[^/]*/[^/]*/##' | head -60 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: SCGO-apk
