@@ -127,14 +127,21 @@ private fun span(l: Lesson) = "${fmtHm(l.startMin)} – ${fmtHm(l.endMin)}"
 
 /** Пиксельная строка текста (рисуется в картинку шрифтом приложения). */
 @Composable
-private fun Pixel(t: String, sizeSp: Int, c: Color, maxLines: Int = 2) {
+private fun Pixel(t: String, sizeSp: Int, c: Color, maxLines: Int = 1) {
     val ctx = LocalContext.current
     val maxW = LocalSize.current.width.value - 30f
     Image(ImageProvider(WidgetArt.line(ctx, t, sizeSp.toFloat(), c, maxW, maxLines)), null)
 }
 
 @Composable
-private fun Label(t: String, c: Color) = Pixel(t.uppercase(), 11, c, 2)
+private fun Label(t: String, c: Color) = Pixel(t.uppercase(), 11, c, 1)
+
+/** Строка подробностей: всегда в одну строку, при нехватке места шрифт уменьшается. */
+@Composable
+private fun Detail(parts: List<String>, sizeSp: Int = 13) {
+    val t = parts.filter { it.isNotEmpty() }.joinToString(" · ")
+    if (t.isNotEmpty()) Pixel(t, sizeSp, Dim, 1)
+}
 
 /** Название, которое мы пишем в «Нет данных»: просим открыть приложение. */
 @Composable
@@ -160,37 +167,25 @@ private fun LiveContent(d: WidgetData) {
             Label("Урок ${lessonNo(p.current, d.lessons)} · до звонка", Dim)
             LiveTimer(p.secLeft, if (tall) 34 else 28)
             Pixel(p.current.subject, 17, Ink)
-            Text(
-                listOf(span(p.current), room(p.current)).filter { it.isNotEmpty() }.joinToString(" · "),
-                style = txt(Dim, 13), maxLines = 3,
-            )
+            Detail(listOf(span(p.current), room(p.current)))
             if (tall) {
                 Spacer(GlanceModifier.height(8.dp))
                 LinearProgressIndicator(p.progress, GlanceModifier.fillMaxWidth(), ColorProvider(d.accent), ColorProvider(Mark))
                 Spacer(GlanceModifier.height(8.dp))
-                Text(
-                    p.next?.let { "Далее: урок ${lessonNo(it, d.lessons)} · ${it.subject} · начало в ${fmtHm(it.startMin)}" } ?: "Это последний урок",
-                    style = txt(Dim, 13), maxLines = 3,
-                )
+                Pixel(p.next?.let { "Далее: ${it.subject} · ${fmtHm(it.startMin)}" } ?: "Это последний урок", 12, Dim, 1)
             }
         }
         is DayPhase.Break -> {
-            Label("Перемена · до начала урока ${lessonNo(p.next, d.lessons)}", Dim)
+            Label("Перемена · до урока ${lessonNo(p.next, d.lessons)}", Dim)
             LiveTimer(p.secLeft, if (tall) 34 else 28)
             Pixel(p.next.subject, 17, Ink)
-            Text(
-                listOf("начало в ${fmtHm(p.next.startMin)}", room(p.next)).filter { it.isNotEmpty() }.joinToString(" · "),
-                style = txt(Dim, 13), maxLines = 3,
-            )
+            Detail(listOf("в ${fmtHm(p.next.startMin)}", room(p.next)))
         }
         is DayPhase.BeforeSchool -> {
-            Label("До начала уроков · урок ${lessonNo(p.first, d.lessons)}", Dim)
+            Label("До уроков · урок ${lessonNo(p.first, d.lessons)}", Dim)
             LiveTimer(p.secLeft, if (tall) 34 else 28)
             Pixel(p.first.subject, 17, Ink)
-            Text(
-                listOf("начало в ${fmtHm(p.first.startMin)}", room(p.first)).filter { it.isNotEmpty() }.joinToString(" · "),
-                style = txt(Dim, 13), maxLines = 3,
-            )
+            Detail(listOf("в ${fmtHm(p.first.startMin)}", room(p.first)))
         }
         DayPhase.Finished -> Empty("Уроки закончились", "Хорошего вечера!")
         DayPhase.NoLessons -> Empty("Сегодня уроков нет", "Откройте SCGO, чтобы настроить расписание")
@@ -215,18 +210,16 @@ private fun NextContent(d: WidgetData) {
         else -> null to 0
     }
     if (next == null) { Empty("Больше уроков нет", "На сегодня всё"); return }
-    Label("Следующий урок ${lessonNo(next, d.lessons)} · начнётся через", Dim)
+    Label("Урок ${lessonNo(next, d.lessons)} · начнётся через", Dim)
     LiveTimer(secTo, 30)
     Pixel(next.subject, 17, Ink)
-    Text(
-        listOf("начало в ${fmtHm(next.startMin)}", "конец в ${fmtHm(next.endMin)}", room(next)).filter { it.isNotEmpty() }.joinToString(" · "),
-        style = txt(Dim, 13), maxLines = 3,
-    )
+    Detail(listOf(span(next), room(next)))
 }
 
 // ------------------------------------------------------------ 3. Schedule
 class ScheduleWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(sizes)
+    // точный размер: картинка расписания рисуется ровно под виджет, без масштабирования и «плывущих» колонок
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = load(context)
         provideContent { FrameFull { ScheduleContent(d) } }
@@ -279,12 +272,12 @@ class ProgressWidget : GlanceAppWidget() {
 private fun ProgressContent(d: WidgetData) {
     val s = d.snap
     if (s.total == 0) { Empty("Сегодня уроков нет"); return }
-    Label("Прогресс дня · до конца уроков", Dim)
+    Label("До конца уроков", Dim)
     if (s.secToDayEnd > 0) LiveTimer(s.secToDayEnd, 30) else Text("Готово", style = txt(Ink, 28, true), maxLines = 1)
     Spacer(GlanceModifier.height(6.dp))
     LinearProgressIndicator(s.dayProgress, GlanceModifier.fillMaxWidth(), ColorProvider(d.accent), ColorProvider(Mark))
     Spacer(GlanceModifier.height(6.dp))
-    Text("${(s.dayProgress * 100).toInt()}% · прошло ${s.done} · осталось ${s.remaining}", style = txt(Dim, 13), maxLines = 2)
+    Detail(listOf("${(s.dayProgress * 100).toInt()}%", "прошло ${s.done}", "осталось ${s.remaining}"))
 }
 
 // ------------------------------------------------------------ 6. AI
