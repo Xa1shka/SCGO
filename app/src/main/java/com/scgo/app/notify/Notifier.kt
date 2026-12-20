@@ -17,6 +17,7 @@ import com.scgo.app.domain.AppSettings
 import com.scgo.app.domain.DayPhase
 import com.scgo.app.domain.DaySnapshot
 import com.scgo.app.domain.Lesson
+import com.scgo.app.domain.fmtDur
 import com.scgo.app.domain.fmtHm
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -94,8 +95,8 @@ object Notifier {
                         "\nСмена кабинета: ${prev.room} → ${l.room}" else ""
                     post(
                         ctx, ID_REMIND_BASE + (l.id % 500).toInt(), CH_REMIND,
-                        "Через $mins мин: ${l.subject}",
-                        "Урок ${l.number}, ${fmtHm(l.startMin)}" + (if (l.room.isNotBlank()) ", каб. ${l.room}" else "") + roomNote,
+                        "${l.subject} начнётся через ${fmtDur(l.startMin * 60 - nowSec)}",
+                        "Урок ${l.number}, начало в ${fmtHm(l.startMin)}" + (if (l.room.isNotBlank()) ", каб. ${l.room}" else "") + roomNote,
                     ) { setTimeoutAfter(20 * 60 * 1000L) }
                 }
             }
@@ -125,7 +126,7 @@ object Notifier {
             is DayPhase.InLesson -> post(
                 ctx, ID_LIVE, CH_LIVE,
                 "Урок ${p.current.number} · ${p.current.subject}" + if (p.current.room.isNotBlank()) " · каб. ${p.current.room}" else "",
-                p.next?.let { "Далее: ${it.subject} в ${fmtHm(it.startMin)}" } ?: "Последний урок",
+                p.next?.let { "Далее: ${it.subject}, начало в ${fmtHm(it.startMin)}" } ?: "Последний урок",
             ) {
                 setOngoing(true); setAutoCancel(false); setOnlyAlertOnce(true)
                 setUsesChronometer(true); setChronometerCountDown(true); setWhen(millisAt(p.current.endMin))
@@ -133,7 +134,7 @@ object Notifier {
             }
             is DayPhase.Break -> post(
                 ctx, ID_LIVE, CH_LIVE, "Перемена",
-                "Далее: ${p.next.subject} в ${fmtHm(p.next.startMin)}" + if (p.next.room.isNotBlank()) ", каб. ${p.next.room}" else "",
+                "Далее: ${p.next.subject}, начало в ${fmtHm(p.next.startMin)}" + if (p.next.room.isNotBlank()) ", каб. ${p.next.room}" else "",
             ) {
                 setOngoing(true); setAutoCancel(false); setOnlyAlertOnce(true)
                 setUsesChronometer(true); setChronometerCountDown(true); setWhen(millisAt(p.next.startMin))
