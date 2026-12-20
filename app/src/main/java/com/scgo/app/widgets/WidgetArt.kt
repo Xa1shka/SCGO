@@ -97,7 +97,7 @@ object WidgetArt {
     /**
      * Расписание дня одной картинкой: заголовок, дата и по одной строке на урок «номер · предмет · время».
      * Показываются ВСЕ уроки дня: высота строки и кегль подбираются под размер виджета, длинное название
-     * не переносится, а уменьшается (и только на самом минимуме получает «…»).
+     * переносится по словам (до 3 строк), а если не помещается — шрифт уменьшается. Цветом предмета окрашено название.
      */
     fun schedule(ctx: Context, wDp: Float, hDp: Float, d: WidgetData, colors: Map<String, Int>): Bitmap {
         val dens = ctx.resources.displayMetrics.density
@@ -131,29 +131,50 @@ object WidgetArt {
         val n = d.lessons.size
         val labels = d.lessons.map { lessonNo(it, d.lessons) }
         val room = (h - y - 2f * dens).coerceAtLeast(n * 8f * dens)
-        // высота строки: идеальная 28dp, но так, чтобы поместились все уроки
-        val rowH = minOf(28f * dens, room / n)
-        // кегль подбираем по высоте строки (пиксельный шрифт читаем от ~7sp)
-        val baseSp = (rowH / dens * 0.5f).coerceIn(7f, 14f)
-        val timeSp = (baseSp * 0.85f).coerceAtLeast(6.5f)
-
-        val noP = paint(ctx, baseSp * dens, white)
-        val timeP = paint(ctx, timeSp * dens, dim)
+        val oneRow = minOf(28f * dens, room / n)
+        val maxSp = (oneRow / dens * 0.5f).coerceIn(7f, 14f)
+        val minSp = 7f
         val gap = 8f * dens
-        val noW = labels.maxOf { noP.measureText(it) } + gap
-        val timeW = timeP.measureText("00:00")
-        val subjW = (w - noW - timeW - gap).coerceAtLeast(30f * dens)
-
         val now = LocalDateTime.now().let { it.hour * 60 + it.minute }
         val curId = (d.snap.phase as? DayPhase.InLesson)?.current?.id
 
-        // общая базовая линия: номер, предмет и время стоят строго на одном уровне
+        // Подбираем кегль: название переносится по словам («Труд / (технология)»,
+        // «Вероятность / и / Статистика»), а если всё вместе не влезает по высоте — шрифт уменьшается.
+        var sp = maxSp
+        var lines: List<List<String>> = emptyList()
+        var heights: List<Float> = emptyList()
+        var subjP = paint(ctx, sp * dens, white)
+        var noW = 0f
+        var timeW = 0f
+        var timeP = paint(ctx, sp * dens, dim)
+        var lh = 0f
+        while (true) {
+            subjP = paint(ctx, sp * dens, white)
+            timeP = paint(ctx, (sp * 0.85f).coerceAtLeast(6.5f) * dens, dim)
+            val noP0 = paint(ctx, sp * dens, white)
+            noW = labels.maxOf { noP0.measureText(it) } + gap
+            timeW = timeP.measureText("00:00")
+            val subjW = (w - noW - timeW - gap).coerceAtLeast(30f * dens)
+            val fm = subjP.fontMetrics
+            lh = (fm.descent - fm.ascent) * 1.08f
+            lines = d.lessons.map { wrap(subjP, it.subject, subjW).take(3) }
+            val pad = 6f * dens
+            heights = lines.map { maxOf(oneRow, it.size * lh + pad) }
+            val wordsFit = d.lessons.all { l -> l.subject.split(' ').all { subjP.measureText(it) <= subjW } }
+            if ((wordsFit && heights.sum() <= room) || sp <= minSp) break
+            sp -= 0.5f
+        }
+        val subjW = (w - noW - timeW - gap).coerceAtLeast(30f * dens)
+        // на самом минимуме: если всё равно не влезло — слишком длинные строки получают «…», высоты ужимаются
+        lines = lines.map { ls -> ls.map { fit(subjP, it, subjW) } }
+        val scale = if (heights.sum() > room) room / heights.sum() else 1f
+        val noP = paint(ctx, sp * dens, white)
         val fm = noP.fontMetrics
         val textH = fm.descent - fm.ascent
-        val baseOff = (rowH - textH) / 2f - fm.ascent
 
+        var top = y
         d.lessons.forEachIndexed { i, l ->
-            val top = y + i * rowH
+            val rowH = heights[i] * scale
             val cur = l.id == curId
             val past = l.endMin <= now
             val alpha = if (past) 0x80 else 0xFF
@@ -162,18 +183,19 @@ object WidgetArt {
                 RectF(-4f * dens, top, w + 4f * dens, top + rowH),
                 8f * dens, 8f * dens, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2E2E33.toInt() },
             )
-            val base = top + baseOff
-            noP.color = withA(subjectColor(l.subject, colors).toArgb())
-            cv.drawText(labels[i], 0f, base, noP)
+            // номер и время стоят по центру строки, название (цветное) — блоком из 1–3 строк
+            val centerBase = top + (rowH - textH) / 2f - fm.ascent
+            noP.color = withA(white)
+            cv.drawText(labels[i], 0f, centerBase, noP)
             timeP.color = withA(dim)
             val time = fmtHm(l.startMin)
-            cv.drawText(time, w - timeP.measureText(time), base, timeP)
+            cv.drawText(time, w - timeP.measureText(time), centerBase, timeP)
 
-            // предмет: всегда одна строка — шрифт уменьшается, пока название не поместится
-            val sp = paint(ctx, baseSp * dens, withA(white))
-            val minPx = (baseSp * 0.55f).coerceAtLeast(6f) * dens
-            while (sp.measureText(l.subject) > subjW && sp.textSize > minPx) sp.textSize -= 0.5f * dens
-            cv.drawText(fit(sp, l.subject, subjW), noW, base, sp)
+            subjP.color = withA(subjectColor(l.subject, colors).toArgb())
+            val block = (lines[i].size - 1) * lh + textH
+            var by = top + (rowH - block) / 2f - fm.ascent
+            lines[i].forEach { t -> cv.drawText(t, noW, by, subjP); by += lh }
+            top += rowH
         }
         return bmp
     }
