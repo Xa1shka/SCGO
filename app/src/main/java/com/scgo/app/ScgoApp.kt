@@ -6,6 +6,7 @@ import androidx.room.Room
 import com.scgo.app.data.ScheduleRepository
 import com.scgo.app.data.db.ScgoDatabase
 import com.scgo.app.data.diary.DiaryStore
+import com.scgo.app.data.secure.PinStore
 import com.scgo.app.data.secure.SecureStore
 import com.scgo.app.data.settings.SettingsStore
 
@@ -24,6 +25,7 @@ class ScgoApp : Application() {
 class AppContainer(context: Context) {
     val settings = SettingsStore(context)
     val secure = SecureStore(context)
+    val pin = PinStore(context)
     val db: ScgoDatabase = Room.databaseBuilder(context, ScgoDatabase::class.java, "scgo.db")
         .fallbackToDestructiveMigration()
         .build()
