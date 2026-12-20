@@ -171,7 +171,8 @@ fun SettingsScreen(
         }
 
         SectionTitle("Каникулы")
-        VacationSettings(vm, s.vacationStarts)
+        val detectedVac by vm.detectedVacations.collectAsStateWithLifecycle()
+        VacationSettings(vm, s.vacationStarts, detectedVac)
 
         NotificationsSection(vm, s)
 

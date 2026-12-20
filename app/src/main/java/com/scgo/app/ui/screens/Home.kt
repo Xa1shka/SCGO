@@ -33,6 +33,7 @@ import com.scgo.app.domain.Lesson
 import com.scgo.app.domain.Source
 import com.scgo.app.domain.dateLong
 import com.scgo.app.domain.fmtHm
+import com.scgo.app.domain.lessonNo
 import com.scgo.app.domain.fmtSec
 import com.scgo.app.domain.weekdayName
 import com.scgo.app.ui.ScgoViewModel
@@ -54,6 +55,7 @@ private val Tnum = TextStyle(fontFeatureSettings = "tnum")
 fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
     val snap by vm.snapshot.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
+    val todayList by vm.todayLessons.collectAsStateWithLifecycle()
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
@@ -78,7 +80,7 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
             )
             is DayPhase.InLesson -> {
                 Hero(
-                    status = "Урок ${p.current.number}",
+                    status = "Урок ${lessonNo(p.current, todayList)}",
                     range = lessonRange(p.current),
                     title = p.current.subject, subtitle = lessonMeta(p.current),
                     caption = "до звонка", secLeft = p.secLeft, progress = p.progress,
@@ -91,13 +93,14 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
                 status = "Перемена",
                 range = lessonRange(p.next),
                 title = p.next.subject, subtitle = lessonMeta(p.next),
-                caption = "до начала урока ${p.next.number}", secLeft = p.secLeft, progress = p.progress,
+                caption = "до начала урока ${lessonNo(p.next, todayList)}", secLeft = p.secLeft, progress = p.progress,
                 footer = "Следующий урок начнётся в ${fmtHm(p.next.startMin)}",
             )
             is DayPhase.Finished -> FinishedCard(snap)
         }
         if (snap.total > 0) DayCard(snap)
-        VacationsCard(now, settings.vacationStarts)
+        val detected by vm.detectedVacations.collectAsStateWithLifecycle()
+        VacationsCard(now, settings.vacationStarts, detected)
         Gap(8.dp)
     }
 }

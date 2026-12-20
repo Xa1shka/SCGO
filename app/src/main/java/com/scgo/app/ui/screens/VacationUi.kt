@@ -51,9 +51,12 @@ private fun daysLeft(v: VacationState, today: LocalDate): Long =
 
 /** Счётчики до каникул: ближайшие — крупно с секундами, остальные — строками. */
 @Composable
-fun VacationsCard(now: LocalDateTime, overrides: Map<String, LocalDate>, modifier: Modifier = Modifier) {
+fun VacationsCard(
+    now: LocalDateTime, overrides: Map<String, LocalDate>,
+    detected: Map<String, Pair<LocalDate, LocalDate>>, modifier: Modifier = Modifier,
+) {
     val today = now.toLocalDate()
-    val list = remember(today, overrides) { Vacations.resolve(today, overrides) }
+    val list = remember(today, overrides, detected) { Vacations.resolve(today, overrides, detected) }
     val first = list.first()
     val target = if (first.ongoing) first.end.plusDays(1).atStartOfDay() else first.start.atStartOfDay()
     val secs = Duration.between(now, target).seconds.coerceAtLeast(0)
@@ -82,7 +85,7 @@ fun VacationsCard(now: LocalDateTime, overrides: Map<String, LocalDate>, modifie
             )
         }
         Text(
-            "${first.start.format(DM)} – ${first.end.format(DM)}", color = ScgoColors.TextDim, fontSize = 12.sp,
+            "${first.start.format(DM)} – ${first.end.format(DM)} · ${first.from.label}", color = ScgoColors.TextDim, fontSize = 12.sp,
             modifier = Modifier.padding(top = 2.dp),
         )
         Gap(12.dp)
@@ -91,7 +94,7 @@ fun VacationsCard(now: LocalDateTime, overrides: Map<String, LocalDate>, modifie
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(v.def.name, color = ScgoColors.TextPrimary, fontSize = 14.sp)
-                    Text("${v.start.format(DM)} – ${v.end.format(DM)}", color = ScgoColors.TextDim, fontSize = 11.sp)
+                    Text("${v.start.format(DM)} – ${v.end.format(DM)} · ${v.from.label}", color = ScgoColors.TextDim, fontSize = 11.sp)
                 }
                 Text(
                     if (v.ongoing) "идут, ещё $d" else "$d " + Vacations.plural(d, "день", "дня", "дней"),
@@ -104,12 +107,12 @@ fun VacationsCard(now: LocalDateTime, overrides: Map<String, LocalDate>, modifie
 
 /** Настройка начала каникул: у каждой школы свои даты. */
 @Composable
-fun VacationSettings(vm: ScgoViewModel, overrides: Map<String, LocalDate>) {
+fun VacationSettings(vm: ScgoViewModel, overrides: Map<String, LocalDate>, detected: Map<String, Pair<LocalDate, LocalDate>>) {
     val today = LocalDate.now()
-    val list = remember(overrides) { Vacations.resolve(today, overrides).sortedBy { v -> Vacations.defs.indexOfFirst { it.id == v.def.id } } }
+    val list = remember(overrides, detected) { Vacations.resolve(today, overrides, detected).sortedBy { v -> Vacations.defs.indexOfFirst { it.id == v.def.id } } }
     var editing by remember { mutableStateOf<VacationState?>(null) }
     GlassCard(Modifier.fillMaxWidth()) {
-        Text("Даты каникул у школ отличаются. Нажмите, чтобы указать дату начала.", color = ScgoColors.TextDim, fontSize = 12.sp)
+        Text("Даты берутся из расписания подключённого дневника: каникулы начинаются на следующий день после последнего урока. Если данных нет, показаны примерные. Нажмите, чтобы указать дату вручную.", color = ScgoColors.TextDim, fontSize = 12.sp)
         list.forEach { v ->
             Row(
                 Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp))
@@ -118,8 +121,8 @@ fun VacationSettings(vm: ScgoViewModel, overrides: Map<String, LocalDate>) {
             ) {
                 Text(v.def.name, color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 Text(
-                    "${v.start.format(DM)} – ${v.end.format(DM)}" + if (overrides.containsKey(v.def.id)) " ✎" else "",
-                    color = ScgoColors.TextSecondary, fontSize = 13.sp,
+                    "${v.start.format(DM)} – ${v.end.format(DM)}\n${v.from.label}",
+                    color = ScgoColors.TextSecondary, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End,
                 )
             }
         }
