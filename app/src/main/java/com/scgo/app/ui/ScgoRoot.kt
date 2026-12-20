@@ -252,7 +252,7 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                         )
                         Spacer(Modifier.height(4.dp))
                         FitText(
-                            t.title, color = tint, fontSize = 10.sp, minSize = 7.sp,
+                            t.title, color = tint, fontSize = 10.sp, minSize = 6.sp, wrap = false,
                             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                         )
                     }
