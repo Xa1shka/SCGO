@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.MenuBook
@@ -83,6 +84,7 @@ private enum class Tab(val title: String, val icon: ImageVector) {
     HOME("Главная", Icons.Rounded.Home),
     SCHEDULE("Расписание", Icons.Rounded.CalendarMonth),
     DIARY("Дневник", Icons.Rounded.MenuBook),
+    AI("AI", Icons.Rounded.AutoAwesome),
     WIDGETS("Виджеты", Icons.Rounded.Widgets),
     STATS("Статистика", Icons.Rounded.BarChart),
     SETTINGS("Настройки", Icons.Rounded.Settings),
@@ -94,6 +96,12 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
     var overlay by rememberSaveable { mutableStateOf<Screen?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val pinSet by vm.pinSet.collectAsStateWithLifecycle()
+    // Переход из виджета AI
+    val deepTab = com.scgo.app.DeepLink.tab
+    androidx.compose.runtime.LaunchedEffect(deepTab) {
+        if (deepTab == "ai") { overlay = null; tab = Tab.AI.ordinal }
+        com.scgo.app.DeepLink.tab = null
+    }
     // При запуске приложение закрыто PIN-кодом (если он задан); блокируется и при сворачивании.
     var locked by rememberSaveable { mutableStateOf(vm.pinSet.value) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -153,6 +161,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                         Tab.HOME -> HomeScreen(vm, s)
                                         Tab.SCHEDULE -> ScheduleScreen(vm, s)
                                         Tab.DIARY -> DiaryScreen(vm, s)
+                                        Tab.AI -> com.scgo.app.ui.screens.AiScreen()
                                         Tab.WIDGETS -> WidgetsScreen(s)
                                         Tab.STATS -> StatsScreen(vm)
                                         Tab.SETTINGS -> SettingsScreen(
@@ -208,7 +217,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
 @Composable
 private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val shape = RoundedCornerShape(36.dp)
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
         val itemW = maxWidth / Tab.entries.size
         val target = itemW * selected
         val x by animateDpAsState(target, tween(320, easing = ScgoEasing), label = "tabx")
@@ -237,7 +246,7 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                             t.icon, contentDescription = t.title, tint = tint,
                             modifier = Modifier.size(22.dp).offset(y = lift).graphicsLayer { scaleX = sc; scaleY = sc },
                         )
-                        Text(t.title, fontSize = 9.sp, color = tint, maxLines = 1)
+                        Text(t.title, fontSize = 9.sp, color = tint, maxLines = 1, softWrap = false)
                     }
                 }
             }
