@@ -21,6 +21,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalContext
+import com.scgo.app.BuildConfig
+import com.scgo.app.ui.SupportLinks
 import com.scgo.app.domain.AppSettings
 import com.scgo.app.domain.Source
 import com.scgo.app.ui.ScgoViewModel
@@ -42,6 +45,7 @@ fun SettingsScreen(
 ) {
     val syncing by vm.syncing.collectAsStateWithLifecycle()
     val syncMsg by vm.syncMessage.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -104,6 +108,20 @@ fun SettingsScreen(
         NotificationsSection(vm, s)
         SubjectColorsSection(vm, s)
 
+        SectionTitle("Оформление")
+        GlassCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Новогоднее настроение", color = ScgoColors.TextPrimary, fontSize = 15.sp)
+                    Text("Снег, гирлянда и отсчёт до Нового года (декабрь — середина января)", color = ScgoColors.TextDim, fontSize = 12.sp)
+                }
+                Switch(
+                    checked = s.newYearOn, onCheckedChange = { vm.setNewYear(it) },
+                    colors = SwitchDefaults.colors(checkedTrackColor = ScgoColors.Violet, checkedThumbColor = Color.White),
+                )
+            }
+        }
+
         SectionTitle("Собственное расписание")
         GlassCard(Modifier.fillMaxWidth()) {
             SettingRow("Звонки и перемены", "Время начала и окончания уроков", onBells)
@@ -113,13 +131,15 @@ fun SettingsScreen(
 
         SectionTitle("О приложении")
         GlassCard(Modifier.fillMaxWidth()) {
-            Text("SCGO 0.3.0 · сборка этапов 1–6", color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("SCGO ${BuildConfig.VERSION_NAME} (сборка ${BuildConfig.VERSION_CODE})", color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Gap(4.dp)
             Text(
                 "Пароли хранятся только на устройстве в зашифрованном виде (Android Keystore). " +
                     "Данные для входа отправляются только на сервер вашей школы. Работа без интернета — по последнему сохранённому расписанию.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp,
             )
+            Gap(12.dp)
+            GhostButton("Написать в поддержку", Modifier.fillMaxWidth()) { SupportLinks.open(ctx) }
         }
         Gap(8.dp)
     }

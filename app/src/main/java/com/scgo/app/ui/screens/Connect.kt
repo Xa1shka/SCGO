@@ -4,49 +4,74 @@ import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import com.scgo.app.ui.theme.clickable
-import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.foundation.shape.CircleShape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.scgo.app.data.net.NsSchool
+import com.scgo.app.domain.DiaryCatalog
+import com.scgo.app.domain.Regions
 import com.scgo.app.ui.ConnectState
 import com.scgo.app.ui.ScgoViewModel
+import com.scgo.app.ui.SupportLinks
 import com.scgo.app.ui.theme.Gap
 import com.scgo.app.ui.theme.GhostButton
 import com.scgo.app.ui.theme.GlassCard
 import com.scgo.app.ui.theme.GradientButton
+import com.scgo.app.ui.theme.Pill
 import com.scgo.app.ui.theme.ScgoColors
 import com.scgo.app.ui.theme.ScgoField
+import com.scgo.app.ui.theme.clickable
+import kotlinx.coroutines.delay
 
 @Composable
 fun TopBar(title: String, onBack: () -> Unit) {
@@ -66,47 +91,157 @@ private fun ErrorText(state: ConnectState) {
     }
 }
 
+/** Переключатель с плавно «едущей» плашкой. */
 @Composable
-fun ConnectNetSchoolScreen(vm: ScgoViewModel, onClose: () -> Unit) {
+private fun SegmentedSwitch(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val shape = RoundedCornerShape(50)
+    BoxWithConstraints(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(shape).background(ScgoColors.Surface)) {
+        val itemW = maxWidth / options.size
+        val x by animateDpAsState(itemW * selected, tween(300, easing = FastOutSlowInEasing), label = "segX")
+        Box(Modifier.offset(x = x).width(itemW).height(44.dp).padding(4.dp).clip(shape).background(ScgoColors.Selected))
+        Row(Modifier.fillMaxWidth().height(44.dp)) {
+            options.forEachIndexed { i, title ->
+                val tint by animateColorAsState(if (i == selected) Color.White else ScgoColors.TextDim, tween(220), label = "segTint")
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clickable(shape = shape) { onSelect(i) },
+                    contentAlignment = Alignment.Center,
+                ) { Text(title, color = tint, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
+            }
+        }
+    }
+}
+
+/** Один экран подключения дневника: «Моя школа» · «NetSchool» · «Другие». */
+@Composable
+fun ConnectScreen(vm: ScgoViewModel, initialPage: Int, onClose: () -> Unit) {
+    var page by rememberSaveable { mutableIntStateOf(initialPage) }
+    Column(Modifier.fillMaxSize()) {
+        TopBar("Подключение дневника", onClose)
+        SegmentedSwitch(listOf("Моя школа", "NetSchool", "Другие"), page) {
+            if (it != page) { vm.resetConnect(); page = it }
+        }
+        Gap(10.dp)
+        AnimatedContent(
+            targetState = page,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            transitionSpec = {
+                val dir = if (targetState > initialState) 1 else -1
+                (fadeIn(tween(260, delayMillis = 40)) + slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> dir * w / 5 }) togetherWith
+                    (fadeOut(tween(140)) + slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> -dir * w / 6 })
+            },
+            label = "connectPage",
+        ) { p ->
+            when (p) {
+                0 -> MoshContent(vm, onClose)
+                1 -> NetSchoolContent(vm, onClose)
+                else -> DiariesContent { vm.resetConnect(); page = it }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotFoundCard(title: String, text: String) {
+    val ctx = LocalContext.current
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text(title, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp))
+        GhostButton("Написать в поддержку", Modifier.fillMaxWidth()) { SupportLinks.open(ctx) }
+    }
+}
+
+@Composable
+private fun NetSchoolContent(vm: ScgoViewModel, onClose: () -> Unit) {
     val state by vm.connect.collectAsStateWithLifecycle()
     val schools by vm.schools.collectAsStateWithLifecycle()
-    var url by remember { mutableStateOf("") }
-    var query by remember { mutableStateOf("") }
+    var regionQuery by rememberSaveable { mutableStateOf("") }
+    var regionTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var serverUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var schoolQuery by rememberSaveable { mutableStateOf("") }
     var chosen by remember { mutableStateOf<NsSchool?>(null) }
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     val loading = state is ConnectState.Loading
 
-    Column(Modifier.fillMaxSize()) {
-        TopBar("NetSchool", onClose)
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            GlassCard(Modifier.fillMaxWidth()) {
-                Text("1. Регион (адрес сервера)", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Введите адрес «Сетевого города» вашего региона — тот же, что открывается в браузере для входа в дневник.",
-                    color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp),
-                )
-                ScgoField(url, { url = it; chosen = null }, "Адрес, например https://sgo.example.ru", keyboard = KeyboardType.Uri)
+    val q = regionQuery.trim()
+    val urlMode = Regions.looksLikeUrl(q)
+    val matches = remember(q) { if (urlMode || q.length < 2) emptyList() else Regions.search(q) }
+
+    // Ссылка вставлена вручную — принимаем её после короткой паузы в наборе.
+    LaunchedEffect(q) {
+        if (Regions.looksLikeUrl(q)) { delay(700); serverUrl = q; regionTitle = null }
+    }
+    // Автопоиск школ: пауза, чтобы не слать запрос на каждую букву.
+    LaunchedEffect(serverUrl, schoolQuery) {
+        val url = serverUrl ?: return@LaunchedEffect
+        delay(if (schoolQuery.isEmpty()) 0L else 450L)
+        vm.searchSchools(url, schoolQuery.trim())
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text("1. Регион", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Начните вводить регион — например, «Республика Мордовия». Можно сразу вставить ссылку на свой Сетевой город.",
+                color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp),
+            )
+            ScgoField(
+                regionQuery,
+                {
+                    regionQuery = it
+                    if (!Regions.looksLikeUrl(it)) { serverUrl = null; regionTitle = null }
+                    chosen = null; schoolQuery = ""; vm.resetConnect()
+                },
+                "Регион или ссылка", keyboard = KeyboardType.Text,
+            )
+            if (matches.isNotEmpty() && regionTitle == null) {
                 Gap(8.dp)
-                ScgoField(query, { query = it }, "Название школы (часть названия)")
-                Gap(10.dp)
-                GradientButton(if (loading && schools == null) "Поиск…" else "Найти школы", Modifier.fillMaxWidth(), enabled = !loading && url.isNotBlank()) {
-                    vm.searchSchools(url, query)
+                matches.forEach { r ->
+                    Column(
+                        Modifier.fillMaxWidth().clickable(shape = RoundedCornerShape(12.dp)) {
+                            regionQuery = r.name; regionTitle = r.name; serverUrl = r.sgoUrl
+                            chosen = null; schoolQuery = ""; vm.resetConnect()
+                        }.padding(horizontal = 6.dp, vertical = 9.dp),
+                    ) {
+                        Text(r.name, color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            if (r.sgoUrl != null) "Адрес сервера найден" else "Адреса пока нет в каталоге",
+                            color = ScgoColors.TextDim, fontSize = 12.sp,
+                        )
+                    }
                 }
             }
+            serverUrl?.let { Text("Сервер: $it", color = ScgoColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+        }
 
-            schools?.takeIf { it.isNotEmpty() }?.let { list ->
-                GlassCard(Modifier.fillMaxWidth()) {
-                    Text("2. Школа", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        when {
+            q.length >= 2 && !urlMode && matches.isEmpty() && regionTitle == null -> NotFoundCard(
+                "Регион не найден",
+                "Введите название корректно — например, «Республика Мордовия» — либо вставьте ссылку на ваш Сетевой город (вида https://sgo.example.ru). Если не получается, напишите нам.",
+            )
+            regionTitle != null && serverUrl == null -> NotFoundCard(
+                "Для региона «$regionTitle» адреса пока нет",
+                "Вставьте в поле выше ссылку на Сетевой город вашего региона — ту, что открывается в браузере при входе в дневник. Или напишите в поддержку: мы добавим регион.",
+            )
+        }
+
+        if (serverUrl != null) {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text("2. Школа", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Gap(8.dp)
+                ScgoField(schoolQuery, { schoolQuery = it; chosen = null }, "Название или номер школы")
+                val list = schools.orEmpty()
+                if (list.isNotEmpty()) {
                     Gap(6.dp)
                     list.take(30).forEach { sc ->
                         val sel = chosen?.id == sc.id
                         Column(
-                            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                                .background(if (sel) Color.White.copy(alpha = 0.10f) else Color.Transparent).clickable { chosen = sc }.padding(10.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(if (sel) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+                                .clickable { chosen = sc }.padding(10.dp),
                         ) {
                             Text(sc.name, color = if (sel) ScgoColors.Cyan else ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             if (sc.address.isNotBlank()) Text(sc.address, color = ScgoColors.TextDim, fontSize = 12.sp)
@@ -115,41 +250,50 @@ fun ConnectNetSchoolScreen(vm: ScgoViewModel, onClose: () -> Unit) {
                     if (list.size > 30) Text("Показаны первые 30. Уточните название школы.", color = ScgoColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
-
-            chosen?.let { school ->
-                GlassCard(Modifier.fillMaxWidth()) {
-                    Text("3. Вход", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(school.name, color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
-                    ScgoField(user, { user = it }, "Логин")
-                    Gap(8.dp)
-                    ScgoField(pass, { pass = it }, "Пароль", password = true)
-                    Gap(12.dp)
-                    GradientButton(if (loading) "Подключение…" else "Подключить", Modifier.fillMaxWidth(), enabled = !loading && user.isNotBlank() && pass.isNotEmpty()) {
-                        vm.connectNetSchool(url, school, user, pass, onClose)
-                    }
-                    Gap(6.dp)
-                    Text(
-                        "Если у вашего аккаунта включена CAPTCHA или двухфакторный вход, подключение может не сработать — SCGO не обходит такие защиты.",
-                        color = ScgoColors.TextDim, fontSize = 12.sp,
-                    )
-                }
-            }
-            if (loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ScgoColors.Cyan) }
-            ErrorText(state)
-            Gap(20.dp)
+            if (!loading && schools?.isEmpty() == true) NotFoundCard(
+                "Школа не нашлась",
+                "Проверьте название и ссылку на Сетевой город. Если всё верно, а школы нет в списке — напишите в поддержку.",
+            )
         }
+
+        chosen?.let { school ->
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text("3. Вход", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(school.name, color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
+                ScgoField(user, { user = it }, "Логин")
+                Gap(8.dp)
+                ScgoField(pass, { pass = it }, "Пароль", password = true)
+                Gap(12.dp)
+                GradientButton(if (loading) "Подключение…" else "Подключить", Modifier.fillMaxWidth(), enabled = !loading && user.isNotBlank() && pass.isNotEmpty()) {
+                    vm.connectNetSchool(serverUrl.orEmpty(), school, user, pass, onClose)
+                }
+                Gap(6.dp)
+                Text(
+                    "Если у аккаунта включена CAPTCHA, двухфакторный вход или вход только через Госуслуги, подключение по логину и паролю может не сработать — SCGO не обходит такие защиты.",
+                    color = ScgoColors.TextDim, fontSize = 12.sp,
+                )
+            }
+        }
+        if (loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ScgoColors.Cyan) }
+        if (schools?.isEmpty() != true) ErrorText(state)
+        Gap(20.dp)
     }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun ConnectMoshScreen(vm: ScgoViewModel, onClose: () -> Unit) {
+private fun MoshContent(vm: ScgoViewModel, onClose: () -> Unit) {
     val state by vm.connect.collectAsStateWithLifecycle()
     val loading = state is ConnectState.Loading
     val webViewRef = remember { arrayOfNulls<WebView>(1) }
 
+    // «Назад» листает историю сайта, а не закрывает экран.
+    BackHandler {
+        val w = webViewRef[0]
+        if (w != null && w.canGoBack()) w.goBack() else onClose()
+    }
+
     Column(Modifier.fillMaxSize()) {
-        TopBar("Моя школа", onClose)
         GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text("Экспериментально", color = ScgoColors.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(
@@ -159,7 +303,7 @@ fun ConnectMoshScreen(vm: ScgoViewModel, onClose: () -> Unit) {
             )
         }
         Gap(8.dp)
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
@@ -186,5 +330,38 @@ fun ConnectMoshScreen(vm: ScgoViewModel, onClose: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Каталог популярных дневников страны: что уже подключается, что в планах. */
+@Composable
+private fun DiariesContent(onOpenPage: (Int) -> Unit) {
+    val ctx = LocalContext.current
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            "Популярные электронные дневники. Подключаются те, у которых есть кнопка; остальные добавляем по мере появления рабочего доступа.",
+            color = ScgoColors.TextSecondary, fontSize = 13.sp,
+        )
+        DiaryCatalog.all.forEach { d ->
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(d.name, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Pill(d.status.label, ScgoColors.TextPrimary)
+                }
+                Text(d.desc, color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                if (d.tab != null) {
+                    GradientButton("Подключить", Modifier.fillMaxWidth()) { onOpenPage(d.tab) }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (d.site.isNotBlank()) GhostButton("Открыть сайт", Modifier.weight(1f)) { SupportLinks.openUrl(ctx, d.site) }
+                        GhostButton("Хочу в SCGO", Modifier.weight(1f)) { SupportLinks.open(ctx) }
+                    }
+                }
+            }
+        }
+        Gap(20.dp)
     }
 }

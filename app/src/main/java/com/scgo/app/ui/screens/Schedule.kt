@@ -1,6 +1,19 @@
 package com.scgo.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.scgo.app.ui.theme.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,7 +80,8 @@ private data class Editing(val lesson: Lesson?)
 @Composable
 fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
     val selected by vm.selectedDate.collectAsStateWithLifecycle()
-    val lessons by vm.selectedLessons.collectAsStateWithLifecycle()
+    val dayState by vm.selectedDay.collectAsStateWithLifecycle()
+    val haptic = LocalHapticFeedback.current
     val today by vm.today.collectAsStateWithLifecycle()
     val nowMin by vm.nowMinute.collectAsStateWithLifecycle()
     val syncing by vm.syncing.collectAsStateWithLifecycle()
@@ -77,6 +91,21 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
     val monday = selected.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val days = (0..6).map { monday.plusDays(it.toLong()) }.filter { d ->
         d == selected || if (custom) settings.studyDays and (1 shl (d.dayOfWeek.value - 1)) != 0 else d.dayOfWeek.value <= 6
+    }
+
+    fun isShown(d: LocalDate) =
+        if (custom) settings.studyDays and (1 shl (d.dayOfWeek.value - 1)) != 0 else d.dayOfWeek.value <= 6
+    /** Следующий (+1) или предыдущий (-1) учебный день. */
+    fun step(dir: Int) {
+        var d = selected
+        repeat(7) {
+            d = d.plusDays(dir.toLong())
+            if (isShown(d)) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                vm.selectDate(d)
+                return
+            }
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -114,31 +143,29 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
             }
             Gap(12.dp)
 
-            if (lessons.isEmpty()) {
-                GlassCard(Modifier.fillMaxWidth()) {
-                    Text("В этот день уроков нет", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Gap(4.dp)
-                    Text(
-                        if (custom) "Нажмите «+», чтобы добавить урок." else "Расписание на этот день ещё не загружено или уроков нет.",
-                        color = ScgoColors.TextSecondary, fontSize = 14.sp,
-                    )
-                }
-            } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 90.dp)) {
-                    items(lessons.size, key = { lessons[it].id }) { i ->
-                        val l = lessons[i]
-                        Column {
-                            if (i > 0) {
-                                val gap = l.startMin - lessons[i - 1].endMin
-                                if (gap > 0) Text(
-                                    "Перемена $gap ${minutesWord(gap)}", color = ScgoColors.TextDim, fontSize = 12.sp,
-                                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                )
-                            }
-                            val isNow = selected == today && nowMin >= l.startMin && nowMin < l.endMin
-                            LessonRow(l, isNow, if (custom) ({ editing = Editing(l) }) else null)
-                        }
-                    }
+            // Смена дня: новый день въезжает сбоку, старый уезжает; свайп влево/вправо листает дни.
+            Box(
+                Modifier.weight(1f).fillMaxWidth().pointerInput(selected, custom, settings.studyDays) {
+                    var total = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { total = 0f },
+                        onDragCancel = { total = 0f },
+                        onDragEnd = { if (total < -90f) step(1) else if (total > 90f) step(-1) },
+                    ) { _, delta -> total += delta }
+                },
+            ) {
+                AnimatedContent(
+                    targetState = dayState,
+                    contentKey = { it.first },
+                    transitionSpec = {
+                        val dir = if (targetState.first >= initialState.first) 1 else -1
+                        (fadeIn(tween(260, delayMillis = 40, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> dir * w / 4 }) togetherWith
+                            (fadeOut(tween(140)) + slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> -dir * w / 6 })
+                    },
+                    label = "day",
+                ) { (date, list) ->
+                    DayContent(date, list, today, nowMin, custom) { editing = Editing(it) }
                 }
             }
         }
@@ -165,11 +192,46 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
 }
 
 @Composable
+private fun DayContent(
+    date: LocalDate, lessons: List<Lesson>, today: LocalDate, nowMin: Int, custom: Boolean,
+    onEdit: (Lesson) -> Unit,
+) {
+    if (lessons.isEmpty()) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text("В этот день уроков нет", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Gap(4.dp)
+            Text(
+                if (custom) "Нажмите «+», чтобы добавить урок." else "Расписание на этот день ещё не загружено или уроков нет.",
+                color = ScgoColors.TextSecondary, fontSize = 14.sp,
+            )
+        }
+    } else {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 90.dp)) {
+            items(lessons.size, key = { lessons[it].id }) { i ->
+                val l = lessons[i]
+                Column {
+                    if (i > 0) {
+                        val gap = l.startMin - lessons[i - 1].endMin
+                        if (gap > 0) Text(
+                            "Перемена $gap ${minutesWord(gap)}", color = ScgoColors.TextDim, fontSize = 12.sp,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        )
+                    }
+                    val isNow = date == today && nowMin >= l.startMin && nowMin < l.endMin
+                    LessonRow(l, isNow, if (custom) ({ onEdit(l) }) else null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
+    val chipBg by animateColorAsState(if (selected) ScgoColors.Selected else ScgoColors.Surface, tween(240), label = "chip")
     Column(
         modifier.clip(shape)
-            .background(if (selected) ScgoColors.Selected else ScgoColors.Surface)
+            .background(chipBg)
             .clickable(shape = shape, onClick = onClick).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

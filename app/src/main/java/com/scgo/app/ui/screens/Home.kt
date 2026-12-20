@@ -35,6 +35,9 @@ import com.scgo.app.domain.fmtSec
 import com.scgo.app.domain.weekdayName
 import com.scgo.app.ui.ScgoViewModel
 import com.scgo.app.ui.theme.CountdownRing
+import com.scgo.app.ui.theme.Garland
+import com.scgo.app.ui.theme.NewYearCard
+import com.scgo.app.ui.theme.isNewYearSeason
 import com.scgo.app.ui.theme.Gap
 import com.scgo.app.ui.theme.GlassCard
 import com.scgo.app.ui.theme.Pill
@@ -55,7 +58,13 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        val festive = settings.newYearOn && isNewYearSeason(today)
+        if (festive) Garland()
         Header(today)
+        if (festive) {
+            val now by vm.now.collectAsStateWithLifecycle()
+            NewYearCard(now)
+        }
         when (val p = snap.phase) {
             is DayPhase.NoLessons -> InfoCard(
                 "Сегодня уроков нет",
