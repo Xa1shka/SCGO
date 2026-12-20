@@ -47,4 +47,6 @@ data class AppSettings(
     val subjectColors: Map<String, Int> = emptyMap(),
     /** Новогоднее оформление (снег, гирлянда, отсчёт) в сезон. */
     val newYearOn: Boolean = true,
+    /** Режим разработчика: диагностика и служебные действия в настройках. */
+    val devMode: Boolean = false,
 )
