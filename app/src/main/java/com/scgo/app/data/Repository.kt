@@ -9,6 +9,9 @@ import com.scgo.app.data.db.ScgoDatabase
 import com.scgo.app.data.diary.DiaryStore
 import com.scgo.app.data.net.AuthExpiredException
 import com.scgo.app.data.net.HttpStatusException
+import com.scgo.app.data.net.DiaryBundle
+import com.scgo.app.data.net.DnevnikRuClient
+import com.scgo.app.data.net.EljurClient
 import com.scgo.app.data.net.MoyaShkolaClient
 import com.scgo.app.data.net.NetSchoolAuthException
 import com.scgo.app.data.net.NetSchoolClient
@@ -146,13 +149,42 @@ class ScheduleRepository(
         }
     }
 
+    suspend fun connectEljur(domain: String, user: String, password: String) {
+        withContext(Dispatchers.IO) {
+            val client = EljurClient(domain)
+            client.login(user, password) // реальная проверка входа
+            disconnectAccounts()
+            secure.put("elj_vendor", client.vendor)
+            secure.put("elj_user", user)
+            secure.put("elj_pass", password)
+            settings.setSource(Source.ELJUR, client.accountTitle.ifBlank { "${client.vendor}.eljur.ru" })
+            if (settings.flow.first().autoSync) SyncScheduler.enable(appContext)
+        }
+    }
+
+    suspend fun connectDnevnik(token: String?) {
+        withContext(Dispatchers.IO) {
+            val t = token?.takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("Не удалось получить доступ к Дневник.ру. Войдите на странице и дождитесь возврата в приложение.")
+            val ctx = DnevnikRuClient(t).context() // проверка: токен реально работает
+            disconnectAccounts()
+            secure.put("dn_token", t)
+            settings.setSource(Source.DNEVNIK, ctx.title.ifBlank { "Дневник.ру" })
+            if (settings.flow.first().autoSync) SyncScheduler.enable(appContext)
+        }
+    }
+
     /** Отключает электронный дневник: удаляет секреты и скачанное расписание. */
     suspend fun disconnectAccounts() {
         secure.clearAll()
         db.lessons().clearOrigin("netschool")
         db.lessons().clearOrigin("mosh")
+        db.lessons().clearOrigin("eljur")
+        db.lessons().clearOrigin("dnevnik")
         diary.clear("netschool")
         diary.clear("mosh")
+        diary.clear("eljur")
+        diary.clear("dnevnik")
         SyncScheduler.disable(appContext)
     }
 
@@ -180,7 +212,12 @@ class ScheduleRepository(
                 val today = LocalDate.now().toEpochDay()
                 val before = withContext(Dispatchers.IO) { db.lessons().fromDay(origin, today) }
                 val (n, note) = withContext(Dispatchers.IO) {
-                    if (s.source == Source.NETSCHOOL) syncNetSchool() else syncMosh()
+                    when (s.source) {
+                        Source.NETSCHOOL -> syncNetSchool()
+                        Source.ELJUR -> syncEljur()
+                        Source.DNEVNIK -> syncDnevnik()
+                        else -> syncMosh()
+                    }
                 }
                 settings.setLastSync(System.currentTimeMillis())
                 val after = withContext(Dispatchers.IO) { db.lessons().fromDay(origin, today) }
@@ -289,6 +326,50 @@ class ScheduleRepository(
             ))
         }.onFailure { return count to noDiaryNote }
         return count to (if (diaryOk) null else "Часть прошлых недель с оценками загрузить не удалось")
+    }
+
+    /** Сохраняет скачанное: уроки — по диапазону, дневник — слиянием с уже имеющимся. */
+    private suspend fun saveBundle(origin: String, b: DiaryBundle, lessonsFrom: LocalDate, lessonsTo: LocalDate, marksFrom: LocalDate) {
+        db.lessons().replaceRange(origin, lessonsFrom.toEpochDay(), lessonsTo.toEpochDay(), b.lessons)
+        val old = diary.read(origin)
+        val teachers = linkedMapOf<String, String>()
+        old.teachers.forEach { teachers[it.subject] = it.name }
+        teachers.putAll(b.teachers)
+        diary.save(origin, DiaryData(
+            homework = (old.homework.filter { it.epochDay < lessonsFrom.minusWeeks(1).toEpochDay() } + b.homework).distinct().sortedBy { it.epochDay },
+            marks = mergeMarks(old.marks, b.marks, marksFrom.toEpochDay()),
+            finals = (b.finals + old.finals).distinctBy { it.subject to it.period }.sortedBy { it.subject },
+            teachers = teachers.map { TeacherItem(it.key, it.value) }.filter { it.name.isNotBlank() }.sortedBy { it.subject },
+            updatedMs = System.currentTimeMillis(),
+        ))
+    }
+
+    private suspend fun syncEljur(): Pair<Int, String?> {
+        val vendor = secure.get("elj_vendor"); val user = secure.get("elj_user"); val pass = secure.get("elj_pass")
+        if (vendor == null || user == null || pass == null) throw NetSchoolAuthException("Данные входа не найдены. Подключите аккаунт заново.")
+        val client = EljurClient(vendor)
+        client.login(user, pass)
+        val today = LocalDate.now()
+        val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val to = monday.plusWeeks(4).minusDays(1)
+        val marksFrom = today.minusDays(90)
+        // неделя назад — только ради домашки; уроки сохраняются с понедельника этой недели
+        val b = client.bundle(monday.minusWeeks(1), to, marksFrom)
+        saveBundle("eljur", b, monday, to, marksFrom)
+        return b.lessons.size to b.note
+    }
+
+    private suspend fun syncDnevnik(): Pair<Int, String?> {
+        val token = secure.get("dn_token") ?: throw AuthExpiredException()
+        val client = DnevnikRuClient(token)
+        val ctx = client.context()
+        val today = LocalDate.now()
+        val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val to = monday.plusWeeks(4).minusDays(1)
+        val marksFrom = today.minusDays(90)
+        val b = client.bundle(ctx, monday, to, marksFrom)
+        saveBundle("dnevnik", b, monday, to, marksFrom)
+        return b.lessons.size to b.note
     }
 
     private suspend fun syncMosh(): Pair<Int, String?> {
