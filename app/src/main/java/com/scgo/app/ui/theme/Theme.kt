@@ -10,28 +10,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
+/** Монохромная палитра SCGO: только чёрный, белый и оттенки серого. */
 object ScgoColors {
-    val Bg0 = Color(0xFF05030F)
-    val Bg1 = Color(0xFF0B0826)
-    val Violet = Color(0xFF8B5CFF)
-    val Blue = Color(0xFF4D7CFF)
-    /** Акцентный цвет (настраивается в «Оформлении»). Состояние Compose: смена перерисовывает UI. */
-    var accent by mutableStateOf(Color(0xFF4DD9FF))
-    val Cyan: Color get() = accent
-    val TextPrimary = Color(0xFFF2F0FF)
-    val TextSecondary = Color(0xFFB5B0D9)
-    val TextDim = Color(0xFF8782B0)
-    val Success = Color(0xFF5CE0A8)
-    val Danger = Color(0xFFFF6B8B)
-    val Amber = Color(0xFFFFB84D)
+    val Bg0 = Color(0xFF000000)
+    val Bg1 = Color(0xFF060607)
+    /** Тёмно-серый «графит» вместо прежних фиолетового и синего. */
+    val Violet = Color(0xFF7C7C82)
+    val Blue = Color(0xFF3E3E44)
+    /** Раньше настраивался; теперь акцент всегда белый. Поле оставлено для совместимости. */
+    var accent by mutableStateOf(Color.White)
+    val Cyan: Color get() = Color.White
+    val TextPrimary = Color(0xFFFFFFFF)
+    val TextSecondary = Color(0xFFC9C9CE)
+    val TextDim = Color(0xFF8E8E93)
+    val Success = Color(0xFFFFFFFF)
+    val Danger = Color(0xFFD0D0D5)
+    val Amber = Color(0xFFE4E4E8)
 }
 
-/** Прозрачность стеклянных элементов (на этапе 6 станет настройкой). */
+/** Прозрачность стеклянных элементов. */
 val LocalGlassAlpha = compositionLocalOf { 1f }
 
 private val palette = longArrayOf(
-    0xFF8B5CFF, 0xFF4D7CFF, 0xFF4DD9FF, 0xFF5CE0A8, 0xFFFFB84D,
-    0xFFFF6B8B, 0xFFB06BFF, 0xFF4DE0D0, 0xFFFF8C5C, 0xFF9BE04D,
+    0xFFFFFFFF, 0xFFE2E2E6, 0xFFC6C6CC, 0xFFA9A9B0, 0xFF8E8E96,
+    0xFFF2F2F5, 0xFFD4D4D9, 0xFFB8B8BE, 0xFF9C9CA3, 0xFFEDEDF0,
 )
 
 /** Индивидуальные цвета предметов (обновляются из настроек). */
@@ -39,8 +41,17 @@ object SubjectColors {
     var overrides by mutableStateOf<Map<String, Int>>(emptyMap())
 }
 
+/** Любой выбранный цвет превращается в светло-серый оттенок, чтобы интерфейс оставался чёрно-белым. */
+private fun toGray(argb: Int): Color {
+    val r = ((argb shr 16) and 0xFF) / 255f
+    val g = ((argb shr 8) and 0xFF) / 255f
+    val b = (argb and 0xFF) / 255f
+    val lum = (0.299f * r + 0.587f * g + 0.114f * b).coerceIn(0.55f, 1f)
+    return Color(lum, lum, lum, 1f)
+}
+
 fun subjectColor(subject: String, overrides: Map<String, Int> = SubjectColors.overrides): Color {
-    overrides[subject.trim().lowercase()]?.let { return Color(it) }
+    overrides[subject.trim().lowercase()]?.let { return toGray(it) }
     val h = subject.trim().lowercase().hashCode() and 0x7fffffff
     return Color(palette[h % palette.size])
 }
@@ -49,11 +60,11 @@ fun subjectColor(subject: String, overrides: Map<String, Int> = SubjectColors.ov
 fun ScgoTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = ScgoColors.Violet,
-            secondary = ScgoColors.Cyan,
+            primary = Color.White,
+            secondary = Color(0xFFC9C9CE),
             background = ScgoColors.Bg0,
             surface = ScgoColors.Bg1,
-            onPrimary = Color.White,
+            onPrimary = Color.Black,
             onSecondary = Color.Black,
             onBackground = ScgoColors.TextPrimary,
             onSurface = ScgoColors.TextPrimary,
