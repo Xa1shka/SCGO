@@ -37,6 +37,8 @@ class SettingsStore(context: Context) {
         val NEW_YEAR = booleanPreferencesKey("new_year")
         val DEV_MODE = booleanPreferencesKey("dev_mode")
         val LANG = stringPreferencesKey("language")
+        val VACATIONS = stringPreferencesKey("vacation_starts")
+        val TG_PROMPTED = booleanPreferencesKey("tg_prompted")
     }
 
     val flow: Flow<AppSettings> = ctx.scgoDataStore.data.map { p ->
@@ -60,6 +62,8 @@ class SettingsStore(context: Context) {
             newYearOn = p[K.NEW_YEAR] ?: true,
             devMode = p[K.DEV_MODE] ?: false,
             language = p[K.LANG] ?: "RU",
+            vacationStarts = decodeVacations(p[K.VACATIONS]),
+            tgPrompted = p[K.TG_PROMPTED] ?: false,
         )
     }
 
@@ -72,6 +76,26 @@ class SettingsStore(context: Context) {
     suspend fun setLive(v: Boolean) { ctx.scgoDataStore.edit { it[K.LIVE] = v } }
     suspend fun setDigest(v: Boolean) { ctx.scgoDataStore.edit { it[K.DIGEST] = v } }
     suspend fun setNewYear(v: Boolean) { ctx.scgoDataStore.edit { it[K.NEW_YEAR] = v } }
+    suspend fun setTgPrompted(v: Boolean) { ctx.scgoDataStore.edit { it[K.TG_PROMPTED] = v } }
+
+    /** date == null — вернуть стандартную дату. */
+    suspend fun setVacationStart(id: String, date: java.time.LocalDate?) {
+        ctx.scgoDataStore.edit {
+            val m = decodeVacations(it[K.VACATIONS]).toMutableMap()
+            if (date == null) m.remove(id) else m[id] = date
+            it[K.VACATIONS] = m.entries.joinToString("\u001E") { e -> e.key + "\u001F" + e.value }
+        }
+    }
+
+    private fun decodeVacations(raw: String?): Map<String, java.time.LocalDate> {
+        if (raw.isNullOrEmpty()) return emptyMap()
+        return raw.split("\u001E").mapNotNull {
+            val p = it.split("\u001F")
+            val d = p.getOrNull(1)?.let { v -> runCatching { java.time.LocalDate.parse(v) }.getOrNull() }
+            if (p.size == 2 && d != null) p[0] to d else null
+        }.toMap()
+    }
+
     suspend fun setLanguage(v: String) { ctx.scgoDataStore.edit { it[K.LANG] = v } }
     suspend fun setDevMode(v: Boolean) { ctx.scgoDataStore.edit { it[K.DEV_MODE] = v } }
 
