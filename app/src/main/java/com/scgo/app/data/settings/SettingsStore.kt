@@ -36,6 +36,7 @@ class SettingsStore(context: Context) {
         val SUBJ_COLORS = stringPreferencesKey("subject_colors")
         val NEW_YEAR = booleanPreferencesKey("new_year")
         val DEV_MODE = booleanPreferencesKey("dev_mode")
+        val LANG = stringPreferencesKey("language")
     }
 
     val flow: Flow<AppSettings> = ctx.scgoDataStore.data.map { p ->
@@ -58,6 +59,7 @@ class SettingsStore(context: Context) {
             subjectColors = decodeColors(p[K.SUBJ_COLORS]),
             newYearOn = p[K.NEW_YEAR] ?: true,
             devMode = p[K.DEV_MODE] ?: false,
+            language = p[K.LANG] ?: "RU",
         )
     }
 
@@ -70,6 +72,7 @@ class SettingsStore(context: Context) {
     suspend fun setLive(v: Boolean) { ctx.scgoDataStore.edit { it[K.LIVE] = v } }
     suspend fun setDigest(v: Boolean) { ctx.scgoDataStore.edit { it[K.DIGEST] = v } }
     suspend fun setNewYear(v: Boolean) { ctx.scgoDataStore.edit { it[K.NEW_YEAR] = v } }
+    suspend fun setLanguage(v: String) { ctx.scgoDataStore.edit { it[K.LANG] = v } }
     suspend fun setDevMode(v: Boolean) { ctx.scgoDataStore.edit { it[K.DEV_MODE] = v } }
 
     /** argb == null — сбросить цвет предмета к автоматическому. */
