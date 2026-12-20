@@ -6,6 +6,7 @@ import android.content.Context
 import com.scgo.app.data.db.BellEntity
 import com.scgo.app.data.db.LessonEntity
 import com.scgo.app.data.db.ScgoDatabase
+import com.scgo.app.data.diary.DiaryStore
 import com.scgo.app.data.net.AuthExpiredException
 import com.scgo.app.data.net.HttpStatusException
 import com.scgo.app.data.net.MoyaShkolaClient
@@ -17,6 +18,11 @@ import com.scgo.app.data.sync.SyncScheduler
 import com.scgo.app.notify.Notifier
 import com.scgo.app.notify.ScgoRefresh
 import com.scgo.app.domain.AppSettings
+import com.scgo.app.domain.DiaryData
+import com.scgo.app.domain.FinalMark
+import com.scgo.app.domain.HomeworkItem
+import com.scgo.app.domain.MarkItem
+import com.scgo.app.domain.TeacherItem
 import com.scgo.app.domain.Lesson
 import com.scgo.app.domain.Source
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +52,7 @@ class ScheduleRepository(
     private val db: ScgoDatabase,
     private val settings: SettingsStore,
     private val secure: SecureStore,
+    val diary: DiaryStore,
 ) {
     private val syncLock = Mutex()
 
@@ -144,6 +151,8 @@ class ScheduleRepository(
         secure.clearAll()
         db.lessons().clearOrigin("netschool")
         db.lessons().clearOrigin("mosh")
+        diary.clear("netschool")
+        diary.clear("mosh")
         SyncScheduler.disable(appContext)
     }
 
@@ -170,7 +179,7 @@ class ScheduleRepository(
                 val origin = s.source.origin!!
                 val today = LocalDate.now().toEpochDay()
                 val before = withContext(Dispatchers.IO) { db.lessons().fromDay(origin, today) }
-                val n = withContext(Dispatchers.IO) {
+                val (n, note) = withContext(Dispatchers.IO) {
                     if (s.source == Source.NETSCHOOL) syncNetSchool() else syncMosh()
                 }
                 settings.setLastSync(System.currentTimeMillis())
@@ -178,7 +187,7 @@ class ScheduleRepository(
                 // Первую синхронизацию (before пуст) не считаем «изменением».
                 if (s.changesOn && before.isNotEmpty()) Notifier.changes(appContext, diff(before, after))
                 ScgoRefresh.request(appContext)
-                SyncOutcome(true, "Обновлено, уроков: $n")
+                SyncOutcome(true, "Обновлено, уроков: $n" + (note?.let { ". $it" } ?: ""))
             } catch (e: Exception) {
                 SyncOutcome(false, friendlyError(e), retryable = e is IOException)
             }
@@ -217,7 +226,13 @@ class ScheduleRepository(
         return out
     }
 
-    private suspend fun syncNetSchool(): Int {
+    private val noDiaryNote = "Домашку и оценки загрузить не удалось — расписание обновлено"
+
+    /** Заменяет данные за [fromDay] и позже новыми, более старые оставляет как были. */
+    private fun mergeMarks(old: List<MarkItem>, fresh: List<MarkItem>, fromDay: Long): List<MarkItem> =
+        (old.filter { it.epochDay < fromDay } + fresh).distinct().sortedByDescending { it.epochDay }
+
+    private suspend fun syncNetSchool(): Pair<Int, String?> {
         val url = secure.get("ns_url"); val user = secure.get("ns_user")
         val pass = secure.get("ns_pass"); val school = secure.get("ns_school")?.toIntOrNull()
         if (url == null || user == null || pass == null || school == null) {
@@ -227,29 +242,84 @@ class ScheduleRepository(
         client.login(user, pass, school)
         val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         var count = 0
+        val hw = mutableListOf<HomeworkItem>()
+        val marks = mutableListOf<MarkItem>()
+        val finals = mutableListOf<FinalMark>()
+        val assign = linkedMapOf<String, Int>()
         for (w in 0..3) {
             val ws = monday.plusWeeks(w.toLong())
             val we = ws.plusDays(6)
-            val rows = client.diary(ws, we) // при ошибке сети исключение — старые данные остаются
-            db.lessons().replaceRange("netschool", ws.toEpochDay(), we.toEpochDay(), rows)
-            count += rows.size
+            val wk = client.week(ws, we) // при ошибке сети исключение — старые данные остаются
+            db.lessons().replaceRange("netschool", ws.toEpochDay(), we.toEpochDay(), wk.lessons)
+            count += wk.lessons.size
+            hw += wk.homework; marks += wk.marks; finals += wk.finals
+            wk.assignBySubject.forEach { (k, v) -> assign.putIfAbsent(k, v) }
         }
-        return count
+        // Прошлые недели нужны только для оценок. Сбой тут не должен ломать расписание.
+        val pastFrom = monday.minusWeeks(8)
+        var diaryOk = true
+        runCatching {
+            for (w in 1L..8L) {
+                val ws = monday.minusWeeks(w)
+                val wk = client.week(ws, ws.plusDays(6))
+                hw += wk.homework; marks += wk.marks; finals += wk.finals
+                wk.assignBySubject.forEach { (k, v) -> assign.putIfAbsent(k, v) }
+            }
+        }.onFailure { diaryOk = false }
+
+        runCatching {
+            val old = diary.read("netschool")
+            // Учителя: берём ранее найденных, недостающих спрашиваем у сервера (не больше 25 запросов).
+            val known = old.teachers.associate { it.subject to it.name }.toMutableMap()
+            var budget = 25
+            for ((subject, id) in assign) {
+                if (known[subject].isNullOrBlank() && budget > 0) {
+                    budget--
+                    val n = client.teacherOf(id)
+                    if (n.isNotBlank()) known[subject] = n
+                }
+            }
+            val fromDay = pastFrom.toEpochDay()
+            diary.save("netschool", DiaryData(
+                homework = hw.distinct().sortedBy { it.epochDay },
+                marks = if (diaryOk) mergeMarks(old.marks, marks.distinct(), fromDay) else (old.marks + marks).distinct().sortedByDescending { it.epochDay },
+                finals = (old.finals + finals).distinctBy { it.subject to it.period }.sortedBy { it.subject },
+                teachers = known.map { TeacherItem(it.key, it.value) }.filter { it.name.isNotBlank() }.sortedBy { it.subject },
+                updatedMs = System.currentTimeMillis(),
+            ))
+        }.onFailure { return count to noDiaryNote }
+        return count to (if (diaryOk) null else "Часть прошлых недель с оценками загрузить не удалось")
     }
 
-    private suspend fun syncMosh(): Int {
+    private suspend fun syncMosh(): Pair<Int, String?> {
         val token = secure.get("mosh_token"); val sid = secure.get("mosh_student")
         if (token == null || sid == null) throw AuthExpiredException()
         val client = MoyaShkolaClient(token)
         val today = LocalDate.now()
         var count = 0
+        val teachers = linkedMapOf<String, String>()
         for (d in 0..13) {
             val date = today.plusDays(d.toLong())
             val rows = client.schedule(sid, date)
             db.lessons().replaceRange("mosh", date.toEpochDay(), date.toEpochDay(), rows)
             count += rows.size
+            rows.forEach { if (it.teacher.isNotBlank()) teachers.putIfAbsent(it.subject, it.teacher) }
         }
-        return count
+        val old = diary.read("mosh")
+        var failed = 0
+        val hw = runCatching { client.homework(sid, today.minusDays(7), today.plusDays(14)) }.onFailure { failed++ }.getOrNull()
+        val marksFrom = today.minusDays(90)
+        val marks = runCatching { client.marks(sid, marksFrom, today) }.onFailure { failed++ }.getOrNull()
+        val finals = runCatching { client.finals(sid) }.onFailure { failed++ }.getOrNull()
+        old.teachers.forEach { teachers.putIfAbsent(it.subject, it.name) }
+        diary.save("mosh", DiaryData(
+            homework = (hw ?: old.homework).distinct().sortedBy { it.epochDay },
+            marks = if (marks != null) mergeMarks(old.marks, marks.distinct(), marksFrom.toEpochDay()) else old.marks,
+            finals = if (!finals.isNullOrEmpty()) finals.distinct().sortedBy { it.subject } else old.finals,
+            teachers = teachers.map { TeacherItem(it.key, it.value) }.sortedBy { it.subject },
+            updatedMs = System.currentTimeMillis(),
+        ))
+        return count to (if (failed == 3) noDiaryNote else null)
     }
 
     companion object {
