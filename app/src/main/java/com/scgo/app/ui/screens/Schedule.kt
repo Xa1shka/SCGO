@@ -279,14 +279,14 @@ private fun LessonRow(l: Lesson, day: List<Lesson>, isNow: Boolean, onClick: (()
             }
             Box(Modifier.padding(horizontal = 10.dp).width(4.dp).fillMaxHeight().clip(CircleShape).background(color))
             Column(Modifier.weight(1f)) {
-                Text(l.subject, color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(l.subject, color = color, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
                 val meta = listOfNotNull(
                     l.room.takeIf { it.isNotBlank() }?.let { "каб. $it" },
                     l.teacher.takeIf { it.isNotBlank() },
                 ).joinToString(" · ")
                 if (meta.isNotEmpty()) Text(meta, color = ScgoColors.TextSecondary, fontSize = 13.sp)
             }
-            Text("№${lessonNo(l, day)}", color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("№${lessonNo(l, day)}", color = ScgoColors.TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

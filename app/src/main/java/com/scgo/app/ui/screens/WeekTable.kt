@@ -44,9 +44,19 @@ import com.scgo.app.ui.theme.clickable
 import com.scgo.app.ui.theme.subjectColor
 import java.time.LocalDate
 
-/** Длинные названия сокращаем, чтобы влезали в узкие столбцы: «Литература» -> «Литера.». */
-private fun shortSubject(s: String): String =
-    s.trim().split(" ").joinToString(" ") { if (it.length > 8) it.take(6) + "." else it }
+/**
+ * Название в узкой ячейке: «Труд (технология)» -> «Труд» / «(технология)», «Вероятность и Статистика» -> по словам.
+ * Слово переносится на новую строку целиком; шрифт уменьшается только если одно слово шире ячейки.
+ */
+@Composable
+private fun SubjectText(text: String, color: Color) {
+    var size by remember(text) { mutableStateOf(11f) }
+    Text(
+        text.trim(), color = color, fontSize = size.sp, lineHeight = (size + 2f).sp,
+        maxLines = 4, softWrap = true, textAlign = TextAlign.Center,
+        onTextLayout = { r -> if ((r.hasVisualOverflow || r.lineCount > 3) && size > 7f) size -= 0.5f },
+    )
+}
 
 /**
  * Таблица предметов на всю неделю: столбцы — дни, строки — номера уроков.
@@ -105,10 +115,7 @@ fun WeekTable(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (l != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                shortSubject(l.subject), color = ScgoColors.TextPrimary, fontSize = 10.sp, lineHeight = 12.sp,
-                                maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                            )
+                            SubjectText(l.subject, subjectColor(l.subject))
                             if (l.room.isNotBlank()) Text(l.room, color = ScgoColors.TextDim, fontSize = 9.sp, maxLines = 1)
                         }
                     }
