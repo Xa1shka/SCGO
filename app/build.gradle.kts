@@ -13,8 +13,10 @@ android {
         applicationId = "com.scgo.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "0.6.1"
+        versionCode = 8
+        versionName = "0.7.0"
+        // MediaPipe-модели работают на 64-битных ARM; так APK заметно меньше
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     // Постоянный ключ SCGO: подпись одинаковая во всех сборках, поэтому новая версия
@@ -73,5 +75,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("androidx.glance:glance-appwidget:1.1.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Локальный ИИ (Gemma 3n с фото, Qwen и др. в формате .task)
+    implementation("com.google.mediapipe:tasks-genai:0.10.27")
+    implementation("com.google.guava:guava:33.3.1-android")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }
