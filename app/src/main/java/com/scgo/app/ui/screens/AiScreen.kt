@@ -158,27 +158,27 @@ private fun AiSetup(ai: AiManager, slot: ModelSlot) {
                     Icon(Icons.Rounded.AutoAwesome, null, tint = Color.Black, modifier = Modifier.size(26.dp))
                 }
                 Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                    Text("Свой ИИ в телефоне", color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Свой ИИ в телефоне", color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text("Скачайте один раз — дальше без интернета", color = ScgoColors.TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
                 }
             }
             Gap(12.dp)
             Text(
-                "Задавайте вопросы, просите объяснить тему или проверить решение. Просто сфотографируйте задание — " +
-                    "ИИ разберёт его по шагам. Ваши запросы и фото не уходят в сеть.",
+                "Задавайте вопросы, просите объяснить тему, решить задачу по шагам или проверить решение. " +
+                    "Ваши запросы не уходят в сеть.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp, lineHeight = 19.sp,
             )
             Gap(12.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("Офлайн", Color.White); Pill("Фото задач", Color.White); Pill("Приватно", Color.White); Pill("Без регистрации", Color.White)
+                Pill("Офлайн", Color.White); Pill("Хороший русский", Color.White); Pill("Приватно", Color.White); Pill("Без регистрации", Color.White)
             }
         }
 
         GlassCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(m.title, color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(m.tagline, color = ScgoColors.TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(m.title, color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(m.tagline, color = ScgoColors.TextSecondary, fontSize = 13.sp)
                 }
                 Box(Modifier.width(10.dp))
                 Pill(fmtSize(m.sizeBytes), Color.White)
@@ -192,7 +192,7 @@ private fun AiSetup(ai: AiManager, slot: ModelSlot) {
                     Gap(8.dp)
                     Text(
                         "${(slot.progress * 100).toInt()}% · ${fmtSize(slot.downloaded)} из ${fmtSize(slot.total)}",
-                        color = ScgoColors.TextSecondary, fontSize = 13.sp, maxLines = 1,
+                        color = ScgoColors.TextSecondary, fontSize = 13.sp,
                     )
                     Gap(10.dp)
                     GhostButton("Пауза", Modifier.fillMaxWidth()) { ai.pause() }
@@ -208,6 +208,23 @@ private fun AiSetup(ai: AiManager, slot: ModelSlot) {
                     ) { ai.download() }
                 }
             }
+        }
+
+        GlassCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Скоро: другие модели", color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Выбор модели под ваш телефон", color = ScgoColors.TextSecondary, fontSize = 13.sp)
+                }
+                Box(Modifier.width(10.dp))
+                Pill("Скоро", Color.White)
+            }
+            Gap(8.dp)
+            Text(
+                "Мы готовим новые модели: умнее и мощнее для современных телефонов, быстрее для слабых, " +
+                    "а также модели, которые понимают фото заданий. Появятся в обновлениях — следите за версиями.",
+                color = ScgoColors.TextSecondary, fontSize = 13.sp, lineHeight = 19.sp,
+            )
         }
 
         Text(
@@ -248,8 +265,8 @@ private fun ConfirmDialog(title: String, text: String, confirm: String, onConfir
         textContentColor = ScgoColors.TextSecondary,
         title = { Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
         text = { Text(text, fontSize = 14.sp, lineHeight = 20.sp) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, color = Red, maxLines = 1) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = Color.White, maxLines = 1) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, color = Red) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = Color.White) } },
     )
 }
 
@@ -304,8 +321,8 @@ private fun AiChat(ai: AiManager) {
 
     fun runAction(a: String) {
         when (a) {
-            "camera" -> openCamera()
-            "gallery" -> openGallery()
+            "camera" -> if (ai.model.vision) openCamera()
+            "gallery" -> if (ai.model.vision) openGallery()
             "voice" -> startVoice()
             "explain" -> { input = "Объясни простыми словами тему: "; focus.requestFocus() }
             "check" -> { input = "Проверь моё решение и найди ошибку:\n"; focus.requestFocus() }
@@ -360,7 +377,7 @@ private fun AiChat(ai: AiManager) {
                                 Text(
                                     c.title, color = if (sel) Color.White else ScgoColors.TextSecondary,
                                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis,
                                 )
                             },
                             onClick = { chatsMenu = false; ai.openChat(c.id) },
@@ -368,20 +385,20 @@ private fun AiChat(ai: AiManager) {
                     }
                     HorizontalDivider(color = ScgoColors.Divider)
                     DropdownMenuItem(
-                        text = { Text(if (gpu) "Ускорение GPU: вкл" else "Ускорение GPU: выкл", color = Color.White, maxLines = 1) },
+                        text = { Text(if (gpu) "Ускорение GPU: вкл" else "Ускорение GPU: выкл", color = Color.White) },
                         leadingIcon = { Icon(Icons.Rounded.Speed, null, tint = Color.White) },
                         onClick = { gpu = !gpu; ai.setGpu(gpu) },
                     )
                     DropdownMenuItem(
-                        text = { Text("Удалить модель", color = Red, maxLines = 1) },
+                        text = { Text("Удалить модель", color = Red) },
                         leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = Red) },
                         onClick = { chatsMenu = false; askDeleteModel = true },
                     )
                 }
             }
             Column(Modifier.weight(1f).padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                FitText(title, color = ScgoColors.TextPrimary, fontSize = 17.sp, minSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                FitText(ai.model.title, color = ScgoColors.TextDim, fontSize = 12.sp, minSize = 9.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                FitText(title, color = ScgoColors.TextPrimary, fontSize = 17.sp, minSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, wrap = true, maxLines = 2, modifier = Modifier.fillMaxWidth())
+                FitText(ai.model.title, color = ScgoColors.TextDim, fontSize = 12.sp, minSize = 9.sp, textAlign = TextAlign.Center, wrap = true, maxLines = 2, modifier = Modifier.fillMaxWidth())
             }
             RoundIcon(Icons.Rounded.DeleteOutline, "Удалить чат", enabled = msgs.isNotEmpty()) { askDeleteChat = true }
         }
@@ -389,7 +406,7 @@ private fun AiChat(ai: AiManager) {
         // состояние движка
         when (engine.phase) {
             EnginePhase.LOADING -> Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-                Text("Загружаю модель в память… это занимает до минуты", color = ScgoColors.TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Загружаю модель в память… это занимает до минуты", color = ScgoColors.TextSecondary, fontSize = 12.sp)
                 Gap(6.dp)
                 LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)), color = Color.White, trackColor = ScgoColors.Surface2)
             }
@@ -403,7 +420,7 @@ private fun AiChat(ai: AiManager) {
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (msgs.isEmpty()) {
-                EmptyChat { a -> runAction(a) }
+                EmptyChat(ai.model.vision) { a -> runAction(a) }
             } else {
                 LazyColumn(
                     state = list, modifier = Modifier.fillMaxSize(),
@@ -432,7 +449,7 @@ private fun AiChat(ai: AiManager) {
 
         // нижняя панель: фото · поле ввода · голос · отправить
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom) {
-            Box {
+            if (ai.model.vision) Box {
                 RoundIcon(Icons.Rounded.PhotoCamera, "Добавить фото") { photoMenu = true }
                 DropdownMenu(expanded = photoMenu, onDismissRequest = { photoMenu = false }, containerColor = ScgoColors.Surface2) {
                     DropdownMenuItem(
@@ -447,7 +464,7 @@ private fun AiChat(ai: AiManager) {
                     )
                 }
             }
-            Spacer(Modifier.width(8.dp))
+            if (ai.model.vision) Spacer(Modifier.width(8.dp))
             Box(
                 Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(24.dp)).background(ScgoColors.Surface)
                     .padding(horizontal = 16.dp, vertical = 11.dp),
@@ -485,7 +502,7 @@ private fun AiChat(ai: AiManager) {
 }
 
 @Composable
-private fun EmptyChat(onAction: (String) -> Unit) {
+private fun EmptyChat(vision: Boolean, onAction: (String) -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -497,12 +514,12 @@ private fun EmptyChat(onAction: (String) -> Unit) {
         Gap(16.dp)
         Text("Чем помочь?", color = ScgoColors.TextPrimary, fontSize = 22.sp, fontFamily = ScgoFonts.pixel)
         Gap(6.dp)
-        Text("Задайте вопрос или пришлите фото задания", color = ScgoColors.TextSecondary, fontSize = 14.sp, textAlign = TextAlign.Center)
+        Text(if (vision) "Задайте вопрос или пришлите фото задания" else "Задайте вопрос — отвечу на русском", color = ScgoColors.TextSecondary, fontSize = 14.sp, textAlign = TextAlign.Center)
         Gap(22.dp)
-        quick.forEach { q ->
+        quick.filter { vision || it.action != "camera" }.forEach { q ->
             GlassCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), corner = 22.dp, onClick = { onAction(q.action) }) {
-                Text(q.title, color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(q.sub, color = ScgoColors.TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(q.title, color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(q.sub, color = ScgoColors.TextSecondary, fontSize = 13.sp)
             }
         }
     }
