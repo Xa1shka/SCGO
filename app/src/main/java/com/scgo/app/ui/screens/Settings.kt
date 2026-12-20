@@ -14,6 +14,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -186,6 +187,7 @@ fun SettingsScreen(
             } else {
                 SettingRow("Сменить PIN-код", "PIN-код включён") { onPin(PinMode.CHANGE) }
                 Gap(10.dp)
+                BiometricRow(vm)
                 SettingRow("Отключить PIN-код", "Потребуется ввести текущий код") { onPin(PinMode.OFF) }
             }
         }
@@ -263,5 +265,34 @@ private fun SettingRow(title: String, sub: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 4.dp)) {
         Text(title, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
         Text(sub, color = ScgoColors.TextDim, fontSize = 12.sp)
+    }
+}
+
+/** Переключатель быстрого входа по отпечатку/лицу. Показывается, только если биометрия настроена на устройстве. */
+@Composable
+private fun BiometricRow(vm: ScgoViewModel) {
+    val ctx = LocalContext.current
+    val on by vm.biometricOn.collectAsStateWithLifecycle()
+    val kind = androidx.compose.runtime.remember { com.scgo.app.data.secure.BiometricGate.kind(ctx) }
+    val available = androidx.compose.runtime.remember(on) { com.scgo.app.data.secure.BiometricGate.isAvailable(ctx) }
+    var error by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    if (!available && !on) return
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(com.scgo.app.ui.BiometricUi.title(kind), color = ScgoColors.TextPrimary, fontSize = 15.sp)
+                Text("Разблокировка без ввода PIN-кода", color = ScgoColors.TextDim, fontSize = 12.sp)
+            }
+            Switch(
+                checked = on,
+                onCheckedChange = { want ->
+                    error = null
+                    if (want) com.scgo.app.ui.BiometricUi.enable(ctx, vm, onDone = {}, onError = { error = it })
+                    else vm.setBiometric(false)
+                },
+                colors = SwitchDefaults.colors(checkedTrackColor = ScgoColors.Violet, checkedThumbColor = Color.White),
+            )
+        }
+        error?.let { Text(it, color = ScgoColors.Danger, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
     }
 }
