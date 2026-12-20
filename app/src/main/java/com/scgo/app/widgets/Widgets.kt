@@ -44,10 +44,10 @@ import com.scgo.app.ui.theme.subjectColor
 import kotlinx.coroutines.flow.first
 import java.time.LocalDateTime
 
-private val Ink = Color(0xFFF2F0FF)
-private val Dim = Color(0xFFB5B0D9)
-private val Violet = Color(0xFF8B5CFF)
-private val Panel = Color(0xB30B0826) // полупрозрачная тёмная «стеклянная» панель
+private val Ink = Color(0xFFFFFFFF)
+private val Dim = Color(0xFFC9C9CE)
+private val Violet = Color(0xFF8E8E96)
+private val Panel = Color(0xCC000000) // полупрозрачная тёмная «стеклянная» панель
 
 /** Данные для виджета на момент обновления. Виджеты не тикают каждую секунду — это экономит батарею. */
 class WidgetData(
@@ -62,7 +62,7 @@ private suspend fun load(ctx: Context): WidgetData {
     val s = c.settings.flow.first()
     val now = LocalDateTime.now()
     val lessons = c.repo.observeLessons(now.toLocalDate()).first().sortedBy { it.startMin }
-    return WidgetData(lessons, DayEngine.snapshot(lessons, now.toLocalTime().toSecondOfDay()), Color(s.accent), s.subjectColors)
+    return WidgetData(lessons, DayEngine.snapshot(lessons, now.toLocalTime().toSecondOfDay()), Color.White, s.subjectColors)
 }
 
 private fun mins(sec: Int) = ((sec + 59) / 60).coerceAtLeast(0)
