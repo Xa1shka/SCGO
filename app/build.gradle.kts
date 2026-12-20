@@ -77,7 +77,7 @@ dependencies {
     implementation("androidx.glance:glance-appwidget:1.1.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Локальный ИИ: рантайм LiteRT-LM (модели .litertlm, в том числе с фото)
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.0")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.0")
     implementation("com.google.guava:guava:33.3.1-android")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }
