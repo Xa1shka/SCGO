@@ -52,6 +52,15 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
     /** Домашка, оценки и учителя активного дневника. Источник меняется только в настройках. */
     val diaryData: StateFlow<DiaryData> = c.diary.data
 
+    /** Каникулы, найденные в расписании подключённого дневника (id каникул -> первый и последний день). */
+    val detectedVacations: StateFlow<Map<String, Pair<LocalDate, LocalDate>>> =
+        c.settings.flow.map { it.source.origin to it.lastSyncMs }.distinctUntilChanged()
+            .map { (origin, _) ->
+                if (origin == null || origin == "custom") emptyMap()
+                else com.scgo.app.domain.Vacations.detect(repo.lessonDays(origin, LocalDate.now().minusDays(14)), LocalDate.now())
+            }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
     init {
         viewModelScope.launch {
             c.settings.flow.map { it.source.origin }.distinctUntilChanged().collect { c.diary.load(it) }
