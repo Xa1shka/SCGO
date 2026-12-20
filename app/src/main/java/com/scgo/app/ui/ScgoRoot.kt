@@ -1,8 +1,27 @@
 package com.scgo.app.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.graphicsLayer
+import com.scgo.app.ui.theme.glass
+import com.scgo.app.ui.theme.springClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -82,7 +101,14 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
         ) {
             BackHandler(enabled = overlay != null) { overlay = null }
             val target = overlay ?: if (s.onboarded) Screen.MAIN else Screen.WELCOME
-            Crossfade(targetState = target, animationSpec = tween(300), label = "root") { scr ->
+            AnimatedContent(
+                targetState = target,
+                transitionSpec = {
+                    (fadeIn(tween(380)) + scaleIn(initialScale = 0.94f, animationSpec = tween(380))) togetherWith
+                        (fadeOut(tween(200)) + scaleOut(targetScale = 1.04f, animationSpec = tween(200)))
+                },
+                label = "root",
+            ) { scr ->
                 Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                     when (scr) {
                         Screen.WELCOME -> WelcomeScreen(
@@ -92,7 +118,15 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                         )
                         Screen.MAIN -> Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f).fillMaxWidth()) {
-                                Crossfade(targetState = tab, animationSpec = tween(220), label = "tab") { t ->
+                                AnimatedContent(
+                                    targetState = tab,
+                                    transitionSpec = {
+                                        val dir = if (targetState > initialState) 1 else -1
+                                        (fadeIn(tween(320)) + slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 300f)) { w -> dir * w / 7 }) togetherWith
+                                            (fadeOut(tween(160)) + slideOutHorizontally(tween(220)) { w -> -dir * w / 9 })
+                                    },
+                                    label = "tab",
+                                ) { t ->
                                     when (Tab.entries[t]) {
                                         Tab.HOME -> HomeScreen(vm, s)
                                         Tab.SCHEDULE -> ScheduleScreen(vm, s)
@@ -123,28 +157,35 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
 
 @Composable
 private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
-    val shape = RoundedCornerShape(28.dp)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-            .clip(shape)
-            .background(Color(0xFF0E0B25).copy(alpha = 0.75f))
-            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.03f))))
-            .padding(vertical = 8.dp),
-    ) {
-        Tab.entries.forEachIndexed { i, t ->
-            val sel = i == selected
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable { onSelect(i) }.padding(vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+    val shape = RoundedCornerShape(32.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        val itemW = maxWidth / Tab.entries.size
+        val x by animateDpAsState(itemW * selected, spring(dampingRatio = 0.72f, stiffness = 380f), label = "tabx")
+        Box(Modifier.fillMaxWidth().glass(shape, strength = 1.1f)) {
+            Box(Modifier.matchParentSize()) {
                 Box(
-                    Modifier.clip(RoundedCornerShape(50))
-                        .background(if (sel) ScgoColors.Violet.copy(alpha = 0.30f) else Color.Transparent)
-                        .padding(horizontal = 16.dp, vertical = 5.dp)
-                ) {
-                    Icon(t.icon, contentDescription = t.title, tint = if (sel) ScgoColors.Cyan else ScgoColors.TextDim, modifier = Modifier.size(22.dp))
+                    Modifier.offset(x = x).width(itemW).fillMaxHeight().padding(5.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(26.dp))
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
+                Tab.entries.forEachIndexed { i, t ->
+                    val sel = i == selected
+                    val tint by animateColorAsState(if (sel) Color.White else ScgoColors.TextDim, tween(250), label = "tint")
+                    val sc by animateFloatAsState(if (sel) 1.14f else 1f, spring(dampingRatio = 0.5f, stiffness = 380f), label = "sc")
+                    Column(
+                        Modifier.weight(1f).springClickable { onSelect(i) }.padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            t.icon, contentDescription = t.title, tint = tint,
+                            modifier = Modifier.size(22.dp).graphicsLayer { scaleX = sc; scaleY = sc },
+                        )
+                        Text(t.title, fontSize = 10.sp, color = tint, maxLines = 1)
+                    }
                 }
-                Text(t.title, fontSize = 10.sp, color = if (sel) ScgoColors.TextPrimary else ScgoColors.TextDim, maxLines = 1)
             }
         }
     }
