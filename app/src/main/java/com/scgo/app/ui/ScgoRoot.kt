@@ -25,7 +25,12 @@ import com.scgo.app.ui.theme.glass
 import com.scgo.app.ui.theme.springClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.style.TextAlign
+import com.scgo.app.ui.theme.FitText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,12 +87,12 @@ enum class Screen { WELCOME, MAIN, CONNECT_NS, CONNECT_MOSH, CONNECT_ELJUR, CONN
 
 private enum class Tab(val title: String, val icon: ImageVector) {
     HOME("Главная", Icons.Rounded.Home),
-    SCHEDULE("Расписание", Icons.Rounded.CalendarMonth),
+    SCHEDULE("Уроки", Icons.Rounded.CalendarMonth),
     DIARY("Дневник", Icons.Rounded.MenuBook),
     AI("AI", Icons.Rounded.AutoAwesome),
     WIDGETS("Виджеты", Icons.Rounded.Widgets),
-    STATS("Статистика", Icons.Rounded.BarChart),
-    SETTINGS("Настройки", Icons.Rounded.Settings),
+    STATS("Итоги", Icons.Rounded.BarChart),
+    SETTINGS("Опции", Icons.Rounded.Settings),
 }
 
 @Composable
@@ -223,30 +228,33 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
         val x by animateDpAsState(target, tween(320, easing = ScgoEasing), label = "tabx")
         // Чем дальше индикатор от цели, тем сильнее он «смазывается» и вытягивается в движении.
         val travel = (abs((target - x).value) / itemW.value).coerceIn(0f, 2f)
-        Box(Modifier.fillMaxWidth().clip(shape).background(ScgoColors.Surface)) {
-            Box(Modifier.matchParentSize()) {
-                Box(
-                    Modifier.offset(x = x).width(itemW).fillMaxHeight().padding(5.dp)
-                        .graphicsLayer { scaleX = 1f + travel * 0.12f }
-                        .clip(RoundedCornerShape(30.dp))
-                        .background(ScgoColors.Surface2)
-                )
-            }
-            Row(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
+        // Все вкладки одной высоты и с одним кеглем подписи: ничего не «прыгает» и не переносится.
+        Box(Modifier.fillMaxWidth().height(64.dp).clip(shape).background(ScgoColors.Surface)) {
+            Box(
+                Modifier.offset(x = x).width(itemW).fillMaxHeight().padding(horizontal = 3.dp, vertical = 5.dp)
+                    .graphicsLayer { scaleX = 1f + travel * 0.12f }
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(ScgoColors.Surface2)
+            )
+            Row(Modifier.fillMaxSize()) {
                 Tab.entries.forEachIndexed { i, t ->
                     val sel = i == selected
                     val tint by animateColorAsState(if (sel) Color.White else ScgoColors.TextDim, tween(260), label = "tint")
-                    val sc by animateFloatAsState(if (sel) 1.1f else 1f, spring(dampingRatio = 0.7f, stiffness = 450f), label = "sc")
-                    val lift by animateDpAsState(if (sel) (-1).dp else 0.dp, spring(dampingRatio = 0.7f, stiffness = 400f), label = "lift")
+                    val sc by animateFloatAsState(if (sel) 1.12f else 1f, spring(dampingRatio = 0.7f, stiffness = 450f), label = "sc")
                     Column(
-                        Modifier.weight(1f).springClickable { onSelect(i) }.padding(vertical = 4.dp),
+                        Modifier.weight(1f).fillMaxHeight().springClickable { onSelect(i) },
                         horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(
                             t.icon, contentDescription = t.title, tint = tint,
-                            modifier = Modifier.size(22.dp).offset(y = lift).graphicsLayer { scaleX = sc; scaleY = sc },
+                            modifier = Modifier.size(22.dp).graphicsLayer { scaleX = sc; scaleY = sc },
                         )
-                        Text(t.title, fontSize = 9.sp, color = tint, maxLines = 1, softWrap = false)
+                        Spacer(Modifier.height(4.dp))
+                        FitText(
+                            t.title, color = tint, fontSize = 10.sp, minSize = 7.sp,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                        )
                     }
                 }
             }
