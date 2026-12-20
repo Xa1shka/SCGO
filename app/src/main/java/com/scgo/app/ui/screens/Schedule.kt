@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +87,8 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
     val nowMin by vm.nowMinute.collectAsStateWithLifecycle()
     val syncing by vm.syncing.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Editing?>(null) }
+    var weekMode by rememberSaveable { mutableStateOf(false) }
+    val weekState by vm.selectedWeek.collectAsStateWithLifecycle()
 
     val custom = settings.source == Source.CUSTOM
     val monday = selected.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -132,6 +135,9 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
                 }
             }
             Gap(10.dp)
+            ChipRow(listOf("День", "Неделя"), if (weekMode) 1 else 0) { weekMode = it == 1 }
+            Gap(10.dp)
+            if (!weekMode) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.ChevronLeft, "Предыдущая неделя", tint = ScgoColors.TextSecondary,
                     modifier = Modifier.size(36.dp).clip(CircleShape).clickable(shape = CircleShape) { vm.selectDate(selected.minusWeeks(1)) }.padding(4.dp))
@@ -167,6 +173,24 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
                 ) { (date, list) ->
                     DayContent(date, list, today, nowMin, custom) { editing = Editing(it) }
                 }
+            }
+            } else {
+                val mon = weekState.first
+                val shown = (0..6).map { mon.plusDays(it.toLong()) }.filter { d ->
+                    isShown(d) || weekState.second.getOrNull(d.dayOfWeek.value - 1).orEmpty().isNotEmpty()
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.ChevronLeft, "Предыдущая неделя", tint = ScgoColors.TextSecondary,
+                        modifier = Modifier.size(36.dp).clip(CircleShape).clickable(shape = CircleShape) { vm.selectDate(selected.minusWeeks(1)) }.padding(4.dp))
+                    Text(
+                        "${dateLong(mon)} – ${dateLong(mon.plusDays(6))}", color = ScgoColors.TextPrimary, fontSize = 15.sp,
+                        textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+                    )
+                    Icon(Icons.Rounded.ChevronRight, "Следующая неделя", tint = ScgoColors.TextSecondary,
+                        modifier = Modifier.size(36.dp).clip(CircleShape).clickable(shape = CircleShape) { vm.selectDate(selected.plusWeeks(1)) }.padding(4.dp))
+                }
+                Gap(10.dp)
+                WeekTable(shown, weekState.second, today, nowMin, custom) { editing = Editing(it) }
             }
         }
         if (custom) {

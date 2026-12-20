@@ -181,6 +181,11 @@ fun SettingsScreen(
             }
         }
 
+        SectionTitle("Каникулы")
+        VacationSettings(vm, s.vacationStarts)
+
+        CommunitySection()
+
         SectionTitle("Безопасность")
         GlassCard(Modifier.fillMaxWidth()) {
             val pinSet by vm.pinSet.collectAsStateWithLifecycle()

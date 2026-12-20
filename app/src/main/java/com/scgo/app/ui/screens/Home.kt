@@ -37,7 +37,7 @@ import com.scgo.app.domain.fmtSec
 import com.scgo.app.domain.weekdayName
 import com.scgo.app.ui.ScgoViewModel
 import com.scgo.app.ui.theme.CountdownRing
-import com.scgo.app.ui.theme.NewYearCard
+import com.scgo.app.ui.theme.ChimesCard
 import com.scgo.app.ui.theme.isNewYearSeason
 import com.scgo.app.ui.theme.Gap
 import com.scgo.app.ui.theme.GlassCard
@@ -61,10 +61,8 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
     ) {
         val festive = settings.newYearOn && isNewYearSeason(today)
         Header(today)
-        if (festive) {
-            val now by vm.now.collectAsStateWithLifecycle()
-            NewYearCard(now)
-        }
+        val now by vm.now.collectAsStateWithLifecycle()
+        if (festive) ChimesCard(now)
         when (val p = snap.phase) {
             is DayPhase.NoLessons -> InfoCard(
                 "Сегодня уроков нет",
@@ -99,6 +97,7 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
             is DayPhase.Finished -> FinishedCard(snap)
         }
         if (snap.total > 0) DayCard(snap)
+        VacationsCard(now, settings.vacationStarts)
         Gap(8.dp)
     }
 }

@@ -45,7 +45,7 @@ import kotlinx.coroutines.delay
 
 /** Ряд плоских «таблеток»-переключателей в стиле приложения. */
 @Composable
-private fun ChipRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+fun ChipRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { i, label ->
             val sel = i == selected
