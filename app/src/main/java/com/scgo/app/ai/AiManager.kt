@@ -167,7 +167,7 @@ class AiManager(context: Context) {
         val part = partFile
         val free = runCatching { StatFs(dir.path).availableBytes }.getOrDefault(Long.MAX_VALUE)
         if (free < m.sizeBytes - part.length() + 150_000_000L) {
-            setSlot(ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes, "Не хватает места: освободите около 1 ГБ и повторите"))
+            setSlot(ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes, "Не хватает места: освободите около ${(((m.sizeBytes - part.length()) / 1_000_000_000.0) + 0.2).let { "%.1f".format(it) }} ГБ и повторите"))
             return
         }
         setSlot(ModelSlot(SlotStatus.DOWNLOADING, part.length(), m.sizeBytes))
@@ -265,7 +265,7 @@ class AiManager(context: Context) {
                     EngineConfig(
                         modelPath = modelFile.absolutePath,
                         backend = if (gpu) Backend.GPU() else Backend.CPU(),
-                        visionBackend = if (gpu) Backend.GPU() else Backend.CPU(),
+                        visionBackend = if (!model.vision) null else if (gpu) Backend.GPU() else Backend.CPU(),
                         cacheDir = engineCache.path,
                     )
                 )
@@ -292,7 +292,7 @@ class AiManager(context: Context) {
         conversation = llm!!.createConversation(
             ConversationConfig(
                 systemInstruction = Contents.of(SYSTEM),
-                samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.7),
+                samplerConfig = SamplerConfig(topK = 20, topP = 0.8, temperature = 0.7),
             )
         )
         convStale = false
@@ -334,7 +334,7 @@ class AiManager(context: Context) {
         if (id.isEmpty() || msgs.isEmpty()) return
         if (currentTitle == NEW_TITLE) {
             msgs.firstOrNull { it.fromUser }?.text?.replace('\n', ' ')?.trim()?.takeIf { it.isNotEmpty() }
-                ?.let { currentTitle = if (it.length > 32) it.take(32).trimEnd() + "…" else it }
+                ?.let { currentTitle = if (it.length > 40) it.take(40).substringBeforeLast(' ', it.take(40)).trimEnd() else it }
         }
         val now = System.currentTimeMillis()
         val arr = JSONArray()
@@ -428,6 +428,21 @@ class AiManager(context: Context) {
         _generating.value = false
     }
 
+    private fun setLastText(text: String) {
+        _messages.update { list ->
+            if (list.isEmpty() || !list.last().streaming) list
+            else list.dropLast(1) + list.last().copy(text = text)
+        }
+    }
+
+    /** Убирает блок <think>…</think>, если модель всё же начала «размышлять». */
+    private fun stripThink(src: String): String {
+        var t = src.replace(Regex("<think>.*?</think>", RegexOption.DOT_MATCHES_ALL), "")
+        val open = t.indexOf("<think>")
+        if (open >= 0) t = t.substring(0, open)
+        return t.trimStart()
+    }
+
     private fun appendToLast(part: String) {
         if (part.isEmpty()) return
         _messages.update { list ->
@@ -474,10 +489,15 @@ class AiManager(context: Context) {
             }
             try {
                 val prompt = (if (convFresh && history.isNotEmpty()) recapOf(history) else "") + text
-                val contents = if (imgPath != null) Contents.of(Content.ImageFile(imgPath), Content.Text(prompt)) else Contents.of(prompt)
+                // Qwen3: «/no_think» отключает длинные «размышления», ответ приходит сразу
+                val full = if (model.vision) prompt else "$prompt /no_think"
+                val contents = if (imgPath != null && model.vision) Contents.of(Content.ImageFile(imgPath), Content.Text(full)) else Contents.of(full)
                 convFresh = false
+                val raw = StringBuilder()
                 withContext(llmDispatcher) {
-                    conversation!!.sendMessageAsync(contents).collect { part -> if (gen == myGen) appendToLast(part.toString()) }
+                    conversation!!.sendMessageAsync(contents).collect { part ->
+                        if (gen == myGen) { raw.append(part.toString()); setLastText(stripThink(raw.toString())) }
+                    }
                 }
                 if (gen == myGen) { finishLast(null); persistCurrent(); saveLast(text) }
             } catch (e: CancellationException) {
@@ -502,8 +522,8 @@ class AiManager(context: Context) {
     companion object {
         private const val NEW_TITLE = "Новый чат"
         private const val SYSTEM =
-            "Ты — школьный AI-помощник приложения SCGO. Отвечай по-русски, дружелюбно, коротко и по делу. " +
-                "Решая задачи, показывай шаги и в конце давай чёткий ответ. Если на фото задание — сначала кратко перепиши условие. " +
+            "Ты — школьный AI-помощник приложения SCGO. Всегда отвечай на русском языке (если ученик не просит другой), правильно, дружелюбно, коротко и по делу. Не смешивай языки. " +
+                "Решая задачи, показывай шаги и в конце давай чёткий ответ. " +
                 "Если не уверен, так и скажи."
 
         /** Читает картинку с уменьшением (до [maxSide] px) и поворотом по EXIF. */
