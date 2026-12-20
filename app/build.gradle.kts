@@ -13,16 +13,30 @@ android {
         applicationId = "com.scgo.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
+    }
+
+    // Постоянный ключ SCGO: подпись одинаковая во всех сборках, поэтому новая версия
+    // ставится поверх старой, а Android не считает APK «чужим» (debug-ключ на сервере
+    // GitHub каждый раз новый).
+    signingConfigs {
+        create("scgo") {
+            storeFile = file("scgo-release.jks")
+            storePassword = "scgo-store-2026"
+            keyAlias = "scgo"
+            keyPassword = "scgo-store-2026"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
     }
 
     buildTypes {
+        debug { signingConfig = signingConfigs.getByName("scgo") }
         release {
             isMinifyEnabled = false
-            // Для установки без Play Market release подписан debug-ключом.
-            // Для публикации замените на собственный keystore.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("scgo")
         }
     }
     compileOptions {
@@ -30,7 +44,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     lint { abortOnError = false; checkReleaseBuilds = false }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }
