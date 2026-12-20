@@ -58,7 +58,7 @@ fun SettingsScreen(
     ) {
         Text("Настройки", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
 
-        SectionTitle("Аккаунт и школа")
+        SectionTitle("Дневник и аккаунт")
         GlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Источник расписания", color = ScgoColors.TextSecondary, fontSize = 13.sp)
@@ -92,10 +92,7 @@ fun SettingsScreen(
             }
         }
 
-        SectionTitle("Язык")
-        LanguageCard(com.scgo.app.domain.AppLanguage.fromCode(s.language)) { vm.setLanguage(it) }
-
-        SectionTitle("Дневники")
+        Gap(4.dp)
         GlassCard(Modifier.fillMaxWidth()) {
             Text(
                 "Выберите дневник — в разделе «Дневник» появятся домашка, оценки (итоговые и текущие) и учителя. " +
@@ -164,8 +161,22 @@ fun SettingsScreen(
             }
         }
 
+        if (s.source == Source.CUSTOM) {
+        SectionTitle("Моё расписание")
+        GlassCard(Modifier.fillMaxWidth()) {
+            SettingRow("Звонки и перемены", "Время начала и окончания уроков", onBells)
+            Gap(10.dp)
+            SettingRow("Класс и учебные дни", "Для режима «Моё расписание»", onCustom)
+        }
+        }
+
+        SectionTitle("Каникулы")
+        VacationSettings(vm, s.vacationStarts)
+
         NotificationsSection(vm, s)
-        SubjectColorsSection(vm, s)
+
+        SectionTitle("Язык")
+        LanguageCard(com.scgo.app.domain.AppLanguage.fromCode(s.language)) { vm.setLanguage(it) }
 
         SectionTitle("Оформление")
         GlassCard(Modifier.fillMaxWidth()) {
@@ -181,10 +192,7 @@ fun SettingsScreen(
             }
         }
 
-        SectionTitle("Каникулы")
-        VacationSettings(vm, s.vacationStarts)
-
-        CommunitySection()
+        SubjectColorsSection(vm, s)
 
         SectionTitle("Безопасность")
         GlassCard(Modifier.fillMaxWidth()) {
@@ -199,33 +207,33 @@ fun SettingsScreen(
             }
         }
 
-        SectionTitle("Собственное расписание")
-        GlassCard(Modifier.fillMaxWidth()) {
-            SettingRow("Звонки и перемены", "Время начала и окончания уроков", onBells)
-            Gap(10.dp)
-            SettingRow("Класс и учебные дни", "Для режима «Моё расписание»", onCustom)
-        }
+        CommunitySection()
 
         SectionTitle("О приложении")
+        var taps by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
         GlassCard(Modifier.fillMaxWidth()) {
-            Text("SCGO ${BuildConfig.VERSION_NAME} (сборка ${BuildConfig.VERSION_CODE})", color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "SCGO ${BuildConfig.VERSION_NAME} (сборка ${BuildConfig.VERSION_CODE})", color = ScgoColors.TextPrimary, fontSize = 15.sp,
+                modifier = Modifier.clickable {
+                    taps++
+                    if (taps >= 7) { taps = 0; vm.setDevMode(!s.devMode) }
+                },
+            )
             Gap(4.dp)
             Text(
-                "Пароли хранятся только на устройстве в зашифрованном виде (Android Keystore). " +
-                    "Данные для входа отправляются только на сервер вашей школы. Работа без интернета — по последнему сохранённому расписанию.",
-                color = ScgoColors.TextSecondary, fontSize = 13.sp,
+                "Пароли хранятся только на устройстве в зашифрованном виде. Данные для входа отправляются только на сервер вашей школы.",
+                color = ScgoColors.TextDim, fontSize = 12.sp,
             )
-            Gap(12.dp)
-            GhostButton("Написать в поддержку", Modifier.fillMaxWidth()) { SupportLinks.open(ctx) }
         }
 
-        // Самая последняя настройка.
+        // Скрыто: включается семью нажатиями на версию.
+        if (s.devMode) {
         SectionTitle("Для разработчиков")
         GlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Режим разработчика", color = ScgoColors.TextPrimary, fontSize = 15.sp)
-                    Text("Диагностика, отчёт для поддержки и служебные действия", color = ScgoColors.TextDim, fontSize = 12.sp)
+                    Text("Диагностика и служебные действия. Выключить — семь нажатий на версию", color = ScgoColors.TextDim, fontSize = 12.sp)
                 }
                 Switch(
                     checked = s.devMode, onCheckedChange = { vm.setDevMode(it) },
@@ -262,6 +270,7 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
         }
         Gap(8.dp)
     }

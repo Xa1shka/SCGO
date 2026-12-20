@@ -96,27 +96,28 @@ private fun copyTag(ctx: Context, tag: String) {
     Toast.makeText(ctx, "Скопировано: $tag", Toast.LENGTH_SHORT).show()
 }
 
-/** Раздел настроек: Telegram-канал и обратная связь. */
+/** Раздел настроек: Telegram-канал (новости) и чат (ошибки и идеи). */
 @Composable
 fun CommunitySection() {
     val ctx = LocalContext.current
-    SectionTitle("Сообщество")
+    SectionTitle("Telegram")
     GlassCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TelegramIcon(44.dp)
+            TelegramIcon(40.dp)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text("Telegram-канал SCGO", color = ScgoColors.TextPrimary, fontSize = 16.sp)
-                Text("t.me/scgo_official", color = ScgoColors.TextDim, fontSize = 12.sp)
+                Text("Канал", color = ScgoColors.TextPrimary, fontSize = 16.sp)
+                Text("Новости и обновления", color = ScgoColors.TextDim, fontSize = 12.sp)
             }
         }
         Gap(12.dp)
-        GradientButton("Вступить в канал", Modifier.fillMaxWidth()) { SupportLinks.openUrl(ctx, SupportLinks.TELEGRAM) }
+        GradientButton("Вступить в канал", Modifier.fillMaxWidth()) { SupportLinks.openUrl(ctx, SupportLinks.CHANNEL) }
     }
-    SectionTitle("Обратная связь")
     GlassCard(Modifier.fillMaxWidth()) {
+        Text("Чат: ошибки и идеи", color = ScgoColors.TextPrimary, fontSize = 16.sp)
+        Gap(4.dp)
         Text(
-            "В чате можно сообщать об ошибках и предлагать улучшения. Начните сообщение с «#баг» (ошибка) или «#правка» (идея, улучшение) — так мы быстрее его заметим.",
-            color = ScgoColors.TextSecondary, fontSize = 13.sp,
+            "Сообщайте об ошибках и предлагайте улучшения. Начните сообщение с «#баг» или «#правка».",
+            color = ScgoColors.TextDim, fontSize = 12.sp,
         )
         Gap(12.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -129,7 +130,7 @@ fun CommunitySection() {
                 )
             }
         }
-        Gap(10.dp)
-        GhostButton("Написать в чат", Modifier.fillMaxWidth()) { SupportLinks.openUrl(ctx, SupportLinks.TELEGRAM) }
+        Gap(12.dp)
+        GhostButton("Открыть чат", Modifier.fillMaxWidth()) { SupportLinks.openUrl(ctx, SupportLinks.CHAT) }
     }
 }
