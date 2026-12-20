@@ -167,7 +167,7 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     Modifier.offset(x = x).width(itemW).fillMaxHeight().padding(5.dp)
                         .clip(RoundedCornerShape(26.dp))
                         .background(Color.White.copy(alpha = 0.16f))
-                        .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(26.dp))
+                        .border(com.scgo.app.ui.theme.Hair, Color.White.copy(alpha = 0.85f), RoundedCornerShape(26.dp))
                 )
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
