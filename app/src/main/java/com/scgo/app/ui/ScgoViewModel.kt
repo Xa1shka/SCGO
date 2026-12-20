@@ -103,6 +103,15 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
         .flatMapLatest { d -> repo.observeLessons(d).map { d to it } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LocalDate.now() to emptyList())
 
+    /** Неделя выбранной даты: понедельник и уроки Пн..Вс (для таблицы на всю неделю). */
+    val selectedWeek: StateFlow<Pair<LocalDate, List<List<Lesson>>>> = _selected
+        .map { it.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
+        .distinctUntilChanged()
+        .flatMapLatest { mon ->
+            combine((0..6).map { repo.observeLessons(mon.plusDays(it.toLong())) }) { arr -> mon to arr.toList() }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LocalDate.now() to emptyList())
+
     // ----- собственное расписание -----
     fun chooseCustom(className: String, days: Int, onDone: () -> Unit) {
         viewModelScope.launch { repo.useCustom(className.trim(), days); onDone() }
@@ -231,6 +240,8 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
     fun setDigest(v: Boolean) = edit { c.settings.setDigest(v) }
     fun setNewYear(v: Boolean) = edit { c.settings.setNewYear(v) }
     fun setLanguage(v: com.scgo.app.domain.AppLanguage) = edit { if (v.available) c.settings.setLanguage(v.code) }
+    fun setVacationStart(id: String, d: LocalDate?) = edit { c.settings.setVacationStart(id, d) }
+    fun markTgPrompted() { viewModelScope.launch { c.settings.setTgPrompted(true) } }
     fun setDevMode(v: Boolean) = edit { c.settings.setDevMode(v) }
 
     /** Режим разработчика: стереть сохранённые домашку/оценки и скачать заново. */

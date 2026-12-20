@@ -6,8 +6,8 @@ import android.net.Uri
 import android.widget.Toast
 
 object SupportLinks {
-    /** Ссылка на Telegram-поддержку. Пока пусто — впишите, например, "https://t.me/ваш_ник". */
-    const val TELEGRAM = ""
+    /** Официальный Telegram-канал SCGO. */
+    const val TELEGRAM = "https://t.me/scgo_official"
 
     fun open(ctx: Context) {
         if (TELEGRAM.isBlank()) {

@@ -190,6 +190,13 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                 }
             }
             if (s.newYearOn) SnowOverlay(Modifier.fillMaxSize())
+            if (s.onboarded && !s.tgPrompted && overlay == null && !(locked && pinSet)) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                com.scgo.app.ui.screens.TelegramDialog(
+                    onJoin = { vm.markTgPrompted(); SupportLinks.openUrl(ctx, SupportLinks.TELEGRAM) },
+                    onLater = { vm.markTgPrompted() },
+                )
+            }
             if (locked && pinSet) {
                 BackHandler { /* пока приложение заблокировано, «Назад» ничего не делает */ }
                 com.scgo.app.ui.screens.LockScreen(vm) { locked = false }
