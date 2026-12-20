@@ -3,6 +3,7 @@ package com.scgo.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -59,8 +60,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scgo.app.ui.screens.BellsScreen
-import com.scgo.app.ui.screens.ConnectMoshScreen
-import com.scgo.app.ui.screens.ConnectNetSchoolScreen
+import com.scgo.app.ui.screens.ConnectScreen
 import com.scgo.app.ui.screens.CustomSetupScreen
 import com.scgo.app.ui.screens.HomeScreen
 import com.scgo.app.ui.screens.ScheduleScreen
@@ -69,6 +69,9 @@ import com.scgo.app.ui.screens.StatsScreen
 import com.scgo.app.ui.screens.WelcomeScreen
 import com.scgo.app.ui.screens.WidgetsScreen
 import com.scgo.app.ui.theme.BlurBox
+import com.scgo.app.ui.theme.SnowOverlay
+import com.scgo.app.ui.theme.isNewYearSeason
+import java.time.LocalDate
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import kotlin.math.abs
@@ -106,8 +109,8 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
             AnimatedContent(
                 targetState = target,
                 transitionSpec = {
-                    (fadeIn(tween(380)) + scaleIn(initialScale = 0.96f, animationSpec = tween(380))) togetherWith
-                        (fadeOut(tween(220)) + scaleOut(targetScale = 1.03f, animationSpec = tween(220)))
+                    (fadeIn(tween(300, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.97f, animationSpec = tween(300, easing = FastOutSlowInEasing))) togetherWith
+                        (fadeOut(tween(160)) + scaleOut(targetScale = 1.02f, animationSpec = tween(160)))
                 },
                 label = "root",
             ) { scr ->
@@ -124,8 +127,8 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                     targetState = tab,
                                     transitionSpec = {
                                         val dir = if (targetState > initialState) 1 else -1
-                                        (fadeIn(tween(320)) + slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 320f)) { w -> dir * w / 6 }) togetherWith
-                                            (fadeOut(tween(180)) + slideOutHorizontally(tween(260)) { w -> -dir * w / 8 })
+                                        (fadeIn(tween(260, delayMillis = 50)) + slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> dir * w / 5 }) togetherWith
+                                            (fadeOut(tween(140)) + slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> -dir * w / 6 })
                                     },
                                     label = "tab",
                                 ) { t ->
@@ -148,13 +151,16 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                             }
                             BottomBar(tab) { tab = it }
                         }
-                        Screen.CONNECT_NS -> ConnectNetSchoolScreen(vm) { overlay = null }
-                        Screen.CONNECT_MOSH -> ConnectMoshScreen(vm) { overlay = null }
+                        Screen.CONNECT_NS -> ConnectScreen(vm, initialPage = 1) { overlay = null }
+                        Screen.CONNECT_MOSH -> ConnectScreen(vm, initialPage = 0) { overlay = null }
                         Screen.CUSTOM_SETUP -> CustomSetupScreen(vm, s, firstRun = !s.onboarded) { overlay = null }
                         Screen.BELLS -> BellsScreen(vm) { overlay = null }
                     }
                 }
             }
+            if (s.newYearOn && isNewYearSeason(LocalDate.now()) &&
+                overlay != Screen.CONNECT_MOSH && overlay != Screen.CONNECT_NS
+            ) SnowOverlay(Modifier.fillMaxSize())
         }
     }
 }
@@ -165,7 +171,7 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
         val itemW = maxWidth / Tab.entries.size
         val target = itemW * selected
-        val x by animateDpAsState(target, spring(dampingRatio = 0.8f, stiffness = 380f), label = "tabx")
+        val x by animateDpAsState(target, tween(320, easing = FastOutSlowInEasing), label = "tabx")
         // Чем дальше индикатор от цели, тем сильнее он «смазывается» и вытягивается в движении.
         val travel = (abs((target - x).value) / itemW.value).coerceIn(0f, 2f)
         Box(Modifier.fillMaxWidth().clip(shape).background(ScgoColors.Surface)) {
@@ -173,7 +179,6 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 Box(
                     Modifier.offset(x = x).width(itemW).fillMaxHeight().padding(5.dp)
                         .graphicsLayer { scaleX = 1f + travel * 0.12f }
-                        .blur((travel * 7f).dp, BlurredEdgeTreatment.Unbounded)
                         .clip(RoundedCornerShape(24.dp))
                         .background(ScgoColors.Surface2)
                 )
@@ -182,7 +187,7 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 Tab.entries.forEachIndexed { i, t ->
                     val sel = i == selected
                     val tint by animateColorAsState(if (sel) Color.White else ScgoColors.TextDim, tween(260), label = "tint")
-                    val sc by animateFloatAsState(if (sel) 1.1f else 1f, spring(dampingRatio = 0.55f, stiffness = 380f), label = "sc")
+                    val sc by animateFloatAsState(if (sel) 1.1f else 1f, spring(dampingRatio = 0.7f, stiffness = 450f), label = "sc")
                     val lift by animateDpAsState(if (sel) (-1).dp else 0.dp, spring(dampingRatio = 0.7f, stiffness = 400f), label = "lift")
                     Column(
                         Modifier.weight(1f).springClickable { onSelect(i) }.padding(vertical = 4.dp),

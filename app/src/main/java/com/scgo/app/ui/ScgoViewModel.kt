@@ -16,6 +16,7 @@ import com.scgo.app.domain.DaySnapshot
 import com.scgo.app.domain.Lesson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -87,6 +88,11 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
         .flatMapLatest { repo.observeLessons(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** Дата вместе с её уроками: нужна, чтобы анимация смены дня не показывала чужие уроки. */
+    val selectedDay: StateFlow<Pair<LocalDate, List<Lesson>>> = _selected
+        .flatMapLatest { d -> repo.observeLessons(d).map { d to it } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LocalDate.now() to emptyList())
+
     // ----- собственное расписание -----
     fun chooseCustom(className: String, days: Int, onDone: () -> Unit) {
         viewModelScope.launch { repo.useCustom(className.trim(), days); onDone() }
@@ -111,9 +117,12 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetConnect() { _connect.value = ConnectState.Idle; _schools.value = null }
 
+    private var searchJob: Job? = null
+
     fun searchSchools(url: String, query: String) {
         _connect.value = ConnectState.Loading
-        viewModelScope.launch {
+        searchJob?.cancel() // устаревший запрос не должен перезаписать свежий результат
+        searchJob = viewModelScope.launch {
             try {
                 val list = withContext(Dispatchers.IO) { NetSchoolClient(url).searchSchools(query) }
                 _schools.value = list
@@ -182,5 +191,6 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
     fun setChanges(v: Boolean) = edit { c.settings.setChanges(v) }
     fun setLive(v: Boolean) = edit { c.settings.setLive(v) }
     fun setDigest(v: Boolean) = edit { c.settings.setDigest(v) }
+    fun setNewYear(v: Boolean) = edit { c.settings.setNewYear(v) }
     fun setSubjectColor(subject: String, argb: Int?) = edit { c.settings.setSubjectColor(subject, argb) }
 }
