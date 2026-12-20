@@ -164,13 +164,13 @@ private fun AiSetup(ai: AiManager, slot: ModelSlot) {
             }
             Gap(12.dp)
             Text(
-                "Задавайте вопросы, просите объяснить тему, решить задачу по шагам или проверить решение. " +
-                    "Ваши запросы не уходят в сеть.",
+                "Задавайте вопросы, просите объяснить тему или проверить решение. Просто сфотографируйте задание — " +
+                    "ИИ разберёт его по шагам. Ваши запросы и фото не уходят в сеть.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp, lineHeight = 19.sp,
             )
             Gap(12.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("Офлайн", Color.White); Pill("Хороший русский", Color.White); Pill("Приватно", Color.White); Pill("Без регистрации", Color.White)
+                Pill("Офлайн", Color.White); Pill("Фото задач", Color.White); Pill("Приватно", Color.White); Pill("Без регистрации", Color.White)
             }
         }
 
@@ -221,8 +221,8 @@ private fun AiSetup(ai: AiManager, slot: ModelSlot) {
             }
             Gap(8.dp)
             Text(
-                "Мы готовим новые модели: умнее и мощнее для современных телефонов, быстрее для слабых, " +
-                    "а также модели, которые понимают фото заданий. Появятся в обновлениях — следите за версиями.",
+                "Мы готовим новые модели: умнее и мощнее для современных телефонов и быстрее для слабых. " +
+                    "Вы сможете выбрать подходящую под свой телефон. Появятся в обновлениях — следите за версиями.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp, lineHeight = 19.sp,
             )
         }
