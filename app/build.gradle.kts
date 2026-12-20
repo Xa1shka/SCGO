@@ -77,6 +77,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Локальный ИИ (Gemma 3n с фото, Qwen и др. в формате .task)
     implementation("com.google.mediapipe:tasks-genai:0.10.27")
+    // классы MPImage / BitmapImageBuilder (фото для модели)
+    implementation("com.google.mediapipe:tasks-core:0.10.27")
     implementation("com.google.guava:guava:33.3.1-android")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }
