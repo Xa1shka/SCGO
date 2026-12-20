@@ -62,7 +62,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick as semanticsOnClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -211,6 +214,29 @@ fun GlassCard(
     Column(m.glass(shape, bright = highlight != null).padding(contentPadding), content = content)
 }
 
+/**
+ * Текст в одну строку: если не помещается по ширине, кегль плавно уменьшается (до [minSize]),
+ * а не переносится на вторую строку. Если и на минимуме не влезло — многоточие.
+ */
+@Composable
+fun FitText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontSize: TextUnit = 14.sp,
+    minSize: TextUnit = 8.sp,
+    fontFamily: FontFamily? = null,
+    fontWeight: FontWeight? = null,
+    textAlign: TextAlign? = null,
+) {
+    var size by remember(text, fontSize) { mutableStateOf(fontSize) }
+    Text(
+        text, modifier = modifier, color = color, fontSize = size, fontFamily = fontFamily, fontWeight = fontWeight,
+        textAlign = textAlign, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+        onTextLayout = { r -> if (r.didOverflowWidth && size.value > minSize.value) size = (size.value - 0.5f).sp },
+    )
+}
+
 /** Главная кнопка: плоская белая таблетка с чёрным текстом. */
 @Composable
 fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
@@ -223,7 +249,7 @@ fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean
             .padding(horizontal = 28.dp, vertical = 17.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = Color.Black, fontWeight = FontWeight.Normal, fontSize = 15.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel)
+        FitText(text, color = Color.Black, fontSize = 15.sp, minSize = 9.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel)
     }
 }
 
@@ -236,15 +262,15 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = Scgo
             .background(ScgoColors.Surface2)
             .padding(horizontal = 24.dp, vertical = 15.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = color, fontWeight = FontWeight.Normal, fontSize = 14.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel) }
+    ) { FitText(text, color = color, fontSize = 14.sp, minSize = 9.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel) }
 }
 
 /** Заголовок раздела: обычная серая подпись. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
+    FitText(
         text, modifier = modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp),
-        color = ScgoColors.TextDim, fontSize = 13.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.pixel,
+        color = ScgoColors.TextDim, fontSize = 13.sp, minSize = 9.sp, fontFamily = ScgoFonts.pixel,
     )
 }
 
@@ -294,8 +320,8 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
 /** Метка-статус: маленькая таблетка с лёгкой заливкой. */
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
-    Text(
-        text, color = color, fontSize = 12.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.pixel,
+    FitText(
+        text, color = color, fontSize = 12.sp, minSize = 8.sp, fontFamily = ScgoFonts.pixel,
         modifier = modifier.clip(RoundedCornerShape(50)).background(ScgoColors.Surface2)
             .padding(horizontal = 12.dp, vertical = 5.dp),
     )
