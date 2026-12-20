@@ -11,6 +11,7 @@ import com.scgo.app.data.db.BellEntity
 import com.scgo.app.data.net.NetSchoolClient
 import com.scgo.app.data.net.NsSchool
 import com.scgo.app.domain.AppSettings
+import com.scgo.app.domain.DiaryData
 import com.scgo.app.domain.DayEngine
 import com.scgo.app.domain.DaySnapshot
 import com.scgo.app.domain.Lesson
@@ -47,6 +48,15 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
 
     val settings: StateFlow<AppSettings?> =
         c.settings.flow.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Домашка, оценки и учителя активного дневника. Источник меняется только в настройках. */
+    val diaryData: StateFlow<DiaryData> = c.diary.data
+
+    init {
+        viewModelScope.launch {
+            c.settings.flow.map { it.source.origin }.distinctUntilChanged().collect { c.diary.load(it) }
+        }
+    }
 
     /** Секундный тикер, выровненный по границе секунды. Время берётся из системы каждый раз —
      *  смена часового пояса или системного времени подхватывается автоматически. */

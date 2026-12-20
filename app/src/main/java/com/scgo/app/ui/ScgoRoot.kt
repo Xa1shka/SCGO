@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Widgets
@@ -62,6 +63,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scgo.app.ui.screens.BellsScreen
 import com.scgo.app.ui.screens.ConnectScreen
 import com.scgo.app.ui.screens.CustomSetupScreen
+import com.scgo.app.ui.screens.DiaryScreen
 import com.scgo.app.ui.screens.HomeScreen
 import com.scgo.app.ui.screens.ScheduleScreen
 import com.scgo.app.ui.screens.SettingsScreen
@@ -82,6 +84,7 @@ enum class Screen { WELCOME, MAIN, CONNECT_NS, CONNECT_MOSH, CUSTOM_SETUP, BELLS
 private enum class Tab(val title: String, val icon: ImageVector) {
     HOME("Главная", Icons.Rounded.Home),
     SCHEDULE("Расписание", Icons.Rounded.CalendarMonth),
+    DIARY("Дневник", Icons.Rounded.MenuBook),
     WIDGETS("Виджеты", Icons.Rounded.Widgets),
     STATS("Статистика", Icons.Rounded.BarChart),
     SETTINGS("Настройки", Icons.Rounded.Settings),
@@ -136,6 +139,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                     when (Tab.entries[t]) {
                                         Tab.HOME -> HomeScreen(vm, s)
                                         Tab.SCHEDULE -> ScheduleScreen(vm, s)
+                                        Tab.DIARY -> DiaryScreen(vm, s)
                                         Tab.WIDGETS -> WidgetsScreen(s)
                                         Tab.STATS -> StatsScreen(vm)
                                         Tab.SETTINGS -> SettingsScreen(
@@ -197,7 +201,7 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                             t.icon, contentDescription = t.title, tint = tint,
                             modifier = Modifier.size(22.dp).offset(y = lift).graphicsLayer { scaleX = sc; scaleY = sc },
                         )
-                        Text(t.title, fontSize = 10.sp, color = tint, maxLines = 1)
+                        Text(t.title, fontSize = 9.sp, color = tint, maxLines = 1)
                     }
                 }
             }
