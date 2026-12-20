@@ -77,7 +77,7 @@ import androidx.compose.ui.draw.blur
 import kotlin.math.abs
 import com.scgo.app.ui.theme.ScgoColors
 
-enum class Screen { WELCOME, MAIN, CONNECT_NS, CONNECT_MOSH, CONNECT_ELJUR, CONNECT_DNEVNIK, CUSTOM_SETUP, BELLS }
+enum class Screen { WELCOME, MAIN, CONNECT_NS, CONNECT_MOSH, CONNECT_ELJUR, CONNECT_DNEVNIK, CUSTOM_SETUP, BELLS, PIN_SET, PIN_CHANGE, PIN_OFF }
 
 private enum class Tab(val title: String, val icon: ImageVector) {
     HOME("Главная", Icons.Rounded.Home),
@@ -93,6 +93,17 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     var overlay by rememberSaveable { mutableStateOf<Screen?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val pinSet by vm.pinSet.collectAsStateWithLifecycle()
+    // При запуске приложение закрыто PIN-кодом (если он задан); блокируется и при сворачивании.
+    var locked by rememberSaveable { mutableStateOf(vm.pinSet.value) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP && vm.pinSet.value) locked = true
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
 
     Box(Modifier.fillMaxSize().background(ScgoColors.Bg0)) {
         val s = settings
@@ -150,6 +161,13 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                             onDnevnik = { vm.resetConnect(); overlay = Screen.CONNECT_DNEVNIK },
                                             onCustom = { overlay = Screen.CUSTOM_SETUP },
                                             onBells = { overlay = Screen.BELLS },
+                                            onPin = { m ->
+                                                overlay = when (m) {
+                                                    com.scgo.app.ui.screens.PinMode.SET -> Screen.PIN_SET
+                                                    com.scgo.app.ui.screens.PinMode.CHANGE -> Screen.PIN_CHANGE
+                                                    com.scgo.app.ui.screens.PinMode.OFF -> Screen.PIN_OFF
+                                                }
+                                            },
                                         )
                                     }
                                   }
@@ -163,10 +181,17 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                         Screen.CONNECT_DNEVNIK -> ConnectScreen(vm, initialPage = 4) { overlay = null }
                         Screen.CUSTOM_SETUP -> CustomSetupScreen(vm, s, firstRun = !s.onboarded) { overlay = null }
                         Screen.BELLS -> BellsScreen(vm) { overlay = null }
+                        Screen.PIN_SET -> com.scgo.app.ui.screens.PinSetupScreen(vm, com.scgo.app.ui.screens.PinMode.SET) { overlay = null }
+                        Screen.PIN_CHANGE -> com.scgo.app.ui.screens.PinSetupScreen(vm, com.scgo.app.ui.screens.PinMode.CHANGE) { overlay = null }
+                        Screen.PIN_OFF -> com.scgo.app.ui.screens.PinSetupScreen(vm, com.scgo.app.ui.screens.PinMode.OFF) { overlay = null }
                     }
                 }
             }
             if (s.newYearOn) SnowOverlay(Modifier.fillMaxSize())
+            if (locked && pinSet) {
+                BackHandler { /* пока приложение заблокировано, «Назад» ничего не делает */ }
+                com.scgo.app.ui.screens.LockScreen(vm) { locked = false }
+            }
         }
     }
 }

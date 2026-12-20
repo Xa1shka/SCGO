@@ -230,5 +230,20 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
     fun setLive(v: Boolean) = edit { c.settings.setLive(v) }
     fun setDigest(v: Boolean) = edit { c.settings.setDigest(v) }
     fun setNewYear(v: Boolean) = edit { c.settings.setNewYear(v) }
+    fun setDevMode(v: Boolean) = edit { c.settings.setDevMode(v) }
+
+    /** Режим разработчика: стереть сохранённые домашку/оценки и скачать заново. */
+    fun clearDiaryCache() {
+        val origin = settings.value?.source?.origin ?: return
+        c.diary.clear(origin)
+        syncNow()
+    }
+
+    // ----- PIN-код -----
+    private val _pinSet = MutableStateFlow(c.pin.isSet())
+    val pinSet: StateFlow<Boolean> = _pinSet.asStateFlow()
+    fun verifyPin(code: String): Boolean = c.pin.verify(code)
+    fun setPin(code: String) { c.pin.set(code); _pinSet.value = true }
+    fun clearPin() { c.pin.clear(); _pinSet.value = false }
     fun setSubjectColor(subject: String, argb: Int?) = edit { c.settings.setSubjectColor(subject, argb) }
 }
