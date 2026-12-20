@@ -66,10 +66,12 @@ class ScheduleRepository(
             val origin = src.origin ?: return@flatMapLatest flowOf(emptyList<Lesson>())
             combine(
                 db.lessons().observeDay(origin, date.dayOfWeek.value, date.toEpochDay()),
+                // уроки, добавленные вручную поверх расписания дневника
+                if (origin == "custom") flowOf(emptyList()) else db.lessons().observeDay("extra", date.dayOfWeek.value, date.toEpochDay()),
                 db.bells().observeAll(),
-            ) { rows, bells ->
+            ) { rows, extra, bells ->
                 val bm = bells.associateBy { it.number }
-                rows.map { it.toDomain(bm) }.sortedBy { it.startMin }
+                (rows + extra).map { it.toDomain(bm) }.sortedWith(compareBy({ it.startMin }, { it.number }))
             }
         }
 
@@ -88,7 +90,7 @@ class ScheduleRepository(
             s = b.startMin
             e = b.endMin
         }
-        return Lesson(id, number, subject, room, teacher, s, e)
+        return Lesson(id, number, subject, room, teacher, s, e, manual = origin == "extra")
     }
 
     // ---------- собственное расписание ----------
@@ -110,6 +112,16 @@ class ScheduleRepository(
         )
         if (id > 0) db.lessons().update(entity(days.first(), id))
         else days.forEach { db.lessons().insert(entity(it)) }
+        ScgoRefresh.request(appContext)
+    }
+
+    /** Урок, добавленный вручную на конкретную дату (для подключённого дневника). Синхронизация его не трогает. */
+    suspend fun saveExtraLesson(id: Long, date: LocalDate, number: Int, subject: String, room: String, teacher: String) {
+        val e = LessonEntity(
+            id = id, origin = "extra", dayOfWeek = date.dayOfWeek.value, epochDay = date.toEpochDay(), number = number,
+            subject = subject.trim(), room = room.trim(), teacher = teacher.trim(), startMin = -1, endMin = -1,
+        )
+        if (id > 0) db.lessons().update(e) else db.lessons().insert(e)
         ScgoRefresh.request(appContext)
     }
 
