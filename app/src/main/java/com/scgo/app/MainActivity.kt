@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        com.scgo.app.ui.theme.ScgoFonts.init(applicationContext)
         setContent { ScgoTheme { ScgoRoot() } }
     }
 }
