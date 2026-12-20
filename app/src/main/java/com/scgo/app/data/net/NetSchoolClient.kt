@@ -1,6 +1,10 @@
 package com.scgo.app.data.net
 
 import com.scgo.app.data.db.LessonEntity
+import com.scgo.app.domain.FinalMark
+import com.scgo.app.domain.HomeworkItem
+import com.scgo.app.domain.MarkItem
+import com.scgo.app.domain.isFinalType
 import com.scgo.app.domain.parseHm
 import okhttp3.Cookie
 import okhttp3.CookieJar
@@ -22,6 +26,15 @@ class AuthExpiredException : Exception("Сессия истекла")
 class HttpStatusException(val code: Int) : Exception("HTTP $code")
 
 data class NsSchool(val id: Int, val name: String, val address: String)
+
+/** Разобранная неделя дневника: уроки + домашка + оценки. [assignBySubject] — id задания для запроса учителя. */
+data class NsWeek(
+    val lessons: List<LessonEntity>,
+    val homework: List<HomeworkItem>,
+    val marks: List<MarkItem>,
+    val finals: List<FinalMark>,
+    val assignBySubject: Map<String, Int>,
+)
 
 /**
  * Клиент веб-интерфейса «Сетевой город. Образование» (NetSchool), раздел /webapi.
@@ -121,21 +134,71 @@ class NetSchoolClient(rawUrl: String) {
     private var studentId = -1
     private var yearId = -1
 
+    private var types: Map<Int, String>? = null
+
+    /** Типы работ: id → название («Домашнее задание», «Контрольная работа», «Итоговая» ...). */
+    private fun assignmentTypes(): Map<Int, String> {
+        types?.let { return it }
+        val m = runCatching {
+            val arr = JSONArray(exec(req("grade/assignment/types")))
+            (0 until arr.length()).associate { i ->
+                val o = arr.getJSONObject(i)
+                o.optInt("id") to o.optString("name").ifBlank { o.optString("abbr") }
+            }
+        }.getOrDefault(emptyMap())
+        types = m
+        return m
+    }
+
     /** Уроки за [start]..[end] включительно (обычно неделя). */
-    fun diary(start: LocalDate, end: LocalDate): List<LessonEntity> {
+    fun diary(start: LocalDate, end: LocalDate): List<LessonEntity> = week(start, end).lessons
+
+    /** Неделя целиком: расписание, домашние задания и оценки. */
+    fun week(start: LocalDate, end: LocalDate): NsWeek {
+        val typeNames = assignmentTypes()
         val body = exec(req("student/diary?studentId=$studentId&yearId=$yearId&weekStart=$start&weekEnd=$end"))
-        val days = JSONObject(body).optJSONArray("weekDays") ?: return emptyList()
+        val days = JSONObject(body).optJSONArray("weekDays")
+            ?: return NsWeek(emptyList(), emptyList(), emptyList(), emptyList(), emptyMap())
         val out = mutableListOf<LessonEntity>()
+        val hw = mutableListOf<HomeworkItem>()
+        val marks = mutableListOf<MarkItem>()
+        val finals = mutableListOf<FinalMark>()
+        val assign = mutableMapOf<String, Int>()
         for (i in 0 until days.length()) {
             val d = days.getJSONObject(i)
             val date = runCatching { LocalDate.parse(d.getString("date").take(10)) }.getOrNull() ?: continue
             val ls = d.optJSONArray("lessons") ?: continue
             for (j in 0 until ls.length()) {
                 val l = ls.getJSONObject(j)
-                val s = parseHm(l.optString("startTime")) ?: continue
-                val e = parseHm(l.optString("endTime")) ?: continue
                 val subject = l.optString("subjectName").trim()
                 if (subject.isEmpty()) continue
+
+                // --- задания: домашка и оценки (не зависят от времени урока) ---
+                val asg = l.optJSONArray("assignments")
+                if (asg != null) {
+                    for (k in 0 until asg.length()) {
+                        val a = asg.getJSONObject(k)
+                        val typeName = typeNames[a.optInt("typeId", -1)].orEmpty()
+                        val name = a.optString("assignmentName").trim().takeIf { it != "null" }.orEmpty()
+                        val id = a.optInt("id", 0)
+                        if (id != 0) assign.putIfAbsent(subject, id)
+                        if (typeName.lowercase().contains("домаш") && name.isNotEmpty()) {
+                            hw.add(HomeworkItem(date.toEpochDay(), subject, name))
+                        }
+                        val mk = a.optJSONObject("mark")
+                        val value = if (mk != null && mk.has("mark") && !mk.isNull("mark")) mk.get("mark").toString().trim() else ""
+                        if (value.isNotEmpty()) {
+                            if (isFinalType(typeName)) {
+                                finals.add(FinalMark(subject, "$typeName ${"%02d.%02d".format(date.dayOfMonth, date.monthValue)}", value))
+                            } else {
+                                marks.add(MarkItem(date.toEpochDay(), subject, value, a.optInt("weight", 1), typeName.ifBlank { name }, name))
+                            }
+                        }
+                    }
+                }
+
+                val s = parseHm(l.optString("startTime")) ?: continue
+                val e = parseHm(l.optString("endTime")) ?: continue
                 out.add(LessonEntity(
                     origin = "netschool",
                     dayOfWeek = date.dayOfWeek.value,
@@ -143,14 +206,26 @@ class NetSchoolClient(rawUrl: String) {
                     number = l.optInt("number", j + 1),
                     subject = subject,
                     room = l.optString("room").takeIf { it != "null" }.orEmpty(),
-                    teacher = "", // в ответе дневника имя учителя не приходит
+                    teacher = "", // в ответе дневника имя учителя не приходит — см. teacherOf()
                     startMin = s,
                     endMin = e,
                 ))
             }
         }
-        return out
+        return NsWeek(out, hw, marks, finals, assign)
     }
+
+    /** Имя учителя по заданию (карточка задания). Пустая строка, если сервер его не отдал. */
+    fun teacherOf(assignmentId: Int): String = runCatching {
+        val o = JSONObject(exec(req("student/diary/assigns/$assignmentId?studentId=$studentId")))
+        val t = o.optJSONArray("teachers")
+        val first = if (t != null && t.length() > 0) t.get(0) else null
+        when (first) {
+            is JSONObject -> first.optString("name").ifBlank { first.optString("fio") }
+            is String -> first
+            else -> o.optJSONObject("teacher")?.optString("name").orEmpty()
+        }.trim()
+    }.getOrDefault("")
 
     companion object {
         fun normalizeUrl(raw: String): String {

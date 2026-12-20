@@ -1,9 +1,13 @@
 package com.scgo.app.data.net
 
 import com.scgo.app.data.db.LessonEntity
+import com.scgo.app.domain.FinalMark
+import com.scgo.app.domain.HomeworkItem
+import com.scgo.app.domain.MarkItem
 import com.scgo.app.domain.parseHm
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
@@ -79,6 +83,113 @@ class MoyaShkolaClient(private val token: String) {
                 endMin = e,
             )
         }
+    }
+
+    // ---------- домашка, оценки, итоговые (экспериментально, формат не документирован) ----------
+
+    private fun payloadArray(body: String): JSONArray {
+        val t = body.trim()
+        if (t.startsWith("[")) return JSONArray(t)
+        val o = JSONObject(t)
+        return o.optJSONArray("payload") ?: o.optJSONArray("items") ?: o.optJSONArray("data") ?: JSONArray()
+    }
+
+    private fun JSONObject.firstText(vararg keys: String): String =
+        keys.map { optString(it, "").trim() }.firstOrNull { it.isNotEmpty() && it != "null" }.orEmpty()
+
+    private fun subjectOf(o: JSONObject): String =
+        o.firstText("subject_name", "subjectName", "subject").ifEmpty {
+            o.optJSONObject("subject")?.firstText("name", "subject_name").orEmpty()
+        }
+
+    private fun dateOf(o: JSONObject, vararg keys: String): LocalDate? =
+        keys.firstNotNullOfOrNull { k -> runCatching { LocalDate.parse(o.optString(k).take(10)) }.getOrNull() }
+
+    fun homework(studentId: String, from: LocalDate, to: LocalDate): List<HomeworkItem> {
+        val arr = payloadArray(get("$BASE/api/family/web/v1/homeworks?student_id=$studentId&from=$from&to=$to"))
+        val out = mutableListOf<HomeworkItem>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val date = dateOf(o, "date_prepared_for", "date", "date_assigned_on") ?: continue
+            val subject = subjectOf(o)
+            val entries = o.optJSONArray("homework_entries") ?: o.optJSONArray("homeworks")
+            val texts = mutableListOf<String>()
+            if (entries != null) {
+                for (k in 0 until entries.length()) {
+                    val e = entries.optJSONObject(k) ?: continue
+                    val t = e.firstText("description", "homework", "text")
+                        .ifEmpty { e.optJSONObject("homework_entry")?.firstText("description", "text").orEmpty() }
+                    if (t.isNotEmpty()) texts += t
+                }
+            }
+            if (texts.isEmpty()) {
+                val t = o.firstText("description", "homework", "text")
+                    .ifEmpty { o.optJSONObject("homework_entry")?.firstText("description", "text").orEmpty() }
+                if (t.isNotEmpty()) texts += t
+            }
+            if (subject.isNotEmpty()) texts.forEach { out.add(HomeworkItem(date.toEpochDay(), subject, it)) }
+        }
+        return out
+    }
+
+    /** Текущие оценки за период (запрос делится на отрезки по месяцу). */
+    fun marks(studentId: String, from: LocalDate, to: LocalDate): List<MarkItem> {
+        val out = mutableListOf<MarkItem>()
+        var a = from
+        while (!a.isAfter(to)) {
+            val b = minOf(a.plusDays(30), to)
+            val arr = payloadArray(get("$BASE/api/family/web/v1/marks?student_id=$studentId&from=$a&to=$b"))
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val date = dateOf(o, "date", "point_date", "created_at") ?: continue
+                val value = o.firstText("value").ifEmpty {
+                    o.optJSONArray("values")?.optJSONObject(0)?.optInt("five", 0)?.takeIf { it > 0 }?.toString().orEmpty()
+                }
+                val subject = subjectOf(o)
+                if (value.isEmpty() || subject.isEmpty()) continue
+                out.add(MarkItem(
+                    epochDay = date.toEpochDay(), subject = subject, value = value,
+                    weight = o.optInt("weight", 1),
+                    type = o.firstText("control_form_name", "control_form", "work_type"),
+                    comment = o.firstText("comment"),
+                ))
+            }
+            a = b.plusDays(1)
+        }
+        return out
+    }
+
+    /** Итоговые оценки по периодам. Пробует два известных адреса; пусто, если ни один не ответил. */
+    fun finals(studentId: String): List<FinalMark> {
+        val out = mutableListOf<FinalMark>()
+        runCatching {
+            val arr = payloadArray(get("$BASE/api/family/web/v1/subject_marks?student_id=$studentId"))
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val subject = subjectOf(o)
+                val periods = o.optJSONArray("periods") ?: continue
+                for (k in 0 until periods.length()) {
+                    val p = periods.optJSONObject(k) ?: continue
+                    val v = p.optJSONObject("final_mark")?.firstText("value", "five").orEmpty()
+                        .ifEmpty { p.firstText("fixed_value", "final_value") }
+                    if (subject.isNotEmpty() && v.isNotEmpty()) {
+                        out.add(FinalMark(subject, p.firstText("title", "name", "period").ifEmpty { "Период ${k + 1}" }, v))
+                    }
+                }
+            }
+        }
+        if (out.isEmpty()) runCatching {
+            val arr = payloadArray(get("$BASE/api/family/web/v1/final_marks?student_id=$studentId"))
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val subject = subjectOf(o)
+                val v = o.firstText("value", "mark")
+                if (subject.isNotEmpty() && v.isNotEmpty()) {
+                    out.add(FinalMark(subject, o.firstText("period_name", "period", "title", "name").ifEmpty { "Итог" }, v))
+                }
+            }
+        }
+        return out
     }
 
     companion object {
