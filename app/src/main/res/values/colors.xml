@@ -1,4 +1,4 @@
 <resources>
-    <color name="scgo_bg">#05030F</color>
-    <color name="ic_launcher_background">#07041A</color>
+    <color name="scgo_bg">#000000</color>
+    <color name="ic_launcher_background">#000000</color>
 </resources>
