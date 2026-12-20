@@ -3,7 +3,7 @@ package com.scgo.app.ui.theme
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateDpAsState
@@ -45,6 +45,8 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import kotlinx.coroutines.launch
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -69,6 +71,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+
+/** Единая мягкая кривая: быстрый старт и очень плавная остановка. */
+val ScgoEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /** Фон приложения: просто ровный тёмный цвет. Параметр variant оставлен для совместимости. */
 @Composable
@@ -114,12 +119,27 @@ val Hair = 1.dp
 fun Modifier.pressFx(
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(50),
-    blurRadius: Dp = 4.dp,
+    blurRadius: Dp = 0.dp,
     pressedScale: Float = 0.96f,
     onClick: () -> Unit,
 ): Modifier {
     var pressed by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, spring(dampingRatio = 0.75f, stiffness = 650f), label = "fxScale")
+    var tapId by remember { mutableStateOf(0) }
+    var touch by remember { mutableStateOf(Offset.Zero) }
+    val grow = remember { Animatable(0f) }
+    val fade = remember { Animatable(0f) }
+    val scale by animateFloatAsState(
+        if (pressed) pressedScale else 1f,
+        spring(dampingRatio = 0.5f, stiffness = 520f), label = "fxScale",
+    )
+    // Круглая волна расходится от места касания и тает: всегда доигрывается до конца.
+    LaunchedEffect(tapId) {
+        if (tapId == 0) return@LaunchedEffect
+        grow.snapTo(0f); fade.snapTo(1f)
+        launch { grow.animateTo(1f, tween(520, easing = ScgoEasing)) }
+        delay(140)
+        fade.animateTo(0f, tween(380))
+    }
     val latest by rememberUpdatedState(onClick)
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -127,8 +147,8 @@ fun Modifier.pressFx(
         .pointerInput(enabled) {
             if (enabled) {
                 detectTapGestures(
-                    onPress = {
-                        pressed = true
+                    onPress = { p ->
+                        touch = p; tapId++; pressed = true
                         try { tryAwaitRelease() } finally { pressed = false }
                     },
                     onTap = { latest() },
@@ -136,6 +156,13 @@ fun Modifier.pressFx(
             }
         }
         .clip(shape)
+        .drawWithContent {
+            drawContent()
+            if (fade.value > 0.01f) {
+                val maxR = kotlin.math.hypot(size.width, size.height)
+                drawCircle(Color.White.copy(alpha = 0.14f * fade.value), maxR * grow.value, touch)
+            }
+        }
 }
 
 /** Замена foundation.clickable для всего приложения: те же параметры плюс эффект нажатия. */
@@ -157,7 +184,7 @@ fun Modifier.glass(
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    corner: Dp = 22.dp,
+    corner: Dp = 28.dp,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(18.dp),
     highlight: Color? = null,
@@ -170,7 +197,7 @@ fun GlassCard(
         val d = delayMs
         if (d != null) {
             delay(d)
-            progress.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
+            progress.animateTo(1f, tween(340, easing = ScgoEasing))
         }
     }
     val p = progress.value
@@ -193,10 +220,10 @@ fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean
             .alpha(if (enabled) 1f else 0.4f)
             .pressFx(enabled = enabled, shape = shape, onClick = onClick)
             .background(Color.White)
-            .padding(horizontal = 24.dp, vertical = 15.dp),
+            .padding(horizontal = 28.dp, vertical = 17.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, textAlign = TextAlign.Center)
+        Text(text, color = Color.Black, fontWeight = FontWeight.Normal, fontSize = 15.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel)
     }
 }
 
@@ -207,9 +234,9 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = Scgo
     Box(
         modifier.pressFx(shape = shape, onClick = onClick)
             .background(ScgoColors.Surface2)
-            .padding(horizontal = 20.dp, vertical = 13.dp),
+            .padding(horizontal = 24.dp, vertical = 15.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = color, fontWeight = FontWeight.Medium, fontSize = 14.sp, textAlign = TextAlign.Center) }
+    ) { Text(text, color = color, fontWeight = FontWeight.Normal, fontSize = 14.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel) }
 }
 
 /** Заголовок раздела: обычная серая подпись. */
@@ -217,7 +244,7 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = Scgo
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text, modifier = modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp),
-        color = ScgoColors.TextDim, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+        color = ScgoColors.TextDim, fontSize = 13.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.pixel,
     )
 }
 
@@ -225,7 +252,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 fun ScgoLogo(modifier: Modifier = Modifier, size: Int = 26) {
     Text(
         "SCGO", modifier = modifier, color = ScgoColors.TextPrimary,
-        fontSize = size.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (size / 8f).sp,
+        fontSize = size.sp, fontWeight = FontWeight.Normal, letterSpacing = (size / 8f).sp, fontFamily = ScgoFonts.pixel,
     )
 }
 
@@ -235,12 +262,12 @@ fun CountdownRing(progress: Float, modifier: Modifier = Modifier, diameter: Dp =
     val p by animateFloatAsState(progress.coerceIn(0f, 1f), tween(1000, easing = LinearEasing), label = "ring")
     Box(modifier.size(diameter), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = 6.dp.toPx()
+            val stroke = 8.dp.toPx()
             val topLeft = Offset(stroke / 2f, stroke / 2f)
             val arcSize = Size(size.width - stroke, size.height - stroke)
             drawArc(
                 color = ScgoColors.Surface2, startAngle = 0f, sweepAngle = 360f, useCenter = false,
-                topLeft = topLeft, size = arcSize, style = Stroke(stroke),
+                topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
             )
             if (p > 0.001f) {
                 drawArc(
@@ -257,7 +284,7 @@ fun CountdownRing(progress: Float, modifier: Modifier = Modifier, diameter: Dp =
 @Composable
 fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
     val p by animateFloatAsState(progress.coerceIn(0f, 1f), spring(dampingRatio = 0.9f, stiffness = 90f), label = "bar")
-    Canvas(modifier.fillMaxWidth().height(6.dp)) {
+    Canvas(modifier.fillMaxWidth().height(8.dp)) {
         val r = CornerRadius(size.height / 2f, size.height / 2f)
         drawRoundRect(ScgoColors.Surface2, Offset.Zero, size, r)
         if (p > 0f) drawRoundRect(Color.White, Offset.Zero, Size(size.width * p, size.height), r)
@@ -268,7 +295,7 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(
-        text, color = color, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+        text, color = color, fontSize = 12.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.pixel,
         modifier = modifier.clip(RoundedCornerShape(50)).background(ScgoColors.Surface2)
             .padding(horizontal = 12.dp, vertical = 5.dp),
     )
@@ -284,7 +311,7 @@ fun ScgoField(
         modifier = modifier.fillMaxWidth(),
         keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard),
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Color.White.copy(alpha = 0.8f), unfocusedBorderColor = ScgoColors.Divider,
             focusedLabelColor = Color.White, unfocusedLabelColor = ScgoColors.TextDim,

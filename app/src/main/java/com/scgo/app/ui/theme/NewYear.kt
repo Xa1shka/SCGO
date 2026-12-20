@@ -74,37 +74,6 @@ fun SnowOverlay(modifier: Modifier = Modifier, count: Int = 55) {
     }
 }
 
-private val bulbColors = listOf(Color(0xFFFF5A5F), Color(0xFFFFC857), Color(0xFF4ADE80), Color(0xFF60A5FA))
-
-/** Гирлянда с мерцающими огоньками. */
-@Composable
-fun Garland(modifier: Modifier = Modifier) {
-    var time by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        while (true) withFrameNanos { n -> time = n / 1_000_000_000f }
-    }
-    Canvas(modifier.fillMaxWidth().height(34.dp)) {
-        val w = size.width
-        val y0 = 2.dp.toPx()
-        val yc = 28.dp.toPx()
-        val wire = Path().apply {
-            moveTo(0f, y0)
-            quadraticBezierTo(w / 2f, yc, w, y0)
-        }
-        drawPath(wire, ScgoColors.Divider, style = Stroke(1.5.dp.toPx()))
-        val n = 9
-        for (i in 0..n) {
-            val t = i / n.toFloat()
-            val y = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * yc + t * t * y0
-            val glow = 0.45f + 0.55f * (0.5f + 0.5f * sin(time * 2.2f + i * 1.7f))
-            val c = bulbColors[i % bulbColors.size]
-            val p = Offset(t * w, y + 6.dp.toPx())
-            drawCircle(c.copy(alpha = 0.22f * glow), 9.dp.toPx(), p)
-            drawCircle(c.copy(alpha = glow), 4.dp.toPx(), p)
-        }
-    }
-}
-
 private fun daysWord(n: Long): String {
     val m100 = n % 100
     val m10 = n % 10
@@ -116,7 +85,7 @@ private fun daysWord(n: Long): String {
 fun NewYearCard(now: LocalDateTime, modifier: Modifier = Modifier) {
     GlassCard(modifier.fillMaxWidth(), corner = 24.dp) {
         if (now.month == Month.JANUARY) {
-            Text("🎄 С Новым ${now.year} годом!", color = ScgoColors.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text("🎄 С Новым ${now.year} годом!", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.pixel)
             Gap(4.dp)
             Text("Лёгкой учёбы и долгих каникул.", color = ScgoColors.TextDim, fontSize = 14.sp)
         } else {
@@ -125,13 +94,11 @@ fun NewYearCard(now: LocalDateTime, modifier: Modifier = Modifier) {
             val days = total / 86400
             Text("🎄 До Нового ${now.year + 1} года", color = ScgoColors.TextDim, fontSize = 13.sp)
             Gap(4.dp)
-            Column {
-                Text(
-                    "$days ${daysWord(days)}  ${fmtSec((total % 86400).toInt())}",
-                    color = ScgoColors.TextPrimary,
-                    style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Light, fontFeatureSettings = "tnum"),
-                )
-            }
+            Text(
+                "$days ${daysWord(days)}  ${fmtSec((total % 86400).toInt())}",
+                color = ScgoColors.TextPrimary, fontFamily = ScgoFonts.pixel,
+                style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Normal),
+            )
         }
     }
 }
