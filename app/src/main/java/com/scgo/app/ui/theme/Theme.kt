@@ -45,17 +45,8 @@ object SubjectColors {
     var overrides by mutableStateOf<Map<String, Int>>(emptyMap())
 }
 
-/** Любой выбранный цвет превращается в светло-серый оттенок, чтобы интерфейс оставался чёрно-белым. */
-private fun toGray(argb: Int): Color {
-    val r = ((argb shr 16) and 0xFF) / 255f
-    val g = ((argb shr 8) and 0xFF) / 255f
-    val b = (argb and 0xFF) / 255f
-    val lum = (0.299f * r + 0.587f * g + 0.114f * b).coerceIn(0.55f, 1f)
-    return Color(lum, lum, lum, 1f)
-}
-
 fun subjectColor(subject: String, overrides: Map<String, Int> = SubjectColors.overrides): Color {
-    overrides[subject.trim().lowercase()]?.let { return toGray(it) }
+    overrides[subject.trim().lowercase()]?.let { return Color(it) }
     val h = subject.trim().lowercase().hashCode() and 0x7fffffff
     return Color(palette[h % palette.size])
 }
