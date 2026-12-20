@@ -1,2 +1,2 @@
 <!--  Системный секундомер: тикает каждую секунду без обновлений виджета и без расхода батареи.  -->
-<Chronometer xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-light" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:singleLine="true" android:textColor="#FFFFFF" android:textSize="28sp"/>
+<Chronometer xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="@font/scgo_pixel" android:includeFontPadding="false" android:singleLine="true" android:textColor="#FFFFFF" android:textSize="28sp"/>
