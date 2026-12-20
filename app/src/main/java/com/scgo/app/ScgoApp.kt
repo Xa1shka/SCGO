@@ -31,4 +31,5 @@ class AppContainer(context: Context) {
         .build()
     val diary = DiaryStore(context)
     val repo = ScheduleRepository(context.applicationContext, db, settings, secure, diary)
+    val ai = com.scgo.app.ai.AiManager(context)
 }
