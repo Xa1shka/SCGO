@@ -63,6 +63,7 @@ import com.scgo.app.domain.Lesson
 import com.scgo.app.domain.Source
 import com.scgo.app.domain.dateLong
 import com.scgo.app.domain.fmtHm
+import com.scgo.app.domain.lessonNo
 import com.scgo.app.domain.minutesWord
 import com.scgo.app.domain.weekdayName
 import com.scgo.app.domain.weekdayShort
@@ -242,7 +243,7 @@ private fun DayContent(
                         )
                     }
                     val isNow = date == today && nowMin >= l.startMin && nowMin < l.endMin
-                    LessonRow(l, isNow, if (custom) ({ onEdit(l) }) else null)
+                    LessonRow(l, lessons, isNow, if (custom) ({ onEdit(l) }) else null)
                 }
             }
         }
@@ -265,7 +266,7 @@ private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, modifier:
 }
 
 @Composable
-private fun LessonRow(l: Lesson, isNow: Boolean, onClick: (() -> Unit)?) {
+private fun LessonRow(l: Lesson, day: List<Lesson>, isNow: Boolean, onClick: (() -> Unit)?) {
     val color = subjectColor(l.subject)
     GlassCard(Modifier.fillMaxWidth(), corner = 24.dp, onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), highlight = if (isNow) color else null) {
         Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
@@ -282,7 +283,7 @@ private fun LessonRow(l: Lesson, isNow: Boolean, onClick: (() -> Unit)?) {
                 ).joinToString(" · ")
                 if (meta.isNotEmpty()) Text(meta, color = ScgoColors.TextSecondary, fontSize = 13.sp)
             }
-            Text("№${l.number}", color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("№${lessonNo(l, day)}", color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
