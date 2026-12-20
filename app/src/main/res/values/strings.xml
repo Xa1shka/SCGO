@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">SCGO</string>
+    <string name="w_live_desc">SCGO Live: текущий урок, кабинет, время до звонка</string>
+    <string name="w_next_desc">Next Lesson: следующий предмет и время до его начала</string>
+    <string name="w_schedule_desc">Schedule: расписание на сегодня</string>
+    <string name="w_countdown_desc">Countdown: время до ближайшего звонка</string>
+    <string name="w_progress_desc">Daily Progress: прогресс учебного дня</string>
+</resources>

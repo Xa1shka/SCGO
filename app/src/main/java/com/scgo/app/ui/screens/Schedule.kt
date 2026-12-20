@@ -1,0 +1,265 @@
+package com.scgo.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.scgo.app.domain.AppSettings
+import com.scgo.app.domain.Lesson
+import com.scgo.app.domain.Source
+import com.scgo.app.domain.dateLong
+import com.scgo.app.domain.fmtHm
+import com.scgo.app.domain.minutesWord
+import com.scgo.app.domain.weekdayName
+import com.scgo.app.domain.weekdayShort
+import com.scgo.app.ui.ScgoViewModel
+import com.scgo.app.ui.theme.Gap
+import com.scgo.app.ui.theme.GlassCard
+import com.scgo.app.ui.theme.ScgoColors
+import com.scgo.app.ui.theme.ScgoField
+import com.scgo.app.ui.theme.subjectColor
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
+
+private data class Editing(val lesson: Lesson?)
+
+@Composable
+fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
+    val selected by vm.selectedDate.collectAsStateWithLifecycle()
+    val lessons by vm.selectedLessons.collectAsStateWithLifecycle()
+    val today by vm.today.collectAsStateWithLifecycle()
+    val nowMin by vm.nowMinute.collectAsStateWithLifecycle()
+    val syncing by vm.syncing.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf<Editing?>(null) }
+
+    val custom = settings.source == Source.CUSTOM
+    val monday = selected.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val days = (0..6).map { monday.plusDays(it.toLong()) }.filter { d ->
+        d == selected || if (custom) settings.studyDays and (1 shl (d.dayOfWeek.value - 1)) != 0 else d.dayOfWeek.value <= 6
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Расписание", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "${weekdayName(selected).replaceFirstChar { it.uppercase() }}, ${dateLong(selected)}",
+                        color = ScgoColors.TextSecondary, fontSize = 14.sp,
+                    )
+                }
+                if (selected != today) {
+                    Text(
+                        "Сегодня", color = ScgoColors.Cyan, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable { vm.selectDate(today) }.padding(10.dp),
+                    )
+                }
+                if (settings.source.synced) {
+                    Icon(
+                        Icons.Rounded.Sync, "Обновить", tint = if (syncing) ScgoColors.TextDim else ScgoColors.Cyan,
+                        modifier = Modifier.size(40.dp).clip(CircleShape).clickable(enabled = !syncing) { vm.syncNow() }.padding(8.dp),
+                    )
+                }
+            }
+            Gap(10.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.ChevronLeft, "Предыдущая неделя", tint = ScgoColors.TextSecondary,
+                    modifier = Modifier.size(36.dp).clip(CircleShape).clickable { vm.selectDate(selected.minusWeeks(1)) }.padding(4.dp))
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    days.forEach { d -> DayChip(d, d == selected, d == today, Modifier.weight(1f)) { vm.selectDate(d) } }
+                }
+                Icon(Icons.Rounded.ChevronRight, "Следующая неделя", tint = ScgoColors.TextSecondary,
+                    modifier = Modifier.size(36.dp).clip(CircleShape).clickable { vm.selectDate(selected.plusWeeks(1)) }.padding(4.dp))
+            }
+            Gap(12.dp)
+
+            if (lessons.isEmpty()) {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text("В этот день уроков нет", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Gap(4.dp)
+                    Text(
+                        if (custom) "Нажмите «+», чтобы добавить урок." else "Расписание на этот день ещё не загружено или уроков нет.",
+                        color = ScgoColors.TextSecondary, fontSize = 14.sp,
+                    )
+                }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 90.dp)) {
+                    items(lessons.size, key = { lessons[it].id }) { i ->
+                        val l = lessons[i]
+                        Column {
+                            if (i > 0) {
+                                val gap = l.startMin - lessons[i - 1].endMin
+                                if (gap > 0) Text(
+                                    "Перемена $gap ${minutesWord(gap)}", color = ScgoColors.TextDim, fontSize = 12.sp,
+                                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                )
+                            }
+                            val isNow = selected == today && nowMin >= l.startMin && nowMin < l.endMin
+                            LessonRow(l, isNow, if (custom) ({ editing = Editing(l) }) else null)
+                        }
+                    }
+                }
+            }
+        }
+        if (custom) {
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(20.dp).size(58.dp).clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(ScgoColors.Violet, ScgoColors.Blue)))
+                    .clickable { editing = Editing(null) },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.Add, "Добавить урок", tint = Color.White, modifier = Modifier.size(28.dp)) }
+        }
+    }
+
+    editing?.let { e ->
+        LessonDialog(
+            initial = e.lesson, defaultDay = selected.dayOfWeek.value, allowedDays = (1..7).toList(),
+            onDismiss = { editing = null },
+            onSave = { days2, n, subj, room, teacher ->
+                vm.saveLesson(e.lesson?.id ?: 0L, days2, n, subj, room, teacher); editing = null
+            },
+            onDelete = e.lesson?.let { l -> { vm.deleteLesson(l.id); editing = null } },
+        )
+    }
+}
+
+@Composable
+private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier.clip(shape)
+            .background(if (selected) Brush.verticalGradient(listOf(ScgoColors.Violet.copy(alpha = 0.55f), ScgoColors.Blue.copy(alpha = 0.35f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.03f))))
+            .clickable(onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(weekdayShort(d.dayOfWeek.value), fontSize = 12.sp, color = if (selected) Color.White else ScgoColors.TextSecondary)
+        Text("${d.dayOfMonth}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (isToday) ScgoColors.Cyan else ScgoColors.TextPrimary)
+    }
+}
+
+@Composable
+private fun LessonRow(l: Lesson, isNow: Boolean, onClick: (() -> Unit)?) {
+    val color = subjectColor(l.subject)
+    GlassCard(Modifier.fillMaxWidth(), corner = 18.dp, onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), highlight = if (isNow) color else null) {
+        Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.width(52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(fmtHm(l.startMin), color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(fmtHm(l.endMin), color = ScgoColors.TextDim, fontSize = 12.sp)
+            }
+            Box(Modifier.padding(horizontal = 10.dp).width(4.dp).fillMaxHeight().clip(CircleShape).background(color))
+            Column(Modifier.weight(1f)) {
+                Text(l.subject, color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                val meta = listOfNotNull(
+                    l.room.takeIf { it.isNotBlank() }?.let { "каб. $it" },
+                    l.teacher.takeIf { it.isNotBlank() },
+                ).joinToString(" · ")
+                if (meta.isNotEmpty()) Text(meta, color = ScgoColors.TextSecondary, fontSize = 13.sp)
+            }
+            Text("№${l.number}", color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Диалог создания/редактирования урока собственного расписания. */
+@Composable
+private fun LessonDialog(
+    initial: Lesson?, defaultDay: Int, allowedDays: List<Int>,
+    onDismiss: () -> Unit,
+    onSave: (Set<Int>, Int, String, String, String) -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    var subject by remember { mutableStateOf(initial?.subject ?: "") }
+    var room by remember { mutableStateOf(initial?.room ?: "") }
+    var teacher by remember { mutableStateOf(initial?.teacher ?: "") }
+    var number by remember { mutableStateOf(initial?.number ?: 1) }
+    var days by remember { mutableStateOf(setOf(defaultDay)) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF14102E),
+        title = { Text(if (initial == null) "Новый урок" else "Урок", color = ScgoColors.TextPrimary) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ScgoField(subject, { subject = it }, "Предмет")
+                ScgoField(room, { room = it }, "Кабинет", keyboard = KeyboardType.Text)
+                ScgoField(teacher, { teacher = it }, "Преподаватель (необязательно)")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Номер урока", color = ScgoColors.TextSecondary, modifier = Modifier.weight(1f))
+                    Icon(Icons.Rounded.Remove, "Меньше", tint = ScgoColors.Cyan, modifier = Modifier.size(36.dp).clip(CircleShape).clickable { if (number > 1) number-- }.padding(6.dp))
+                    Text("$number", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp), textAlign = TextAlign.Center)
+                    Icon(Icons.Rounded.Add, "Больше", tint = ScgoColors.Cyan, modifier = Modifier.size(36.dp).clip(CircleShape).clickable { if (number < 12) number++ }.padding(6.dp))
+                }
+                if (initial == null) {
+                    Text("Дни недели", color = ScgoColors.TextSecondary, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        allowedDays.forEach { d ->
+                            val on = d in days
+                            Text(
+                                weekdayShort(d), fontSize = 12.sp, textAlign = TextAlign.Center,
+                                color = if (on) Color.White else ScgoColors.TextSecondary,
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                    .background(if (on) ScgoColors.Violet.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.07f))
+                                    .clickable { days = if (on) days - d else days + d }
+                                    .padding(vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
+                Text("Время урока берётся из расписания звонков (Настройки → Звонки).", color = ScgoColors.TextDim, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(if (initial != null) setOf(defaultDay) else days, number, subject, room, teacher) },
+                enabled = subject.isNotBlank() && days.isNotEmpty(),
+            ) { Text("Сохранить", color = ScgoColors.Cyan) }
+        },
+        dismissButton = {
+            Row {
+                if (onDelete != null) TextButton(onClick = onDelete) { Text("Удалить", color = ScgoColors.Danger) }
+                TextButton(onClick = onDismiss) { Text("Отмена", color = ScgoColors.TextSecondary) }
+            }
+        },
+    )
+}

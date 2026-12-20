@@ -1,0 +1,135 @@
+package com.scgo.app.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.scgo.app.domain.AppSettings
+import com.scgo.app.domain.Source
+import com.scgo.app.ui.ScgoViewModel
+import com.scgo.app.ui.theme.Gap
+import com.scgo.app.ui.theme.GhostButton
+import com.scgo.app.ui.theme.GlassCard
+import com.scgo.app.ui.theme.GradientButton
+import com.scgo.app.ui.theme.Pill
+import com.scgo.app.ui.theme.ScgoColors
+import com.scgo.app.ui.theme.SectionTitle
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun SettingsScreen(
+    vm: ScgoViewModel, s: AppSettings,
+    onNetSchool: () -> Unit, onMosh: () -> Unit, onCustom: () -> Unit, onBells: () -> Unit,
+) {
+    val syncing by vm.syncing.collectAsStateWithLifecycle()
+    val syncMsg by vm.syncMessage.collectAsStateWithLifecycle()
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Настройки", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+
+        SectionTitle("Аккаунт и школа")
+        GlassCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Источник расписания", color = ScgoColors.TextSecondary, fontSize = 13.sp)
+                Pill(s.source.label, ScgoColors.Cyan)
+            }
+            if (s.accountLabel.isNotBlank()) {
+                Gap(6.dp)
+                Text(s.accountLabel, color = ScgoColors.TextPrimary, fontSize = 15.sp)
+            }
+            if (s.source == Source.CUSTOM && s.className.isNotBlank()) {
+                Gap(6.dp)
+                Text("Класс: ${s.className}", color = ScgoColors.TextPrimary, fontSize = 15.sp)
+            }
+            Gap(14.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton(if (s.source == Source.NETSCHOOL) "Сменить аккаунт NetSchool" else "Подключить NetSchool", Modifier.fillMaxWidth(), onClick = onNetSchool)
+                GhostButton(if (s.source == Source.MOSH) "Переподключить «Мою школу»" else "Подключить «Мою школу»", Modifier.fillMaxWidth(), onClick = onMosh)
+                if (s.source != Source.CUSTOM) {
+                    GhostButton("Перейти на «Моё расписание»", Modifier.fillMaxWidth(), onClick = onCustom)
+                }
+                if (s.source.synced) {
+                    GhostButton("Отключить аккаунт", Modifier.fillMaxWidth(), color = ScgoColors.Danger) { vm.disconnect() }
+                }
+            }
+        }
+
+        if (s.source.synced) {
+            SectionTitle("Синхронизация")
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text(
+                    if (s.lastSyncMs > 0) "Последняя: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(s.lastSyncMs))
+                    else "Ещё не выполнялась",
+                    color = ScgoColors.TextPrimary, fontSize = 15.sp,
+                )
+                syncMsg?.let { Text(it, color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
+                Gap(12.dp)
+                GradientButton(if (syncing) "Синхронизация…" else "Синхронизировать сейчас", Modifier.fillMaxWidth(), enabled = !syncing) { vm.syncNow() }
+                Gap(10.dp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Автосинхронизация", color = ScgoColors.TextPrimary, fontSize = 15.sp)
+                        Text("Раз в 6 часов при наличии интернета", color = ScgoColors.TextDim, fontSize = 12.sp)
+                    }
+                    Switch(
+                        checked = s.autoSync, onCheckedChange = { vm.setAutoSync(it) },
+                        colors = SwitchDefaults.colors(checkedTrackColor = ScgoColors.Violet, checkedThumbColor = Color.White),
+                    )
+                }
+            }
+        }
+
+        AppearanceSection(vm, s)
+        NotificationsSection(vm, s)
+        SubjectColorsSection(vm, s)
+
+        SectionTitle("Собственное расписание")
+        GlassCard(Modifier.fillMaxWidth()) {
+            SettingRow("Звонки и перемены", "Время начала и окончания уроков", onBells)
+            Gap(10.dp)
+            SettingRow("Класс и учебные дни", "Для режима «Моё расписание»", onCustom)
+        }
+
+        SectionTitle("О приложении")
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text("SCGO 0.3.0 · сборка этапов 1–6", color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Gap(4.dp)
+            Text(
+                "Пароли хранятся только на устройстве в зашифрованном виде (Android Keystore). " +
+                    "Данные для входа отправляются только на сервер вашей школы. Работа без интернета — по последнему сохранённому расписанию.",
+                color = ScgoColors.TextSecondary, fontSize = 13.sp,
+            )
+        }
+        Gap(8.dp)
+    }
+}
+
+@Composable
+private fun SettingRow(title: String, sub: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 4.dp)) {
+        Text(title, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Text(sub, color = ScgoColors.TextDim, fontSize = 12.sp)
+    }
+}

@@ -1,0 +1,45 @@
+package com.scgo.app.domain
+
+import java.time.LocalDate
+
+fun fmtSec(total: Int): String {
+    val s = total.coerceAtLeast(0)
+    val h = s / 3600
+    val m = (s % 3600) / 60
+    val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
+}
+
+fun fmtHm(min: Int): String = "%02d:%02d".format((min / 60) % 24, min % 60)
+
+/** "08:30" или "08:30:00" -> минуты; null если формат неверный. */
+fun parseHm(s: String): Int? {
+    val p = s.trim().split(":")
+    if (p.size < 2) return null
+    val h = p[0].toIntOrNull() ?: return null
+    val m = p[1].toIntOrNull() ?: return null
+    if (h !in 0..23 || m !in 0..59) return null
+    return h * 60 + m
+}
+
+private val weekdays = listOf("понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье")
+private val weekdaysShort = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+private val monthsGen = listOf(
+    "января", "февраля", "марта", "апреля", "мая", "июня",
+    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+)
+
+fun weekdayName(d: LocalDate) = weekdays[d.dayOfWeek.value - 1]
+fun weekdayShort(dow: Int) = weekdaysShort[dow - 1]
+fun dateLong(d: LocalDate) = "${d.dayOfMonth} ${monthsGen[d.monthValue - 1]}"
+
+fun minutesWord(n: Int): String {
+    val m100 = n % 100
+    val m10 = n % 10
+    return when {
+        m100 in 11..14 -> "минут"
+        m10 == 1 -> "минута"
+        m10 in 2..4 -> "минуты"
+        else -> "минут"
+    }
+}

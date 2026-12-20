@@ -1,0 +1,186 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
+package com.scgo.app.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.scgo.app.ScgoApp
+import com.scgo.app.data.ScheduleRepository
+import com.scgo.app.data.db.BellEntity
+import com.scgo.app.data.net.NetSchoolClient
+import com.scgo.app.data.net.NsSchool
+import com.scgo.app.domain.AppSettings
+import com.scgo.app.domain.DayEngine
+import com.scgo.app.domain.DaySnapshot
+import com.scgo.app.domain.Lesson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.temporal.TemporalAdjusters
+
+sealed interface ConnectState {
+    data object Idle : ConnectState
+    data object Loading : ConnectState
+    data class Error(val message: String) : ConnectState
+}
+
+class ScgoViewModel(app: Application) : AndroidViewModel(app) {
+    private val c = (app as ScgoApp).container
+    private val repo = c.repo
+
+    val settings: StateFlow<AppSettings?> =
+        c.settings.flow.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Секундный тикер, выровненный по границе секунды. Время берётся из системы каждый раз —
+     *  смена часового пояса или системного времени подхватывается автоматически. */
+    val now: StateFlow<LocalDateTime> = flow {
+        while (true) {
+            emit(LocalDateTime.now())
+            delay(1000L - System.currentTimeMillis() % 1000L + 5L)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LocalDateTime.now())
+
+    val today: StateFlow<LocalDate> = now.map { it.toLocalDate() }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LocalDate.now())
+    val nowMinute: StateFlow<Int> = now.map { it.hour * 60 + it.minute }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val todayLessons: StateFlow<List<Lesson>> = today
+        .flatMapLatest { repo.observeLessons(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val snapshot: StateFlow<DaySnapshot> = combine(todayLessons, now) { l, n ->
+        DayEngine.snapshot(l, n.toLocalTime().toSecondOfDay())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DayEngine.snapshot(emptyList(), 0))
+
+    /** Уроки текущей недели (Пн..Вс) для статистики. */
+    val weekLessons: StateFlow<List<List<Lesson>>> = today
+        .map { it.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
+        .distinctUntilChanged()
+        .flatMapLatest { mon ->
+            combine((0..6).map { repo.observeLessons(mon.plusDays(it.toLong())) }) { it.toList() }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // ----- раздел «Расписание» -----
+    private val _selected = MutableStateFlow(LocalDate.now())
+    val selectedDate: StateFlow<LocalDate> = _selected.asStateFlow()
+    fun selectDate(d: LocalDate) { _selected.value = d }
+
+    val selectedLessons: StateFlow<List<Lesson>> = _selected
+        .flatMapLatest { repo.observeLessons(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // ----- собственное расписание -----
+    fun chooseCustom(className: String, days: Int, onDone: () -> Unit) {
+        viewModelScope.launch { repo.useCustom(className.trim(), days); onDone() }
+    }
+
+    fun saveLesson(id: Long, days: Set<Int>, number: Int, subject: String, room: String, teacher: String) {
+        if (subject.isBlank() || days.isEmpty()) return
+        viewModelScope.launch { repo.saveCustomLesson(id, days, number, subject, room, teacher) }
+    }
+
+    fun deleteLesson(id: Long) { viewModelScope.launch { repo.deleteLesson(id) } }
+    suspend fun loadBells(): List<BellEntity> = repo.loadBells()
+    fun saveBells(list: List<BellEntity>, onDone: () -> Unit) {
+        viewModelScope.launch { repo.saveBells(list); onDone() }
+    }
+
+    // ----- подключение аккаунтов -----
+    private val _connect = MutableStateFlow<ConnectState>(ConnectState.Idle)
+    val connect: StateFlow<ConnectState> = _connect.asStateFlow()
+    private val _schools = MutableStateFlow<List<NsSchool>?>(null)
+    val schools: StateFlow<List<NsSchool>?> = _schools.asStateFlow()
+
+    fun resetConnect() { _connect.value = ConnectState.Idle; _schools.value = null }
+
+    fun searchSchools(url: String, query: String) {
+        _connect.value = ConnectState.Loading
+        viewModelScope.launch {
+            try {
+                val list = withContext(Dispatchers.IO) { NetSchoolClient(url).searchSchools(query) }
+                _schools.value = list
+                _connect.value = if (list.isEmpty()) ConnectState.Error("Школы не найдены. Измените запрос.") else ConnectState.Idle
+            } catch (e: Exception) {
+                _connect.value = ConnectState.Error(ScheduleRepository.friendlyError(e))
+            }
+        }
+    }
+
+    fun connectNetSchool(url: String, school: NsSchool, user: String, pass: String, onDone: () -> Unit) {
+        _connect.value = ConnectState.Loading
+        viewModelScope.launch {
+            try {
+                repo.connectNetSchool(url, school.id, school.name, user.trim(), pass)
+                _connect.value = ConnectState.Idle
+                onDone()
+                syncNow()
+            } catch (e: Exception) {
+                _connect.value = ConnectState.Error(ScheduleRepository.friendlyError(e))
+            }
+        }
+    }
+
+    fun connectMosh(cookies: String?, onDone: () -> Unit) {
+        _connect.value = ConnectState.Loading
+        viewModelScope.launch {
+            try {
+                repo.connectMosh(cookies)
+                _connect.value = ConnectState.Idle
+                onDone()
+                syncNow()
+            } catch (e: Exception) {
+                _connect.value = ConnectState.Error(ScheduleRepository.friendlyError(e))
+            }
+        }
+    }
+
+    fun disconnect() { viewModelScope.launch { repo.disconnectToCustom() } }
+
+    // ----- синхронизация -----
+    private val _syncing = MutableStateFlow(false)
+    val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
+    private val _syncMessage = MutableStateFlow<String?>(null)
+    val syncMessage: StateFlow<String?> = _syncMessage.asStateFlow()
+
+    fun syncNow() {
+        if (_syncing.value) return
+        _syncing.value = true
+        viewModelScope.launch {
+            val r = repo.syncNow()
+            _syncMessage.value = r.message
+            _syncing.value = false
+        }
+    }
+
+    fun setAutoSync(v: Boolean) { viewModelScope.launch { repo.setAutoSync(v) } }
+
+    // ----- оформление и уведомления -----
+    private fun edit(block: suspend () -> Unit) { viewModelScope.launch { block(); repo.refreshAfterSettings() } }
+    fun setAccent(v: Int) = edit { c.settings.setAccent(v) }
+    fun setGlass(v: Int) = edit { c.settings.setGlass(v) }
+    fun setBackground(v: Int) = edit { c.settings.setBackground(v) }
+    fun setReminders(v: Boolean) = edit { c.settings.setReminders(v) }
+    fun setLead(v: Int) = edit { c.settings.setLead(v) }
+    fun setChanges(v: Boolean) = edit { c.settings.setChanges(v) }
+    fun setLive(v: Boolean) = edit { c.settings.setLive(v) }
+    fun setDigest(v: Boolean) = edit { c.settings.setDigest(v) }
+    fun setSubjectColor(subject: String, argb: Int?) = edit { c.settings.setSubjectColor(subject, argb) }
+}
