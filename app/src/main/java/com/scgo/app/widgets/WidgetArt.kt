@@ -41,20 +41,62 @@ object WidgetArt {
         return text.take(n).trimEnd() + "…"
     }
 
-    /** Одна строка пиксельного текста; ширина по тексту, но не больше [maxWidthDp]. */
-    fun line(ctx: Context, text: String, sizeSp: Float, color: Color, maxWidthDp: Float): Bitmap {
+    /** Разбивает текст по словам на строки не шире [maxPx]; слишком длинные слова режет по буквам. */
+    private fun wrap(p: Paint, text: String, maxPx: Float): List<String> {
+        val out = ArrayList<String>()
+        var cur = ""
+        for (word in text.split(' ').filter { it.isNotEmpty() }) {
+            var w = word
+            while (p.measureText(w) > maxPx) {
+                val n = p.breakText(w, true, maxPx, null).coerceAtLeast(1)
+                if (cur.isNotEmpty()) { out += cur; cur = "" }
+                out += w.take(n); w = w.drop(n)
+            }
+            val t = if (cur.isEmpty()) w else "$cur $w"
+            if (p.measureText(t) <= maxPx) cur = t else { out += cur; cur = w }
+        }
+        if (cur.isNotEmpty()) out += cur
+        return out.ifEmpty { listOf("") }
+    }
+
+    /**
+     * Текст целиком: сначала переносится по словам, при нехватке места шрифт уменьшается до [minSizeSp],
+     * и только если и так не помещается, последняя строка получает «…».
+     */
+    private fun layout(ctx: Context, text: String, sizeSp: Float, minSizeSp: Float, color: Int, maxPx: Float, maxLines: Int): Pair<Paint, List<String>> {
         val d = ctx.resources.displayMetrics.density
-        val p = paint(ctx, sizeSp * d, color.toArgb())
-        val t = fit(p, text, maxWidthDp * d)
+        var s = sizeSp
+        while (true) {
+            val p = paint(ctx, s * d, color)
+            val lines = wrap(p, text, maxPx)
+            if (lines.size <= maxLines) return p to lines
+            if (s <= minSizeSp) {
+                val cut = lines.take(maxLines).toMutableList()
+                cut[maxLines - 1] = fit(p, cut[maxLines - 1] + "…", maxPx).let { if (it.endsWith("…")) it else "$it…" }
+                return p to cut
+            }
+            s = (s - 1f).coerceAtLeast(minSizeSp)
+        }
+    }
+
+    /** Блок пиксельного текста с переносом строк (до [maxLines]), по ширине не больше [maxWidthDp]. */
+    fun line(ctx: Context, text: String, sizeSp: Float, color: Color, maxWidthDp: Float, maxLines: Int = 2): Bitmap {
+        val d = ctx.resources.displayMetrics.density
+        val (p, lines) = layout(ctx, text, sizeSp, (sizeSp * 0.72f).coerceAtLeast(9f), color.toArgb(), maxWidthDp * d, maxLines)
         val fm = p.fontMetrics
-        val w = p.measureText(t).toInt().coerceAtLeast(1) + 2
-        val h = (fm.descent - fm.ascent).toInt() + 2
-        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { Canvas(it).drawText(t, 0f, -fm.ascent + 1f, p) }
+        val lh = (fm.descent - fm.ascent) * 1.12f
+        val w = lines.maxOf { p.measureText(it) }.toInt().coerceAtLeast(1) + 2
+        val h = (lh * (lines.size - 1) + (fm.descent - fm.ascent)).toInt() + 3
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        lines.forEachIndexed { i, t -> cv.drawText(t, 0f, -fm.ascent + 1f + i * lh, p) }
+        return bmp
     }
 
     /**
      * Расписание дня одной картинкой: крупный заголовок, дата и строки «номер · предмет · время».
-     * Номер урока подписывается как в приложении: «1 (2)», если по порядку урок другой.
+     * Номер урока подписывается как в приложении: «1 (2)». Длинные названия переносятся на вторую строку
+     * или чуть уменьшаются — ничего не обрезается.
      */
     fun schedule(ctx: Context, wDp: Float, hDp: Float, d: WidgetData, colors: Map<String, Int>): Bitmap {
         val dens = ctx.resources.displayMetrics.density
@@ -65,7 +107,6 @@ object WidgetArt {
         val white = 0xFFFFFFFF.toInt()
         val dim = 0xFF9A9AA2.toInt()
 
-        // заголовок: подгоняем размер под ширину
         var ts = 24f * dens
         val title = paint(ctx, ts, white)
         while (title.measureText("РАСПИСАНИЕ") > w && ts > 10f * dens) { ts -= dens; title.textSize = ts }
@@ -81,38 +122,57 @@ object WidgetArt {
         y += 10f * dens
 
         if (d.lessons.isEmpty()) {
-            val p = paint(ctx, 15f * dens, white)
-            cv.drawText("Сегодня уроков нет", 0f, y + 26f * dens, p)
+            cv.drawText("Сегодня уроков нет", 0f, y + 26f * dens, paint(ctx, 15f * dens, white))
             return bmp
         }
-        val rowH = 27f * dens
-        val maxRows = ((h - y) / rowH).toInt().coerceAtLeast(1)
-        val now = LocalDateTime.now().let { it.hour * 60 + it.minute }
-        val curId = when (val ph = d.snap.phase) {
-            is DayPhase.InLesson -> ph.current.id
-            else -> null
+
+        // ширины колонок считаем по самым длинным значениям, чтобы «1 (2)» никогда не обрезалось
+        val noProbe = paint(ctx, 13f * dens, white)
+        val timeProbe = paint(ctx, 11f * dens, dim)
+        val gap = 8f * dens
+        val labels = d.lessons.map { lessonNo(it, d.lessons) }
+        val noW = (labels.maxOf { noProbe.measureText(it) } + gap).coerceAtMost(w * 0.3f)
+        val timeW = timeProbe.measureText("00:00")
+        val subjW = (w - noW - timeW - gap).coerceAtLeast(40f * dens)
+
+        class Row(val lesson: com.scgo.app.domain.Lesson, val label: String, val p: Paint, val lines: List<String>, val hPx: Float)
+        val padV = 5f * dens
+        val rows = d.lessons.mapIndexed { i, l ->
+            val (p, lines) = layout(ctx, l.subject, 13f, 10f, white, subjW, 2)
+            val lh = (p.fontMetrics.descent - p.fontMetrics.ascent) * 1.1f
+            Row(l, labels[i], p, lines, lh * lines.size + padV * 2)
         }
+
+        val now = LocalDateTime.now().let { it.hour * 60 + it.minute }
+        val curId = (d.snap.phase as? DayPhase.InLesson)?.current?.id
         val idx = d.lessons.indexOfFirst { it.id == curId }.let { if (it >= 0) it else d.lessons.indexOfFirst { l -> l.endMin > now }.coerceAtLeast(0) }
-        val from = (idx - 1).coerceAtLeast(0).coerceAtMost((d.lessons.size - maxRows).coerceAtLeast(0))
-        val noW = 38f * dens
-        d.lessons.drop(from).take(maxRows).forEach { l ->
+        val room = h - y
+        fun span(from: Int): Int { var acc = 0f; var n = 0; while (from + n < rows.size && acc + rows[from + n].hPx <= room) { acc += rows[from + n].hPx; n++ }; return n }
+        var from = (idx - 1).coerceAtLeast(0)
+        // если внизу осталось место — подтягиваем предыдущие уроки
+        while (from > 0 && span(from - 1) >= rows.size - (from - 1)) from--
+        val count = span(from).coerceAtLeast(1)
+
+        rows.drop(from).take(count).forEach { r ->
+            val l = r.lesson
             val cur = l.id == curId
             val past = l.endMin <= now
-            if (cur) cv.drawRoundRect(RectF(-4f * dens, y, w + 4f * dens, y + rowH - 3f * dens), 8f * dens, 8f * dens,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2E2E33.toInt() })
-            val base = y + rowH / 2f + 5f * dens
-            val c = subjectColor(l.subject, colors).toArgb()
             val alpha = if (past) 0x80 else 0xFF
             fun withA(col: Int) = (col and 0x00FFFFFF) or (alpha shl 24)
+            if (cur) cv.drawRoundRect(RectF(-4f * dens, y, w + 4f * dens, y + r.hPx - 2f * dens), 8f * dens, 8f * dens,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2E2E33.toInt() })
+            val fm = r.p.fontMetrics
+            val lh = (fm.descent - fm.ascent) * 1.1f
+            val first = y + padV - fm.ascent
+            val c = subjectColor(l.subject, colors).toArgb()
             val noP = paint(ctx, 13f * dens, withA(c))
-            cv.drawText(fit(noP, lessonNo(l, d.lessons), noW - 4f * dens), 0f, base, noP)
+            cv.drawText(r.label, 0f, first, noP)
             val timeP = paint(ctx, 11f * dens, withA(dim))
             val time = fmtHm(l.startMin)
-            val tw = timeP.measureText(time)
-            cv.drawText(time, w - tw, base, timeP)
-            val sp = paint(ctx, 13f * dens, withA(white))
-            cv.drawText(fit(sp, l.subject, w - noW - tw - 10f * dens), noW, base, sp)
-            y += rowH
+            cv.drawText(time, w - timeP.measureText(time), first, timeP)
+            r.p.color = withA(white)
+            r.lines.forEachIndexed { i, t -> cv.drawText(t, noW, first + i * lh, r.p) }
+            y += r.hPx
         }
         return bmp
     }

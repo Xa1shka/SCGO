@@ -36,6 +36,7 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
+import androidx.glance.layout.width
 import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -108,11 +109,16 @@ private fun FrameFull(content: @Composable () -> Unit) {
 private fun LiveTimer(secLeft: Int, sizeSp: Int, color: Color = Ink) {
     val ctx = LocalContext.current
     val sec = secLeft.coerceAtLeast(0)
+    // подгоняем кегль под ширину виджета, чтобы цифры никогда не обрезались до «8:04:…»
+    val digits = if (sec < 3600) 6 else 5
+    val em = digits * 0.64f + 2 * 0.34f
+    val fitSp = ((LocalSize.current.width.value - 30f) / em).toInt().coerceAtLeast(12)
+    val size = minOf(sizeSp, fitSp)
     val rv = RemoteViews(ctx.packageName, R.layout.widget_timer).apply {
         setChronometerCountDown(R.id.timer, true)
         setChronometer(R.id.timer, SystemClock.elapsedRealtime() + sec * 1000L, if (sec < 3600) "00:%s" else null, true)
         setTextColor(R.id.timer, color.toArgb())
-        setTextViewTextSize(R.id.timer, TypedValue.COMPLEX_UNIT_SP, sizeSp.toFloat())
+        setTextViewTextSize(R.id.timer, TypedValue.COMPLEX_UNIT_SP, size.toFloat())
     }
     AndroidRemoteViews(rv)
 }
@@ -121,14 +127,14 @@ private fun span(l: Lesson) = "${fmtHm(l.startMin)} – ${fmtHm(l.endMin)}"
 
 /** Пиксельная строка текста (рисуется в картинку шрифтом приложения). */
 @Composable
-private fun Pixel(t: String, sizeSp: Int, c: Color) {
+private fun Pixel(t: String, sizeSp: Int, c: Color, maxLines: Int = 2) {
     val ctx = LocalContext.current
-    val maxW = LocalSize.current.width.value - 28f
-    Image(ImageProvider(WidgetArt.line(ctx, t, sizeSp.toFloat(), c, maxW)), null)
+    val maxW = LocalSize.current.width.value - 30f
+    Image(ImageProvider(WidgetArt.line(ctx, t, sizeSp.toFloat(), c, maxW, maxLines)), null)
 }
 
 @Composable
-private fun Label(t: String, c: Color) = Pixel(t.uppercase(), 11, c)
+private fun Label(t: String, c: Color) = Pixel(t.uppercase(), 11, c, 2)
 
 /** Название, которое мы пишем в «Нет данных»: просим открыть приложение. */
 @Composable
@@ -156,34 +162,34 @@ private fun LiveContent(d: WidgetData) {
             Pixel(p.current.subject, 17, Ink)
             Text(
                 listOf(span(p.current), room(p.current)).filter { it.isNotEmpty() }.joinToString(" · "),
-                style = txt(Dim, 13), maxLines = 1,
+                style = txt(Dim, 13), maxLines = 3,
             )
             if (tall) {
                 Spacer(GlanceModifier.height(8.dp))
                 LinearProgressIndicator(p.progress, GlanceModifier.fillMaxWidth(), ColorProvider(d.accent), ColorProvider(Mark))
                 Spacer(GlanceModifier.height(8.dp))
                 Text(
-                    p.next?.let { "Далее: ${it.subject} · начало в ${fmtHm(it.startMin)}" } ?: "Это последний урок",
-                    style = txt(Dim, 13), maxLines = 1,
+                    p.next?.let { "Далее: урок ${lessonNo(it, d.lessons)} · ${it.subject} · начало в ${fmtHm(it.startMin)}" } ?: "Это последний урок",
+                    style = txt(Dim, 13), maxLines = 3,
                 )
             }
         }
         is DayPhase.Break -> {
-            Label("Перемена · до начала урока", Dim)
+            Label("Перемена · до начала урока ${lessonNo(p.next, d.lessons)}", Dim)
             LiveTimer(p.secLeft, if (tall) 34 else 28)
             Pixel(p.next.subject, 17, Ink)
             Text(
                 listOf("начало в ${fmtHm(p.next.startMin)}", room(p.next)).filter { it.isNotEmpty() }.joinToString(" · "),
-                style = txt(Dim, 13), maxLines = 1,
+                style = txt(Dim, 13), maxLines = 3,
             )
         }
         is DayPhase.BeforeSchool -> {
-            Label("До начала уроков", Dim)
+            Label("До начала уроков · урок ${lessonNo(p.first, d.lessons)}", Dim)
             LiveTimer(p.secLeft, if (tall) 34 else 28)
             Pixel(p.first.subject, 17, Ink)
             Text(
                 listOf("начало в ${fmtHm(p.first.startMin)}", room(p.first)).filter { it.isNotEmpty() }.joinToString(" · "),
-                style = txt(Dim, 13), maxLines = 1,
+                style = txt(Dim, 13), maxLines = 3,
             )
         }
         DayPhase.Finished -> Empty("Уроки закончились", "Хорошего вечера!")
@@ -209,12 +215,12 @@ private fun NextContent(d: WidgetData) {
         else -> null to 0
     }
     if (next == null) { Empty("Больше уроков нет", "На сегодня всё"); return }
-    Label("Следующий урок · начнётся через", Dim)
+    Label("Следующий урок ${lessonNo(next, d.lessons)} · начнётся через", Dim)
     LiveTimer(secTo, 30)
     Pixel(next.subject, 17, Ink)
     Text(
         listOf("начало в ${fmtHm(next.startMin)}", "конец в ${fmtHm(next.endMin)}", room(next)).filter { it.isNotEmpty() }.joinToString(" · "),
-        style = txt(Dim, 13), maxLines = 2,
+        style = txt(Dim, 13), maxLines = 3,
     )
 }
 
@@ -278,7 +284,66 @@ private fun ProgressContent(d: WidgetData) {
     Spacer(GlanceModifier.height(6.dp))
     LinearProgressIndicator(s.dayProgress, GlanceModifier.fillMaxWidth(), ColorProvider(d.accent), ColorProvider(Mark))
     Spacer(GlanceModifier.height(6.dp))
-    Text("${(s.dayProgress * 100).toInt()}% · прошло ${s.done} · осталось ${s.remaining}", style = txt(Dim, 13), maxLines = 1)
+    Text("${(s.dayProgress * 100).toInt()}% · прошло ${s.done} · осталось ${s.remaining}", style = txt(Dim, 13), maxLines = 2)
+}
+
+// ------------------------------------------------------------ 6. AI
+class AiWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Responsive(sizes)
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val c = (context.applicationContext as ScgoApp).container
+        val q = c.ai.lastQuestion
+        val a = c.ai.lastAnswer
+        val ready = c.ai.hasReadyModel()
+        provideContent { FrameFull { AiContent(q, a, ready) } }
+    }
+}
+
+private fun aiIntent(ctx: Context, action: String) =
+    Intent(ctx, MainActivity::class.java).setAction("com.scgo.app.AI_$action")
+        .putExtra("tab", "ai").putExtra("ai_action", action)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+@Composable
+private fun AiChip(label: String, action: String, modifier: GlanceModifier) {
+    val ctx = LocalContext.current
+    Box(
+        modifier.background(ColorProvider(Mark)).cornerRadius(16.dp).padding(horizontal = 8.dp, vertical = 9.dp)
+            .clickable(actionStartActivity(aiIntent(ctx, action))),
+        contentAlignment = Alignment.Center,
+    ) { Pixel(label, 11, Ink, 1) }
+}
+
+@Composable
+private fun AiContent(question: String, answer: String, ready: Boolean) {
+    val ctx = LocalContext.current
+    val size = LocalSize.current
+    val tall = size.height >= 150.dp
+    val wide = size.width >= 240.dp
+    Pixel("AI", 24, Ink, 1)
+    Spacer(GlanceModifier.height(2.dp))
+    Text(if (ready) "Работает без интернета" else "Откройте, чтобы скачать модель", style = txt(Dim, 12), maxLines = 1)
+    Spacer(GlanceModifier.height(8.dp))
+    // «строка ввода»: нажатие открывает чат с клавиатурой
+    Box(
+        GlanceModifier.fillMaxWidth().background(ColorProvider(Mark)).cornerRadius(18.dp).padding(horizontal = 12.dp, vertical = 11.dp)
+            .clickable(actionStartActivity(aiIntent(ctx, "ask"))),
+    ) { Text("Спросите что угодно…", style = txt(Dim, 13), maxLines = 1) }
+    if (answer.isNotBlank() && tall) {
+        Spacer(GlanceModifier.height(8.dp))
+        Text(question.ifBlank { "Последний ответ" }, style = txt(Ink, 12, true), maxLines = 1)
+        Text(answer.replace("**", "").replace("#", ""), style = txt(Dim, 12), maxLines = if (size.height >= 230.dp) 6 else 3)
+    }
+    Spacer(GlanceModifier.height(10.dp))
+    Row(GlanceModifier.fillMaxWidth()) {
+        AiChip("ФОТО", "camera", GlanceModifier.defaultWeight())
+        Spacer(GlanceModifier.width(6.dp))
+        AiChip("ОБЪЯСНИ", "explain", GlanceModifier.defaultWeight())
+        if (wide) {
+            Spacer(GlanceModifier.width(6.dp))
+            AiChip("ПРОВЕРЬ", "check", GlanceModifier.defaultWeight())
+        }
+    }
 }
 
 // ------------------------------------------------------------ приёмники
@@ -287,13 +352,14 @@ class NextLessonWidgetReceiver : GlanceAppWidgetReceiver() { override val glance
 class ScheduleWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ScheduleWidget() }
 class CountdownWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = CountdownWidget() }
 class ProgressWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ProgressWidget() }
+class AiWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = AiWidget() }
 
 val AllWidgets: List<GlanceAppWidget> get() =
-    listOf(LiveWidget(), NextLessonWidget(), ScheduleWidget(), CountdownWidget(), ProgressWidget())
+    listOf(LiveWidget(), NextLessonWidget(), ScheduleWidget(), CountdownWidget(), ProgressWidget(), AiWidget())
 
 object WidgetReceivers {
     val all: List<Class<*>> = listOf(
         LiveWidgetReceiver::class.java, NextLessonWidgetReceiver::class.java, ScheduleWidgetReceiver::class.java,
-        CountdownWidgetReceiver::class.java, ProgressWidgetReceiver::class.java,
+        CountdownWidgetReceiver::class.java, ProgressWidgetReceiver::class.java, AiWidgetReceiver::class.java,
     )
 }
