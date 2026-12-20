@@ -292,7 +292,7 @@ class AiManager(context: Context) {
         conversation = llm!!.createConversation(
             ConversationConfig(
                 systemInstruction = Contents.of(SYSTEM),
-                samplerConfig = SamplerConfig(topK = 20, topP = 0.8, temperature = 0.7),
+                samplerConfig = SamplerConfig(topK = 40, topP = 0.9, temperature = 0.6),
             )
         )
         convStale = false
@@ -488,13 +488,15 @@ class AiManager(context: Context) {
                 return@launch
             }
             try {
-                val prompt = (if (convFresh && history.isNotEmpty()) recapOf(history) else "") + text
-                // Qwen3: «/no_think» отключает длинные «размышления», ответ приходит сразу
+                // Каждое сообщение идёт в новом диалоге, а прошлую переписку передаём текстом:
+                // у моделей с фото рантайм LiteRT-LM на втором ходу диалога портит ответы (пустое эмбеддинг-значение стоп-токена).
+                val prompt = (if (history.isNotEmpty()) recapOf(history) else "") + text
                 val full = if (model.vision) prompt else "$prompt /no_think"
                 val contents = if (imgPath != null && model.vision) Contents.of(Content.ImageFile(imgPath), Content.Text(full)) else Contents.of(full)
                 convFresh = false
                 val raw = StringBuilder()
                 withContext(llmDispatcher) {
+                    newConversation()
                     conversation!!.sendMessageAsync(contents).collect { part ->
                         if (gen == myGen) { raw.append(part.toString()); setLastText(stripThink(raw.toString())) }
                     }
@@ -523,7 +525,7 @@ class AiManager(context: Context) {
         private const val NEW_TITLE = "Новый чат"
         private const val SYSTEM =
             "Ты — школьный AI-помощник приложения SCGO. Всегда отвечай на русском языке (если ученик не просит другой), правильно, дружелюбно, коротко и по делу. Не смешивай языки. " +
-                "Решая задачи, показывай шаги и в конце давай чёткий ответ. " +
+                "Решая задачи, показывай шаги и в конце давай чёткий ответ. Если на фото задание — сначала кратко перепиши условие. " +
                 "Если не уверен, так и скажи."
 
         /** Читает картинку с уменьшением (до [maxSide] px) и поворотом по EXIF. */

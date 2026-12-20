@@ -16,21 +16,20 @@ data class AiModel(
 )
 
 /**
- * В приложении одна встроенная модель: Qwen3 1.7B (формат LiteRT-LM, int8).
- * Хорошо понимает русский, лицензия Apache-2.0, скачивается с Hugging Face без регистрации и токена.
- * Версия int8 выбрана потому, что по умолчанию приложение считает на процессоре (CPU), а там она быстрее int4.
+ * В приложении одна встроенная модель: InternVL3 2B (формат LiteRT-LM): текст и фото в одном файле, около 1,4 ГБ.
+ * Зрение: InternViT-300M, язык: Qwen2.5-1.5B. Лицензия Apache-2.0, скачивается с Hugging Face без регистрации и токена.
  */
 object AiCatalog {
     val model = AiModel(
-        id = "qwen3-1.7b",
-        title = "Qwen3 · 1.7B",
-        tagline = "Хороший русский · только текст",
-        about = "Умная лёгкая модель: нормально понимает русский, объясняет темы, решает задачи по шагам и проверяет решения. " +
+        id = "internvl3-2b",
+        title = "InternVL3 · 2B",
+        tagline = "Текст и фото заданий · одна модель",
+        about = "Одна модель на всё: отвечает на вопросы, объясняет темы, решает задачи по шагам и разбирает задания по фото. " +
             "Скачивается без регистрации, дальше работает без интернета.",
-        sizeBytes = 1_755_000_000L,
-        url = "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/main/Qwen3_1.7B.litertlm",
-        fileName = "Qwen3_1.7B.litertlm",
-        vision = false,
-        pageUrl = "https://huggingface.co/litert-community/Qwen3-1.7B",
+        sizeBytes = 1_430_000_000L,
+        url = "https://huggingface.co/litert-community/InternVL3-2B/resolve/main/InternVL3-2B.litertlm",
+        fileName = "InternVL3-2B.litertlm",
+        vision = true,
+        pageUrl = "https://huggingface.co/litert-community/InternVL3-2B",
     )
 }
