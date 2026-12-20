@@ -72,14 +72,12 @@ import com.scgo.app.ui.screens.WelcomeScreen
 import com.scgo.app.ui.screens.WidgetsScreen
 import com.scgo.app.ui.theme.BlurBox
 import com.scgo.app.ui.theme.SnowOverlay
-import com.scgo.app.ui.theme.isNewYearSeason
-import java.time.LocalDate
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import kotlin.math.abs
 import com.scgo.app.ui.theme.ScgoColors
 
-enum class Screen { WELCOME, MAIN, CONNECT_NS, CONNECT_MOSH, CUSTOM_SETUP, BELLS }
+enum class Screen { WELCOME, MAIN, CONNECT_NS, CONNECT_MOSH, CONNECT_ELJUR, CONNECT_DNEVNIK, CUSTOM_SETUP, BELLS }
 
 private enum class Tab(val title: String, val icon: ImageVector) {
     HOME("Главная", Icons.Rounded.Home),
@@ -122,6 +120,8 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                         Screen.WELCOME -> WelcomeScreen(
                             onNetSchool = { vm.resetConnect(); overlay = Screen.CONNECT_NS },
                             onMosh = { vm.resetConnect(); overlay = Screen.CONNECT_MOSH },
+                            onEljur = { vm.resetConnect(); overlay = Screen.CONNECT_ELJUR },
+                            onDnevnik = { vm.resetConnect(); overlay = Screen.CONNECT_DNEVNIK },
                             onCustom = { overlay = Screen.CUSTOM_SETUP },
                         )
                         Screen.MAIN -> Column(Modifier.fillMaxSize()) {
@@ -146,6 +146,8 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                             vm, s,
                                             onNetSchool = { vm.resetConnect(); overlay = Screen.CONNECT_NS },
                                             onMosh = { vm.resetConnect(); overlay = Screen.CONNECT_MOSH },
+                                            onEljur = { vm.resetConnect(); overlay = Screen.CONNECT_ELJUR },
+                                            onDnevnik = { vm.resetConnect(); overlay = Screen.CONNECT_DNEVNIK },
                                             onCustom = { overlay = Screen.CUSTOM_SETUP },
                                             onBells = { overlay = Screen.BELLS },
                                         )
@@ -157,14 +159,14 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                         }
                         Screen.CONNECT_NS -> ConnectScreen(vm, initialPage = 1) { overlay = null }
                         Screen.CONNECT_MOSH -> ConnectScreen(vm, initialPage = 0) { overlay = null }
+                        Screen.CONNECT_ELJUR -> ConnectScreen(vm, initialPage = 3) { overlay = null }
+                        Screen.CONNECT_DNEVNIK -> ConnectScreen(vm, initialPage = 4) { overlay = null }
                         Screen.CUSTOM_SETUP -> CustomSetupScreen(vm, s, firstRun = !s.onboarded) { overlay = null }
                         Screen.BELLS -> BellsScreen(vm) { overlay = null }
                     }
                 }
             }
-            if (s.newYearOn && isNewYearSeason(LocalDate.now()) &&
-                overlay != Screen.CONNECT_MOSH && overlay != Screen.CONNECT_NS
-            ) SnowOverlay(Modifier.fillMaxSize())
+            if (s.newYearOn) SnowOverlay(Modifier.fillMaxSize())
         }
     }
 }

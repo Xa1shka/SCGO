@@ -171,6 +171,34 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun connectEljur(domain: String, user: String, pass: String, onDone: () -> Unit) {
+        _connect.value = ConnectState.Loading
+        viewModelScope.launch {
+            try {
+                repo.connectEljur(domain, user.trim(), pass)
+                _connect.value = ConnectState.Idle
+                onDone()
+                syncNow()
+            } catch (e: Exception) {
+                _connect.value = ConnectState.Error(ScheduleRepository.friendlyError(e))
+            }
+        }
+    }
+
+    fun connectDnevnik(token: String?, onDone: () -> Unit) {
+        _connect.value = ConnectState.Loading
+        viewModelScope.launch {
+            try {
+                repo.connectDnevnik(token)
+                _connect.value = ConnectState.Idle
+                onDone()
+                syncNow()
+            } catch (e: Exception) {
+                _connect.value = ConnectState.Error(ScheduleRepository.friendlyError(e))
+            }
+        }
+    }
+
     fun disconnect() { viewModelScope.launch { repo.disconnectToCustom() } }
 
     // ----- синхронизация -----
