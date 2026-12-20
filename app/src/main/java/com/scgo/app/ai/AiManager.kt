@@ -88,12 +88,20 @@ class AiManager(context: Context) {
     private val llmDispatcher = Executors.newSingleThreadExecutor { r -> Thread(null, r, "scgo-llm", 8L * 1024 * 1024) }
         .asCoroutineDispatcher()
 
-    val model: AiModel = AiCatalog.model
-    private val modelFile get() = File(dir, model.fileName)
-    private val partFile get() = File(dir, model.fileName + ".part")
+    val models: List<AiModel> = AiCatalog.models
+    private val _activeId = MutableStateFlow(
+        prefs.getString("model", null)?.takeIf { id -> models.any { it.id == id } } ?: AiCatalog.default.id
+    )
+    val activeId: StateFlow<String> = _activeId.asStateFlow()
+    /** Выбранная сейчас модель. */
+    val model: AiModel get() = models.first { it.id == _activeId.value }
+    private fun fileOf(m: AiModel) = File(dir, m.fileName)
+    private fun partOf(m: AiModel) = File(dir, m.fileName + ".part")
 
-    private val _slot = MutableStateFlow(ModelSlot(total = model.sizeBytes))
-    val slot: StateFlow<ModelSlot> = _slot.asStateFlow()
+    private val _slots = MutableStateFlow(models.associate { it.id to ModelSlot(total = it.sizeBytes) })
+    val slots: StateFlow<Map<String, ModelSlot>> = _slots.asStateFlow()
+    fun slotOf(m: AiModel): ModelSlot = _slots.value[m.id] ?: ModelSlot(total = m.sizeBytes)
+    private fun isReady(m: AiModel) = slotOf(m).status == SlotStatus.READY
     private val _engine = MutableStateFlow(EngineState())
     val engine: StateFlow<EngineState> = _engine.asStateFlow()
     private val _messages = MutableStateFlow<List<ChatMsg>>(emptyList())
@@ -114,7 +122,8 @@ class AiManager(context: Context) {
     @Volatile private var convStale = false
     @Volatile private var convFresh = true
     private var nextId = 1L
-    private var dlJob: Job? = null
+    private val dlJobs = HashMap<String, Job>()
+    @Volatile private var loadedModelId = ""
     private var genJob: Job? = null
     @Volatile private var gen = 0
 
@@ -127,7 +136,7 @@ class AiManager(context: Context) {
 
     init {
         cleanupLegacy()
-        refreshSlot()
+        refreshSlots()
         loadIndex()
         val last = prefs.getString("chat", null)
         if (last != null && index.containsKey(last)) openChat(last) else openFresh()
@@ -135,43 +144,62 @@ class AiManager(context: Context) {
 
     // ------------------------------------------------------------------ состояние модели
 
-    /** Старые модели (Gemma, Qwen, импортированные .task) больше не нужны — освобождаем место. */
+    /** Файлы, которые не относятся ни к одной модели каталога (старые .task и т.п.), удаляем. */
     private fun cleanupLegacy() {
+        val keep = models.flatMap { listOf(it.fileName, it.fileName + ".part") }.toSet()
         dir.listFiles()?.forEach { f ->
-            if (f.isFile && f.name != model.fileName && f.name != model.fileName + ".part" &&
-                (f.name.endsWith(".task") || f.name.endsWith(".task.part") || f.name.endsWith(".litertlm"))
+            if (f.isFile && f.name !in keep &&
+                (f.name.endsWith(".task") || f.name.endsWith(".task.part") || f.name.endsWith(".litertlm") || f.name.endsWith(".litertlm.part"))
             ) f.delete()
         }
     }
 
-    private fun refreshSlot() {
-        val f = modelFile
-        val part = partFile
-        val prev = _slot.value
-        _slot.value = when {
-            f.exists() && f.length() > 0 -> ModelSlot(SlotStatus.READY, f.length(), f.length())
-            prev.status == SlotStatus.DOWNLOADING -> prev
-            else -> ModelSlot(SlotStatus.ABSENT, part.takeIf { it.exists() }?.length() ?: 0L, model.sizeBytes, prev.error)
+    private fun refreshSlots() {
+        val prev = _slots.value
+        _slots.value = models.associate { m ->
+            val f = fileOf(m)
+            val part = partOf(m)
+            val old = prev[m.id] ?: ModelSlot(total = m.sizeBytes)
+            m.id to when {
+                f.exists() && f.length() > 0 -> ModelSlot(SlotStatus.READY, f.length(), f.length())
+                old.status == SlotStatus.DOWNLOADING -> old
+                else -> ModelSlot(SlotStatus.ABSENT, part.takeIf { it.exists() }?.length() ?: 0L, m.sizeBytes, old.error)
+            }
         }
     }
 
-    private fun setSlot(s: ModelSlot) { _slot.value = s }
+    private fun setSlot(m: AiModel, s: ModelSlot) { _slots.update { it + (m.id to s) } }
 
-    fun hasReadyModel(): Boolean = _slot.value.status == SlotStatus.READY
+    fun hasReadyModel(): Boolean = isReady(model)
+
+    /** Выбрать модель для чата (она должна быть скачана). */
+    fun select(m: AiModel) {
+        if (!isReady(m) || m.id == _activeId.value) return
+        stop()
+        _activeId.value = m.id
+        prefs.edit().putString("model", m.id).apply()
+        _engine.value = EngineState()
+        resetConversationSoon()
+        warmUp()
+    }
 
     // ------------------------------------------------------------------ скачивание
 
-    fun download() {
-        if (dlJob?.isActive == true) return
-        val m = model
-        val part = partFile
-        val free = runCatching { StatFs(dir.path).availableBytes }.getOrDefault(Long.MAX_VALUE)
-        if (free < m.sizeBytes - part.length() + 150_000_000L) {
-            setSlot(ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes, "Не хватает места: освободите около ${(((m.sizeBytes - part.length()) / 1_000_000_000.0) + 0.2).let { "%.1f".format(it) }} ГБ и повторите"))
+    fun download(m: AiModel = model) {
+        if (dlJobs[m.id]?.isActive == true) return
+        val part = partOf(m)
+        if (dlJobs.values.any { it.isActive }) {
+            setSlot(m, ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes, "Сначала дождитесь окончания другой загрузки"))
             return
         }
-        setSlot(ModelSlot(SlotStatus.DOWNLOADING, part.length(), m.sizeBytes))
-        dlJob = scope.launch(Dispatchers.IO) {
+        val free = runCatching { StatFs(dir.path).availableBytes }.getOrDefault(Long.MAX_VALUE)
+        if (free < m.sizeBytes - part.length() + 150_000_000L) {
+            val need = (m.sizeBytes - part.length()) / 1_000_000_000.0 + 0.2
+            setSlot(m, ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes, "Не хватает места: освободите около ${"%.1f".format(need)} ГБ и повторите"))
+            return
+        }
+        setSlot(m, ModelSlot(SlotStatus.DOWNLOADING, part.length(), m.sizeBytes))
+        dlJobs[m.id] = scope.launch(Dispatchers.IO) {
             try {
                 var have = part.length()
                 val req = Request.Builder().url(m.url).apply { if (have > 0) header("Range", "bytes=$have-") }.build()
@@ -199,7 +227,7 @@ class AiManager(context: Context) {
                                         val now = System.currentTimeMillis()
                                         if (now - lastTick > 300) {
                                             lastTick = now
-                                            setSlot(ModelSlot(SlotStatus.DOWNLOADING, done, total))
+                                            setSlot(m, ModelSlot(SlotStatus.DOWNLOADING, done, total))
                                         }
                                     }
                                 }
@@ -208,41 +236,48 @@ class AiManager(context: Context) {
                     }
                 }
                 if (part.length() < 20_000_000L) { part.delete(); error("Скачался не файл модели. Проверьте интернет и повторите") }
-                val dst = modelFile
+                val dst = fileOf(m)
                 dst.delete()
                 if (!part.renameTo(dst)) error("Не удалось сохранить файл модели")
-                refreshSlot()
-                warmUp()
+                refreshSlots()
+                // первая скачанная модель сразу становится рабочей
+                if (!isReady(model)) select(m) else if (m.id == _activeId.value) warmUp()
             } catch (e: CancellationException) {
-                setSlot(ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes))
+                setSlot(m, ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes))
                 throw e
             } catch (e: Exception) {
-                setSlot(ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes, e.message ?: "Ошибка загрузки"))
+                setSlot(m, ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes, e.message ?: "Ошибка загрузки"))
             }
         }
     }
 
-    fun pause() { dlJob?.cancel() }
+    fun pause(m: AiModel = model) { dlJobs[m.id]?.cancel() }
 
-    /** Полностью удаляет модель с телефона. Чаты остаются. */
-    fun deleteModel() {
-        stop()
-        dlJob?.cancel()
+    /** Полностью удаляет файл модели с телефона. Чаты остаются. */
+    fun deleteModel(m: AiModel = model) {
+        if (m.id == _activeId.value) stop()
+        dlJobs[m.id]?.cancel()
         scope.launch {
-            loadLock.withLock { withContext(llmDispatcher) { closeAll() } }
-            _engine.value = EngineState()
+            if (loadedModelId == m.id) {
+                loadLock.withLock { withContext(llmDispatcher) { closeAll() }; loadedModelId = "" }
+                _engine.value = EngineState()
+            }
             withContext(Dispatchers.IO) {
-                modelFile.delete(); partFile.delete()
+                fileOf(m).delete(); partOf(m).delete()
                 engineCache.deleteRecursively(); engineCache.mkdirs()
             }
-            _slot.value = ModelSlot(SlotStatus.ABSENT, 0L, model.sizeBytes)
+            setSlot(m, ModelSlot(SlotStatus.ABSENT, 0L, m.sizeBytes))
+            // если убрали рабочую модель, а другая уже скачана — переключаемся на неё
+            if (m.id == _activeId.value) {
+                models.firstOrNull { it.id != m.id && isReady(it) }?.let { select(it) }
+            }
         }
     }
 
     // ------------------------------------------------------------------ загрузка модели в память
 
     fun warmUp() {
-        if (_slot.value.status != SlotStatus.READY) return
+        if (!isReady(model)) return
         scope.launch { ensureReady() }
     }
 
@@ -253,31 +288,33 @@ class AiManager(context: Context) {
 
     private suspend fun ensureReady(): Boolean = loadLock.withLock {
         val gpu = useGpu
-        if (llm != null && loadedGpu == gpu) {
+        val m = model
+        if (llm != null && loadedGpu == gpu && loadedModelId == m.id) {
             if (conversation == null || convStale) withContext(llmDispatcher) { newConversation() }
             return@withLock true
         }
-        _engine.value = EngineState(model.id, EnginePhase.LOADING)
+        _engine.value = EngineState(m.id, EnginePhase.LOADING)
         withContext(llmDispatcher) {
             try {
                 closeAll()
+                loadedModelId = ""
                 val e = Engine(
                     EngineConfig(
-                        modelPath = modelFile.absolutePath,
+                        modelPath = fileOf(m).absolutePath,
                         backend = if (gpu) Backend.GPU() else Backend.CPU(),
-                        visionBackend = if (!model.vision) null else if (gpu) Backend.GPU() else Backend.CPU(),
+                        visionBackend = if (!m.vision) null else if (gpu) Backend.GPU() else Backend.CPU(),
                         cacheDir = engineCache.path,
                     )
                 )
                 e.initialize() // тяжёлая операция: выполняется не в главном потоке
-                llm = e; loadedGpu = gpu
+                llm = e; loadedGpu = gpu; loadedModelId = m.id
                 newConversation()
-                _engine.value = EngineState(model.id, EnginePhase.READY)
+                _engine.value = EngineState(m.id, EnginePhase.READY)
                 true
             } catch (t: Throwable) {
                 closeAll()
                 _engine.value = EngineState(
-                    model.id, EnginePhase.ERROR,
+                    m.id, EnginePhase.ERROR,
                     "Не удалось запустить модель: ${t.message ?: t.javaClass.simpleName}. " +
                         if (gpu) "Выключите ускорение GPU в меню и повторите." else "Закройте другие приложения и повторите.",
                 )
@@ -292,7 +329,7 @@ class AiManager(context: Context) {
         conversation = llm!!.createConversation(
             ConversationConfig(
                 systemInstruction = Contents.of(SYSTEM),
-                samplerConfig = SamplerConfig(topK = 40, topP = 0.9, temperature = 0.6),
+                samplerConfig = SamplerConfig(topK = model.topK, topP = model.topP, temperature = model.temperature),
             )
         )
         convStale = false
@@ -468,7 +505,7 @@ class AiManager(context: Context) {
     }
 
     fun send(textRaw: String, image: Bitmap?) {
-        if (_generating.value || _slot.value.status != SlotStatus.READY) return
+        if (_generating.value || !isReady(model)) return
         val typed = textRaw.trim()
         if (typed.isEmpty() && image == null) return
         val text = typed.ifEmpty { "Реши задание на фото. Сначала кратко перепиши условие, затем объясни решение по шагам и дай ответ." }
@@ -491,7 +528,7 @@ class AiManager(context: Context) {
                 // Каждое сообщение идёт в новом диалоге, а прошлую переписку передаём текстом:
                 // у моделей с фото рантайм LiteRT-LM на втором ходу диалога портит ответы (пустое эмбеддинг-значение стоп-токена).
                 val prompt = (if (history.isNotEmpty()) recapOf(history) else "") + text
-                val full = if (model.vision) prompt else "$prompt /no_think"
+                val full = if (model.noThink) "$prompt /no_think" else prompt
                 val contents = if (imgPath != null && model.vision) Contents.of(Content.ImageFile(imgPath), Content.Text(full)) else Contents.of(full)
                 convFresh = false
                 val raw = StringBuilder()
