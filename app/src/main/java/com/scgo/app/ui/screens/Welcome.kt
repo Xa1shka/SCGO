@@ -28,7 +28,7 @@ import com.scgo.app.ui.theme.GlassCard
 import com.scgo.app.ui.theme.ScgoColors
 
 @Composable
-fun WelcomeScreen(onNetSchool: () -> Unit, onMosh: () -> Unit, onEljur: () -> Unit, onDnevnik: () -> Unit, onCustom: () -> Unit) {
+fun WelcomeScreen(language: com.scgo.app.domain.AppLanguage, onLanguage: (com.scgo.app.domain.AppLanguage) -> Unit, onNetSchool: () -> Unit, onMosh: () -> Unit, onEljur: () -> Unit, onDnevnik: () -> Unit, onCustom: () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -44,7 +44,11 @@ fun WelcomeScreen(onNetSchool: () -> Unit, onMosh: () -> Unit, onEljur: () -> Un
             color = ScgoColors.TextDim, fontSize = 10.sp, letterSpacing = 2.6.sp,
             fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, textAlign = TextAlign.Center,
         )
-        Gap(38.dp)
+        Gap(26.dp)
+        Text("ЯЗЫК", color = ScgoColors.TextDim, fontSize = 10.sp, letterSpacing = 2.6.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
+        Gap(8.dp)
+        LanguageSelector(language, onLanguage)
+        Gap(26.dp)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             OptionCard("01", "NetSchool", "Подключить «Сетевой город. Образование» по логину и паролю", onNetSchool)
             OptionCard("02", "Моя школа", "Войти через официальный сайт «Моей школы» (все регионы)", onMosh)

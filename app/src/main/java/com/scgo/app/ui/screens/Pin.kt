@@ -30,7 +30,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,7 +59,6 @@ import com.scgo.app.ui.theme.ScgoColors
 import com.scgo.app.ui.theme.ScgoFonts
 import com.scgo.app.ui.theme.clickable
 import androidx.compose.foundation.clickable as plainClickable
-import kotlinx.coroutines.delay
 
 enum class PinMode { SET, CHANGE, OFF }
 
@@ -136,7 +134,8 @@ private fun BioKey(icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
                 scaleIn(spring(dampingRatio = 0.5f, stiffness = 260f), initialScale = 0.3f),
         ) {
             Box(
-                Modifier.size(72.dp).clip(CircleShape).clickable(shape = CircleShape) { if (enabled) onClick() },
+                Modifier.size(72.dp).clip(CircleShape).background(ScgoColors.Surface)
+                    .clickable(shape = CircleShape) { if (enabled) onClick() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(icon, contentDescription = "Войти по биометрии", tint = Color.White, modifier = Modifier.size(32.dp))
@@ -149,14 +148,6 @@ private fun BioKey(icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
 @Composable
 fun LockScreen(vm: ScgoViewModel, onUnlock: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
-    var fails by remember { mutableIntStateOf(0) }
-    var until by remember { mutableLongStateOf(0L) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(until) {
-        while (System.currentTimeMillis() < until) { now = System.currentTimeMillis(); delay(500) }
-        now = System.currentTimeMillis()
-    }
-    val wait = ((until - now + 999) / 1000).coerceAtLeast(0)
 
     // ----- биометрия -----
     val ctx = LocalContext.current
@@ -178,7 +169,7 @@ fun LockScreen(vm: ScgoViewModel, onUnlock: () -> Unit) {
         prompting = true
         BiometricUi.prompt(
             activity, "Вход в SCGO", "Подтвердите, что это вы", "Ввести PIN-код", cipher,
-            onSuccess = { prompting = false; fails = 0; error = null; unlock() },
+            onSuccess = { prompting = false; error = null; unlock() },
             onError = { code, msg -> prompting = false; if (!BiometricUi.isSilent(code)) error = msg },
         )
     }
@@ -196,17 +187,12 @@ fun LockScreen(vm: ScgoViewModel, onUnlock: () -> Unit) {
     ) {
         PinPad(
             "Введите PIN-код", "SCGO заблокирован",
-            if (wait > 0) "Слишком много попыток. Подождите $wait с" else error,
-            enabled = wait == 0L,
+            error,
             bioIcon = if (bioReady) BiometricUi.icon(bioKind) else null,
             onBio = { askBiometric() },
         ) { code ->
-            if (vm.verifyPin(code)) { fails = 0; error = null; onUnlock() }
-            else {
-                fails++
-                error = "Неверный PIN-код"
-                if (fails % 5 == 0) until = System.currentTimeMillis() + 30_000
-            }
+            // число попыток не ограничено, паузы между попытками нет
+            if (vm.verifyPin(code)) { error = null; onUnlock() } else error = "Неверный PIN-код"
         }
     }
 }

@@ -443,18 +443,10 @@ private fun DiariesContent(onOpenPage: (Int) -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        GlassCard(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Страна", color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Pill(Countries.default.name, ScgoColors.Cyan)
-            }
-            Text("Пока доступна только Российская Федерация. Другие страны добавим позже.", color = ScgoColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-        }
-        Text(
-            "Популярные электронные дневники. Подключаются те, у которых есть кнопка; остальные добавляем по мере появления рабочего доступа.",
-            color = ScgoColors.TextSecondary, fontSize = 13.sp,
-        )
-        DiaryCatalog.forCountry(Countries.default.code).forEach { d ->
+        var country by rememberSaveable { mutableStateOf(Countries.default.code) }
+        CountrySelector(Countries.byCode(country)) { country = it.code }
+        if (!Countries.byCode(country).available) CountrySoon(Countries.byCode(country))
+        DiaryCatalog.forCountry(country).forEach { d ->
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(d.name, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))

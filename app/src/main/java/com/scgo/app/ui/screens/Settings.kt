@@ -92,6 +92,9 @@ fun SettingsScreen(
             }
         }
 
+        SectionTitle("Язык")
+        LanguageCard(com.scgo.app.domain.AppLanguage.fromCode(s.language)) { vm.setLanguage(it) }
+
         SectionTitle("Дневники")
         GlassCard(Modifier.fillMaxWidth()) {
             Text(
@@ -100,11 +103,10 @@ fun SettingsScreen(
                 color = ScgoColors.TextDim, fontSize = 12.sp,
             )
             Gap(10.dp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text("Страна", color = ScgoColors.TextSecondary, fontSize = 13.sp)
-                Pill(Countries.default.name, ScgoColors.Cyan)
-            }
-            DiaryCatalog.forCountry(Countries.default.code).forEach { d ->
+            var country by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(Countries.default.code) }
+            CountrySelector(Countries.byCode(country)) { country = it.code }
+            if (!Countries.byCode(country).available) { Gap(12.dp); CountrySoon(Countries.byCode(country)) }
+            DiaryCatalog.forCountry(country).forEach { d ->
                 Gap(12.dp)
                 val active = d.source != null && d.source == s.source
                 val open: (() -> Unit)? = when (d.tab) {
