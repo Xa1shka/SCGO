@@ -5,4 +5,5 @@
     <string name="w_schedule_desc">Schedule: расписание на сегодня</string>
     <string name="w_countdown_desc">Countdown: время до ближайшего звонка</string>
     <string name="w_progress_desc">Daily Progress: прогресс учебного дня</string>
+    <string name="w_ai_desc">AI: быстрый вопрос локальному помощнику, фото-задачи, последний ответ</string>
 </resources>
