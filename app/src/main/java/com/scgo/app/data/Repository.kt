@@ -123,7 +123,7 @@ class ScheduleRepository(
             secure.put("ns_school", schoolId.toString())
             secure.put("ns_user", user)
             secure.put("ns_pass", password)
-            settings.setSource(Source.NETSCHOOL, "$schoolName · $user")
+            settings.setSource(Source.NETSCHOOL, schoolName)
             if (settings.flow.first().autoSync) SyncScheduler.enable(appContext)
         }
     }
