@@ -2,12 +2,23 @@ package com.scgo.app.domain
 
 import java.time.LocalDate
 
+/** Всегда часы:минуты:секунды, например 00:42:15. Используется везде, где показывается отсчёт. */
 fun fmtSec(total: Int): String {
+    val s = total.coerceAtLeast(0)
+    return "%02d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60)
+}
+
+/** Словами: «1 ч 05 мин 12 с», «42 мин 15 с», «30 с». Для уведомлений и подсказок. */
+fun fmtDur(total: Int): String {
     val s = total.coerceAtLeast(0)
     val h = s / 3600
     val m = (s % 3600) / 60
     val sec = s % 60
-    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
+    return when {
+        h > 0 -> "%d ч %02d мин %02d с".format(h, m, sec)
+        m > 0 -> "%d мин %02d с".format(m, sec)
+        else -> "%d с".format(sec)
+    }
 }
 
 fun fmtHm(min: Int): String = "%02d:%02d".format((min / 60) % 24, min % 60)
