@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -12,9 +13,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.clickable as foundationClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -22,7 +24,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,14 +39,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick as semanticsOnClick
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -152,7 +168,70 @@ fun Modifier.springClickable(onClick: () -> Unit): Modifier {
     )
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
-        .clickable(interactionSource = source, indication = null, onClick = onClick)
+        .foundationClickable(interactionSource = source, indication = null, onClick = onClick)
+}
+
+/** Тонкая белая обводка «в волосок» для всех кнопок. */
+val Hair = 0.5.dp
+
+/**
+ * Эффект нажатия: пружинное сжатие, размытие (блюр) и белая вспышка от точки касания,
+ * которая расходится кругом и гаснет.
+ */
+@Composable
+fun Modifier.pressFx(
+    enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(50),
+    blurRadius: Dp = 5.dp,
+    pressedScale: Float = 0.95f,
+    onClick: () -> Unit,
+): Modifier {
+    var pressed by remember { mutableStateOf(false) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, spring(dampingRatio = 0.5f, stiffness = 420f), label = "fxScale")
+    val blurDp by animateDpAsState(if (pressed) blurRadius else 0.dp, tween(if (pressed) 120 else 260), label = "fxBlur")
+    val bloom by animateFloatAsState(if (pressed) 1f else 0f, tween(if (pressed) 100 else 520), label = "fxBloom")
+    val latest by rememberUpdatedState(onClick)
+    return this
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .blur(blurDp, BlurredEdgeTreatment.Unbounded)
+        .semantics { role = Role.Button; semanticsOnClick(action = { latest(); true }) }
+        .pointerInput(enabled) {
+            if (enabled) {
+                detectTapGestures(
+                    onPress = { o ->
+                        origin = o
+                        pressed = true
+                        try { tryAwaitRelease() } finally { pressed = false }
+                    },
+                    onTap = { latest() },
+                )
+            }
+        }
+        .clip(shape)
+        .drawWithContent {
+            drawContent()
+            if (bloom > 0.01f) {
+                val r = (size.maxDimension * (0.5f + 0.8f * (1f - bloom))).coerceAtLeast(1f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(Color.White.copy(alpha = 0.40f * bloom), Color.Transparent),
+                        center = origin, radius = r,
+                    ),
+                    radius = r, center = origin,
+                )
+            }
+        }
+}
+
+/**
+ * Замена foundation.clickable для всего приложения: те же параметры плюс эффект нажатия.
+ * Если передана [shape], вокруг элемента рисуется тонкая белая обводка.
+ */
+@Composable
+fun Modifier.clickable(enabled: Boolean = true, shape: Shape? = null, onClick: () -> Unit): Modifier {
+    val base = pressFx(enabled = enabled, shape = shape ?: RoundedCornerShape(12.dp), blurRadius = 3.dp, pressedScale = 0.97f, onClick = onClick)
+    return if (shape != null) base.border(Hair, Color.White.copy(alpha = if (enabled) 0.6f else 0.2f), shape) else base
 }
 
 /**
@@ -160,7 +239,7 @@ fun Modifier.springClickable(onClick: () -> Unit): Modifier {
  * и медленный диагональный отблеск, который плывёт по поверхности.
  */
 @Composable
-fun Modifier.glass(shape: Shape = RoundedCornerShape(26.dp), strength: Float = 1f, bright: Boolean = false, sheen: Boolean = true): Modifier {
+fun Modifier.glass(shape: Shape = RoundedCornerShape(22.dp), strength: Float = 1f, bright: Boolean = false, sheen: Boolean = true, ticks: Boolean = false): Modifier {
     val a = (LocalGlassAlpha.current * strength).coerceIn(0f, 2f)
     val phase = if (sheen) {
         rememberInfiniteTransition(label = "sheen").animateFloat(
@@ -199,15 +278,27 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(26.dp), strength: Float = 1
                 topLeft = Offset(size.width * 0.12f, 0f),
                 size = Size(size.width * 0.76f, 1.dp.toPx()),
             )
+            if (ticks) {
+                val inset = 10.dp.toPx()
+                val len = 8.dp.toPx()
+                val w = Hair.toPx().coerceAtLeast(1f)
+                val c = Color.White.copy(alpha = 0.55f)
+                val x1 = inset; val x2 = size.width - inset
+                val y1 = inset; val y2 = size.height - inset
+                drawLine(c, Offset(x1, y1), Offset(x1 + len, y1), w); drawLine(c, Offset(x1, y1), Offset(x1, y1 + len), w)
+                drawLine(c, Offset(x2, y1), Offset(x2 - len, y1), w); drawLine(c, Offset(x2, y1), Offset(x2, y1 + len), w)
+                drawLine(c, Offset(x1, y2), Offset(x1 + len, y2), w); drawLine(c, Offset(x1, y2), Offset(x1, y2 - len), w)
+                drawLine(c, Offset(x2, y2), Offset(x2 - len, y2), w); drawLine(c, Offset(x2, y2), Offset(x2, y2 - len), w)
+            }
         }
-        .border(1.dp, rim, shape)
+        .border(Hair, rim, shape)
 }
 
 /** Карточка «жидкое стекло» с каскадным появлением (сверху вниз) и пружинным нажатием. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    corner: Dp = 26.dp,
+    corner: Dp = 22.dp,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(18.dp),
     highlight: Color? = null,
@@ -233,21 +324,30 @@ fun GlassCard(
             scaleX = sc
             scaleY = sc
         }
-    if (onClick != null) m = m.springClickable(onClick)
-    Column(m.glass(shape, bright = highlight != null).padding(contentPadding), content = content)
+    if (onClick != null) m = m.pressFx(shape = shape, blurRadius = 3.dp, pressedScale = 0.975f, onClick = onClick)
+    Column(m.glass(shape, bright = highlight != null, ticks = true).padding(contentPadding), content = content)
 }
 
-/** Главная кнопка: белая «таблетка» с чёрным текстом. */
+/** Главная кнопка: белая «таблетка» с двойной тонкой обводкой, чёрный текст. */
 @Composable
 fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Box(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
-            .then(if (enabled) Modifier.springClickable(onClick) else Modifier)
-            .clip(shape)
+            .pressFx(enabled = enabled, shape = shape, onClick = onClick)
             .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFD6D6DB))))
-            .border(1.dp, Color.White.copy(alpha = 0.8f), shape)
+            .border(Hair, Color.White, shape)
+            .drawBehind {
+                val inset = 3.dp.toPx()
+                drawRoundRect(
+                    color = Color.Black.copy(alpha = 0.35f),
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - 2 * inset, size.height - 2 * inset),
+                    cornerRadius = CornerRadius((size.height - 2 * inset) / 2f),
+                    style = Stroke(Hair.toPx().coerceAtLeast(1f)),
+                )
+            }
             .padding(horizontal = 24.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -255,26 +355,32 @@ fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean
     }
 }
 
-/** Вторичная кнопка: прозрачное стекло с тонкой рамкой. */
+/** Вторичная кнопка: прозрачное стекло с тонкой белой обводкой. */
 @Composable
 fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = ScgoColors.Cyan, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Box(
-        modifier.springClickable(onClick)
-            .clip(shape)
-            .background(Color.White.copy(alpha = 0.06f))
-            .border(1.dp, color.copy(alpha = 0.5f), shape)
+        modifier.pressFx(shape = shape, onClick = onClick)
+            .background(Color.White.copy(alpha = 0.05f))
+            .border(Hair, color.copy(alpha = 0.9f), shape)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = color, fontWeight = FontWeight.Medium, fontSize = 14.sp, textAlign = TextAlign.Center) }
 }
 
+/** Заголовок раздела: маркер, подпись с разрядкой и тонкая линия до края. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text.uppercase(), modifier = modifier.padding(start = 4.dp, top = 6.dp),
-        color = ScgoColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp,
-    )
+    Row(modifier.fillMaxWidth().padding(top = 10.dp, start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(4.dp).background(Color.White))
+        Box(Modifier.width(10.dp))
+        Text(
+            text.uppercase(), color = ScgoColors.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium,
+            letterSpacing = 2.6.sp, fontFamily = FontFamily.Monospace,
+        )
+        Box(Modifier.width(12.dp))
+        Box(Modifier.weight(1f).height(Hair).background(Color.White.copy(alpha = 0.2f)))
+    }
 }
 
 @Composable
@@ -283,79 +389,100 @@ fun ScgoLogo(modifier: Modifier = Modifier, size: Int = 26) {
         "SCGO", modifier = modifier,
         style = androidx.compose.ui.text.TextStyle(
             brush = Brush.horizontalGradient(listOf(Color.White, Color(0xFF9A9AA2))),
-            fontSize = size.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp,
+            fontSize = size.sp, fontWeight = FontWeight.Light, letterSpacing = 8.sp,
         ),
     )
 }
 
-/** Кольцо обратного отсчёта: белая дуга со свечением, метки по кругу и светящаяся точка на конце. */
+/** Кольцо отсчёта: тонкая орбита с метками, светящаяся дуга прогресса и внутренняя вращающаяся орбита. */
 @Composable
-fun CountdownRing(progress: Float, modifier: Modifier = Modifier, diameter: Dp = 250.dp, content: @Composable BoxScope.() -> Unit) {
+fun CountdownRing(progress: Float, modifier: Modifier = Modifier, diameter: Dp = 260.dp, content: @Composable BoxScope.() -> Unit) {
     val p by animateFloatAsState(progress.coerceIn(0f, 1f), tween(1000, easing = LinearEasing), label = "ring")
+    val orbit = rememberInfiniteTransition(label = "orbit").animateFloat(
+        initialValue = 0f, targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(70_000, easing = LinearEasing), RepeatMode.Restart), label = "orbitAngle",
+    )
     Box(modifier.size(diameter), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = 12.dp.toPx()
-            val inset = stroke / 2 + 10.dp.toPx()
-            val topLeft = Offset(inset, inset)
-            val arcSize = Size(size.width - 2 * inset, size.height - 2 * inset)
             val cx = size.width / 2f
             val cy = size.height / 2f
+            val center = Offset(cx, cy)
             val outer = size.width / 2f - 2.dp.toPx()
-            for (i in 0 until 60) {
-                val ang = (i * 6f - 90f) * PI.toFloat() / 180f
-                val len = if (i % 5 == 0) 7.dp.toPx() else 3.dp.toPx()
+            for (i in 0 until 120) {
+                val ang = (i * 3f - 90f) * PI.toFloat() / 180f
+                val major = i % 10 == 0
+                val len = if (major) 9.dp.toPx() else if (i % 2 == 0) 4.dp.toPx() else 2.dp.toPx()
                 drawLine(
-                    Color.White.copy(alpha = if (i % 5 == 0) 0.35f else 0.14f),
+                    Color.White.copy(alpha = if (major) 0.55f else 0.16f),
                     Offset(cx + cos(ang) * (outer - len), cy + sin(ang) * (outer - len)),
                     Offset(cx + cos(ang) * outer, cy + sin(ang) * outer),
-                    strokeWidth = 1.dp.toPx(),
+                    strokeWidth = Hair.toPx().coerceAtLeast(1f),
                 )
             }
-            drawArc(
-                color = Color.White.copy(alpha = 0.08f), startAngle = 0f, sweepAngle = 360f, useCenter = false,
-                topLeft = topLeft, size = arcSize, style = Stroke(stroke),
-            )
+            val r = outer - 20.dp.toPx()
+            val arcTopLeft = Offset(cx - r, cy - r)
+            val arcSize = Size(r * 2f, r * 2f)
+            drawCircle(Color.White.copy(alpha = 0.16f), radius = r, center = center, style = Stroke(Hair.toPx().coerceAtLeast(1f)))
             if (p > 0.001f) {
                 rotate(-90f) {
                     drawArc(
-                        color = Color.White.copy(alpha = 0.16f), startAngle = 0f, sweepAngle = 360f * p, useCenter = false,
-                        topLeft = topLeft, size = arcSize, style = Stroke(stroke * 2.2f, cap = StrokeCap.Round),
+                        color = Color.White.copy(alpha = 0.14f), startAngle = 0f, sweepAngle = 360f * p, useCenter = false,
+                        topLeft = arcTopLeft, size = arcSize, style = Stroke(10.dp.toPx(), cap = StrokeCap.Round),
                     )
                     drawArc(
-                        brush = Brush.sweepGradient(listOf(Color(0xFF55555C), Color.White, Color(0xFF55555C)), center),
-                        startAngle = 0f, sweepAngle = 360f * p, useCenter = false,
-                        topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
+                        color = Color.White, startAngle = 0f, sweepAngle = 360f * p, useCenter = false,
+                        topLeft = arcTopLeft, size = arcSize, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round),
                     )
                 }
                 val ang = (360f * p - 90f) * PI.toFloat() / 180f
-                val r = arcSize.width / 2f
                 val head = Offset(cx + cos(ang) * r, cy + sin(ang) * r)
-                drawCircle(Color.White.copy(alpha = 0.35f), radius = 11.dp.toPx(), center = head)
-                drawCircle(Color.White, radius = 5.dp.toPx(), center = head)
+                drawCircle(Color.White.copy(alpha = 0.30f), radius = 10.dp.toPx(), center = head)
+                drawCircle(Color.White, radius = 4.dp.toPx(), center = head)
+            }
+            val r2 = r - 26.dp.toPx()
+            rotate(orbit.value, center) {
+                drawCircle(
+                    Color.White.copy(alpha = 0.28f), radius = r2, center = center,
+                    style = Stroke(Hair.toPx().coerceAtLeast(1f), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 7.dp.toPx()))),
+                )
+                drawCircle(Color.White.copy(alpha = 0.9f), radius = 2.2.dp.toPx(), center = Offset(cx + r2, cy))
             }
         }
         content()
     }
 }
 
+/** Прогресс из тонких делений, как шкала прибора. */
 @Composable
 fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
     val p by animateFloatAsState(progress.coerceIn(0f, 1f), spring(dampingRatio = 0.85f, stiffness = 90f), label = "bar")
-    Box(modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.09f))) {
-        Box(
-            Modifier.fillMaxWidth(p).height(10.dp).clip(CircleShape)
-                .background(Brush.horizontalGradient(listOf(Color(0xFF7C7C82), Color.White)))
-        )
+    Canvas(modifier.fillMaxWidth().height(18.dp)) {
+        val n = 48
+        val gap = 3.dp.toPx()
+        val w = (size.width - gap * (n - 1)) / n
+        val filled = p * n
+        for (i in 0 until n) {
+            val x = i * (w + gap)
+            val tall = if (i % 6 == 0) size.height else size.height * 0.6f
+            val top = (size.height - tall) / 2f
+            drawRect(Color.White.copy(alpha = 0.12f), Offset(x, top), Size(w, tall))
+            val f = (filled - i).coerceIn(0f, 1f)
+            if (f > 0f) drawRect(Color.White.copy(alpha = 0.4f + 0.6f * f), Offset(x, top), Size(w, tall))
+        }
     }
 }
 
+/** Метка-тег: прямоугольник с мелкими скруглениями, тонкая обводка, моноширинный текст. */
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(6.dp)
     Box(
-        modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.12f))
-            .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 5.dp)
-    ) { Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+        modifier.clip(shape).background(color.copy(alpha = 0.08f))
+            .border(Hair, color.copy(alpha = 0.75f), shape)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Text(text.uppercase(), color = color, fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp, fontFamily = FontFamily.Monospace)
+    }
 }
 
 @Composable
@@ -370,7 +497,7 @@ fun ScgoField(
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
         shape = RoundedCornerShape(18.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Color.White, unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
+            focusedBorderColor = Color.White, unfocusedBorderColor = Color.White.copy(alpha = 0.35f),
             focusedLabelColor = Color.White, unfocusedLabelColor = ScgoColors.TextDim,
             focusedTextColor = ScgoColors.TextPrimary, unfocusedTextColor = ScgoColors.TextPrimary,
             cursorColor = Color.White,
