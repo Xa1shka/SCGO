@@ -16,6 +16,9 @@ import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.layout.ContentScale
 import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -46,6 +49,7 @@ import com.scgo.app.domain.DayPhase
 import com.scgo.app.domain.DaySnapshot
 import com.scgo.app.domain.Lesson
 import com.scgo.app.domain.fmtHm
+import com.scgo.app.domain.lessonNo
 import com.scgo.app.ui.theme.subjectColor
 import kotlinx.coroutines.flow.first
 import java.time.LocalDateTime
@@ -87,6 +91,14 @@ private fun Frame(content: @Composable () -> Unit) {
     ) { Column(GlanceModifier.fillMaxWidth()) { content() } }
 }
 
+@Composable
+private fun FrameFull(content: @Composable () -> Unit) {
+    Box(
+        GlanceModifier.fillMaxSize().background(ColorProvider(Panel)).cornerRadius(24.dp)
+            .padding(14.dp).clickable(actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))),
+    ) { Column(GlanceModifier.fillMaxSize()) { content() } }
+}
+
 /**
  * Живой отсчёт в часах, минутах и секундах. Это системный Chronometer внутри RemoteViews:
  * лаунчер сам обновляет его каждую секунду, приложение и батарея не нагружаются.
@@ -107,13 +119,21 @@ private fun LiveTimer(secLeft: Int, sizeSp: Int, color: Color = Ink) {
 
 private fun span(l: Lesson) = "${fmtHm(l.startMin)} – ${fmtHm(l.endMin)}"
 
+/** Пиксельная строка текста (рисуется в картинку шрифтом приложения). */
 @Composable
-private fun Label(t: String, c: Color) = Text(t, style = txt(c, 12), maxLines = 1)
+private fun Pixel(t: String, sizeSp: Int, c: Color) {
+    val ctx = LocalContext.current
+    val maxW = LocalSize.current.width.value - 28f
+    Image(ImageProvider(WidgetArt.line(ctx, t, sizeSp.toFloat(), c, maxW)), null)
+}
+
+@Composable
+private fun Label(t: String, c: Color) = Pixel(t.uppercase(), 11, c)
 
 /** Название, которое мы пишем в «Нет данных»: просим открыть приложение. */
 @Composable
 private fun Empty(text: String, sub: String? = null) {
-    Text(text, style = txt(Ink, 16, true), maxLines = 2)
+    Pixel(text, 16, Ink)
     if (sub != null) Text(sub, style = txt(Dim, 12), maxLines = 2)
 }
 
@@ -131,9 +151,9 @@ private fun LiveContent(d: WidgetData) {
     val tall = LocalSize.current.height >= 150.dp
     when (val p = d.snap.phase) {
         is DayPhase.InLesson -> {
-            Label("Урок ${p.current.number} · до звонка", Dim)
+            Label("Урок ${lessonNo(p.current, d.lessons)} · до звонка", Dim)
             LiveTimer(p.secLeft, if (tall) 34 else 28)
-            Text(p.current.subject, style = txt(Ink, 17, true), maxLines = 1)
+            Pixel(p.current.subject, 17, Ink)
             Text(
                 listOf(span(p.current), room(p.current)).filter { it.isNotEmpty() }.joinToString(" · "),
                 style = txt(Dim, 13), maxLines = 1,
@@ -151,7 +171,7 @@ private fun LiveContent(d: WidgetData) {
         is DayPhase.Break -> {
             Label("Перемена · до начала урока", Dim)
             LiveTimer(p.secLeft, if (tall) 34 else 28)
-            Text(p.next.subject, style = txt(Ink, 17, true), maxLines = 1)
+            Pixel(p.next.subject, 17, Ink)
             Text(
                 listOf("начало в ${fmtHm(p.next.startMin)}", room(p.next)).filter { it.isNotEmpty() }.joinToString(" · "),
                 style = txt(Dim, 13), maxLines = 1,
@@ -160,7 +180,7 @@ private fun LiveContent(d: WidgetData) {
         is DayPhase.BeforeSchool -> {
             Label("До начала уроков", Dim)
             LiveTimer(p.secLeft, if (tall) 34 else 28)
-            Text(p.first.subject, style = txt(Ink, 17, true), maxLines = 1)
+            Pixel(p.first.subject, 17, Ink)
             Text(
                 listOf("начало в ${fmtHm(p.first.startMin)}", room(p.first)).filter { it.isNotEmpty() }.joinToString(" · "),
                 style = txt(Dim, 13), maxLines = 1,
@@ -191,7 +211,7 @@ private fun NextContent(d: WidgetData) {
     if (next == null) { Empty("Больше уроков нет", "На сегодня всё"); return }
     Label("Следующий урок · начнётся через", Dim)
     LiveTimer(secTo, 30)
-    Text(next.subject, style = txt(Ink, 17, true), maxLines = 1)
+    Pixel(next.subject, 17, Ink)
     Text(
         listOf("начало в ${fmtHm(next.startMin)}", "конец в ${fmtHm(next.endMin)}", room(next)).filter { it.isNotEmpty() }.joinToString(" · "),
         style = txt(Dim, 13), maxLines = 2,
@@ -203,33 +223,16 @@ class ScheduleWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(sizes)
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = load(context)
-        provideContent { Frame { ScheduleContent(d) } }
+        provideContent { FrameFull { ScheduleContent(d) } }
     }
 }
 
 @Composable
 private fun ScheduleContent(d: WidgetData) {
-    if (d.lessons.isEmpty()) { Empty("Сегодня уроков нет"); return }
-    val h = LocalSize.current.height
-    val maxRows = when { h >= 250.dp -> 8; h >= 160.dp -> 5; else -> 3 }
-    val curId = (d.snap.phase as? DayPhase.InLesson)?.current?.id
-    // Показываем окно вокруг текущего урока, если список не помещается.
-    val idx = d.lessons.indexOfFirst { it.id == curId }.coerceAtLeast(0)
-    val from = (idx - 1).coerceAtLeast(0).coerceAtMost((d.lessons.size - maxRows).coerceAtLeast(0))
-    Label("Сегодня", Dim)
-    d.lessons.drop(from).take(maxRows).forEach { l ->
-        val cur = l.id == curId
-        val past = l.endMin <= (LocalDateTime.now().let { it.hour * 60 + it.minute })
-        Row(
-            GlanceModifier.fillMaxWidth().padding(vertical = 2.dp, horizontal = 6.dp)
-                .then(if (cur) GlanceModifier.background(ColorProvider(Mark)).cornerRadius(10.dp) else GlanceModifier),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("${l.number}", style = txt(subjectColor(l.subject, d.colors), 13, true), modifier = GlanceModifier.padding(end = 6.dp))
-            Text(l.subject, style = txt(if (past) Dim else Ink, 13, cur), maxLines = 1, modifier = GlanceModifier.defaultWeight())
-            Text(span(l), style = txt(Dim, 12), maxLines = 1)
-        }
-    }
+    val ctx = LocalContext.current
+    val size = LocalSize.current
+    val bmp = WidgetArt.schedule(ctx, size.width.value - 28f, size.height.value - 28f, d, d.colors)
+    Image(ImageProvider(bmp), null, GlanceModifier.fillMaxSize(), contentScale = ContentScale.Fit)
 }
 
 // ------------------------------------------------------------ 4. Countdown
