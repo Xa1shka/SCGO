@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -26,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,7 +91,10 @@ fun DiaryScreen(vm: ScgoViewModel, s: AppSettings) {
                 }
                 if (s.accountLabel.isNotBlank()) {
                     Gap(6.dp)
-                    Text(s.accountLabel, color = ScgoColors.TextPrimary, fontSize = 14.sp)
+                    Text(
+                        s.accountLabel.substringBefore(" · "), color = ScgoColors.TextPrimary, fontSize = 14.sp,
+                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 Gap(4.dp)
                 Text("Сменить дневник можно только в Настройках", color = ScgoColors.TextDim, fontSize = 12.sp)
@@ -200,6 +207,7 @@ private fun HomeworkPage(data: DiaryData, todayEpoch: Long) {
 
 // ---------------- оценки ----------------
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MarksPage(data: DiaryData) {
     SectionTitle("Итоговые оценки")
@@ -246,24 +254,48 @@ private fun MarksPage(data: DiaryData) {
     }
 
     SectionTitle("Текущие оценки")
-    if (data.marks.isEmpty()) {
+    val subjectsWithMarks = bySubject.keys.toList()
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    val sel = picked?.takeIf { it in subjectsWithMarks }
+    if (subjectsWithMarks.isEmpty()) {
         EmptyCard("Оценок нет", "Пока ни одной оценки не загружено.")
     } else {
         GlassCard(Modifier.fillMaxWidth()) {
-            data.marks.sortedByDescending { it.epochDay }.take(60).forEachIndexed { idx, m ->
-                if (idx > 0) Gap(12.dp)
-                val d = LocalDate.ofEpochDay(m.epochDay)
+            Text("Выберите предмет", color = ScgoColors.TextDim, fontSize = 12.sp)
+            Gap(8.dp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                subjectsWithMarks.forEach { subj ->
+                    val on = subj == sel
+                    Text(
+                        subj, fontSize = 13.sp, maxLines = 1,
+                        color = if (on) Color.Black else ScgoColors.TextPrimary,
+                        modifier = Modifier.clip(RoundedCornerShape(50))
+                            .background(if (on) Color.White else ScgoColors.Surface2)
+                            .clickable(shape = RoundedCornerShape(50)) { picked = if (on) null else subj }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+        if (sel != null) {
+            val list = bySubject[sel].orEmpty().sortedByDescending { it.epochDay }
+            GlassCard(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(ScgoColors.Surface2),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(m.value, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(m.subject, color = ScgoColors.TextPrimary, fontSize = 14.sp)
+                    Text(sel, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    weightedAverage(list)?.let { Text("ср. %.2f".format(it), color = ScgoColors.TextSecondary, fontSize = 13.sp) }
+                }
+                list.forEach { m ->
+                    Gap(12.dp)
+                    val d = LocalDate.ofEpochDay(m.epochDay)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(ScgoColors.Surface2),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(m.value, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                        Spacer(Modifier.width(12.dp))
                         val sub = listOf(m.type, "%02d.%02d".format(d.dayOfMonth, d.monthValue), if (m.weight > 1) "вес ${m.weight}" else "")
                             .filter { it.isNotBlank() }.joinToString(" · ")
-                        Text(sub, color = ScgoColors.TextDim, fontSize = 12.sp)
+                        Text(sub, color = ScgoColors.TextSecondary, fontSize = 13.sp)
                     }
                 }
             }

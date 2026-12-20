@@ -297,7 +297,8 @@ private fun MoshContent(vm: ScgoViewModel, onClose: () -> Unit) {
         GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text("Экспериментально", color = ScgoColors.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "Войдите на официальном сайте ниже (с SMS-кодом, если он нужен). SCGO не видит ваш пароль и не обходит защиту. " +
+                "Сейчас работает вход через school.mos.ru (Москва). Другие регионы добавим, когда появится проверенный доступ. " +
+                    "Войдите на официальном сайте ниже (с SMS-кодом, если он нужен). SCGO не видит ваш пароль и не обходит защиту. " +
                     "Когда откроется дневник, нажмите «Я вошёл».",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp,
             )

@@ -63,7 +63,10 @@ fun SettingsScreen(
             }
             if (s.accountLabel.isNotBlank()) {
                 Gap(6.dp)
-                Text(s.accountLabel, color = ScgoColors.TextPrimary, fontSize = 15.sp)
+                Text(
+                    s.accountLabel.substringBefore(" · "), color = ScgoColors.TextPrimary, fontSize = 15.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
             }
             if (s.source == Source.CUSTOM && s.className.isNotBlank()) {
                 Gap(6.dp)
@@ -71,8 +74,7 @@ fun SettingsScreen(
             }
             Gap(14.dp)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostButton(if (s.source == Source.NETSCHOOL) "Сменить аккаунт NetSchool" else "Подключить NetSchool", Modifier.fillMaxWidth(), onClick = onNetSchool)
-                GhostButton(if (s.source == Source.MOSH) "Переподключить «Мою школу»" else "Подключить «Мою школу»", Modifier.fillMaxWidth(), onClick = onMosh)
+                if (s.source == Source.NETSCHOOL) GhostButton("Сменить аккаунт NetSchool", Modifier.fillMaxWidth(), onClick = onNetSchool)
                 if (s.source != Source.CUSTOM) {
                     GhostButton("Перейти на «Моё расписание»", Modifier.fillMaxWidth(), onClick = onCustom)
                 }

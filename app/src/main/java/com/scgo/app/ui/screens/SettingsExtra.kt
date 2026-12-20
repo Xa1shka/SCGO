@@ -15,9 +15,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -123,9 +132,42 @@ fun NotificationsSection(vm: ScgoViewModel, s: AppSettings) {
 }
 
 @Composable
+private fun ColorPickerDialog(title: String, initial: Color, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    val start = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(initial.toArgb(), it) } }
+    var h by remember { mutableFloatStateOf(start[0]) }
+    var sat by remember { mutableFloatStateOf(if (start[1] < 0.05f) 0.6f else start[1]) }
+    var v by remember { mutableFloatStateOf(if (start[2] < 0.2f) 1f else start[2]) }
+    val argb = android.graphics.Color.HSVToColor(floatArrayOf(h, sat, v))
+    val sliderColors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(argb))
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ScgoColors.Surface,
+        title = { Text(title, color = ScgoColors.TextPrimary, fontSize = 18.sp) },
+        text = {
+            Column {
+                Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(argb)))
+                Gap(6.dp)
+                Text("#%06X".format(argb and 0xFFFFFF), color = ScgoColors.TextDim, fontSize = 12.sp)
+                Text("Оттенок", color = ScgoColors.TextSecondary, fontSize = 12.sp)
+                Slider(value = h, onValueChange = { h = it }, valueRange = 0f..360f, colors = sliderColors)
+                Text("Насыщенность", color = ScgoColors.TextSecondary, fontSize = 12.sp)
+                Slider(value = sat, onValueChange = { sat = it }, valueRange = 0f..1f, colors = sliderColors)
+                Text("Яркость", color = ScgoColors.TextSecondary, fontSize = 12.sp)
+                Slider(value = v, onValueChange = { v = it }, valueRange = 0.1f..1f, colors = sliderColors)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onPick(argb) }) { Text("Готово", color = ScgoColors.TextPrimary) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = ScgoColors.TextSecondary) } },
+    )
+}
+
+@Composable
 fun SubjectColorsSection(vm: ScgoViewModel, s: AppSettings) {
     val week by vm.weekLessons.collectAsStateWithLifecycle()
-    val subjects = week.flatten().map { it.subject.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.sorted()
+    val diary by vm.diaryData.collectAsStateWithLifecycle()
+    val subjects = (week.flatten().map { it.subject } + diary.homework.map { it.subject } + diary.marks.map { it.subject })
+        .map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.sorted()
+    var pickerFor by remember { mutableStateOf<String?>(null) }
     SectionTitle("Цвета предметов")
     GlassCard(Modifier.fillMaxWidth()) {
         if (subjects.isEmpty()) {
@@ -134,16 +176,29 @@ fun SubjectColorsSection(vm: ScgoViewModel, s: AppSettings) {
         subjects.forEachIndexed { i, name ->
             if (i > 0) Gap(12.dp)
             val current = subjectColor(name, s.subjectColors)
+            val custom = s.subjectColors[name.trim().lowercase()]?.takeIf { c -> accents.none { it.toInt() == c } }
             Text(name, color = current, fontSize = 15.sp)
             Gap(6.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 accents.forEach { a -> Swatch(Color(a), current == Color(a)) { vm.setSubjectColor(name, a.toInt()) } }
+                if (custom != null) Swatch(Color(custom), true) { pickerFor = name }
+                Text(
+                    "Свой цвет", fontSize = 12.sp, color = ScgoColors.TextPrimary,
+                    modifier = Modifier.clip(CircleShape).background(ScgoColors.Surface2)
+                        .clickable(shape = CircleShape) { pickerFor = name }.padding(horizontal = 12.dp, vertical = 8.dp),
+                )
                 Text(
                     "Авто", fontSize = 12.sp, color = ScgoColors.TextSecondary,
                     modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.08f))
                         .clickable(shape = CircleShape) { vm.setSubjectColor(name, null) }.padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
+        }
+    }
+    pickerFor?.let { name ->
+        ColorPickerDialog(name, subjectColor(name, s.subjectColors), onDismiss = { pickerFor = null }) { argb ->
+            vm.setSubjectColor(name, argb)
+            pickerFor = null
         }
     }
 }

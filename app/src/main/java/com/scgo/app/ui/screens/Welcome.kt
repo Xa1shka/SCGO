@@ -46,7 +46,7 @@ fun WelcomeScreen(onNetSchool: () -> Unit, onMosh: () -> Unit, onCustom: () -> U
         Gap(38.dp)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             OptionCard("01", "NetSchool", "Подключить «Сетевой город. Образование» по логину и паролю", onNetSchool)
-            OptionCard("02", "Моя школа", "Войти через официальный сайт school.mos.ru (экспериментально)", onMosh)
+            OptionCard("02", "Моя школа", "Войти через официальный сайт «Моей школы» (экспериментально)", onMosh)
             OptionCard("03", "Моё расписание", "Без электронного дневника: создайте расписание вручную", onCustom)
         }
         Gap(22.dp)
