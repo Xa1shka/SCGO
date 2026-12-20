@@ -68,7 +68,10 @@ import com.scgo.app.ui.screens.SettingsScreen
 import com.scgo.app.ui.screens.StatsScreen
 import com.scgo.app.ui.screens.WelcomeScreen
 import com.scgo.app.ui.screens.WidgetsScreen
-import com.scgo.app.ui.theme.GalaxyBackground
+import com.scgo.app.ui.theme.BlurBox
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import kotlin.math.abs
 import com.scgo.app.ui.theme.ScgoColors
 
 enum class Screen { WELCOME, MAIN, CONNECT_NS, CONNECT_MOSH, CUSTOM_SETUP, BELLS }
@@ -89,7 +92,6 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
 
     Box(Modifier.fillMaxSize().background(ScgoColors.Bg0)) {
         val s = settings
-        GalaxyBackground(variant = s?.background ?: 0)
         androidx.compose.runtime.SideEffect {
             if (s != null) {
                 ScgoColors.accent = Color(s.accent)
@@ -104,12 +106,12 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
             AnimatedContent(
                 targetState = target,
                 transitionSpec = {
-                    (fadeIn(tween(380)) + scaleIn(initialScale = 0.94f, animationSpec = tween(380))) togetherWith
-                        (fadeOut(tween(200)) + scaleOut(targetScale = 1.04f, animationSpec = tween(200)))
+                    (fadeIn(tween(380)) + scaleIn(initialScale = 0.96f, animationSpec = tween(380))) togetherWith
+                        (fadeOut(tween(220)) + scaleOut(targetScale = 1.03f, animationSpec = tween(220)))
                 },
                 label = "root",
             ) { scr ->
-                Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                BlurBox(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                     when (scr) {
                         Screen.WELCOME -> WelcomeScreen(
                             onNetSchool = { vm.resetConnect(); overlay = Screen.CONNECT_NS },
@@ -122,11 +124,12 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                     targetState = tab,
                                     transitionSpec = {
                                         val dir = if (targetState > initialState) 1 else -1
-                                        (fadeIn(tween(320)) + slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 300f)) { w -> dir * w / 7 }) togetherWith
-                                            (fadeOut(tween(160)) + slideOutHorizontally(tween(220)) { w -> -dir * w / 9 })
+                                        (fadeIn(tween(320)) + slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 320f)) { w -> dir * w / 6 }) togetherWith
+                                            (fadeOut(tween(180)) + slideOutHorizontally(tween(260)) { w -> -dir * w / 8 })
                                     },
                                     label = "tab",
                                 ) { t ->
+                                  BlurBox(Modifier.fillMaxSize()) {
                                     when (Tab.entries[t]) {
                                         Tab.HOME -> HomeScreen(vm, s)
                                         Tab.SCHEDULE -> ScheduleScreen(vm, s)
@@ -140,6 +143,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                             onBells = { overlay = Screen.BELLS },
                                         )
                                     }
+                                  }
                                 }
                             }
                             BottomBar(tab) { tab = it }
@@ -157,31 +161,36 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
 
 @Composable
 private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(30.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
         val itemW = maxWidth / Tab.entries.size
-        val x by animateDpAsState(itemW * selected, spring(dampingRatio = 0.72f, stiffness = 380f), label = "tabx")
-        Box(Modifier.fillMaxWidth().glass(shape, strength = 1.1f)) {
+        val target = itemW * selected
+        val x by animateDpAsState(target, spring(dampingRatio = 0.8f, stiffness = 380f), label = "tabx")
+        // Чем дальше индикатор от цели, тем сильнее он «смазывается» и вытягивается в движении.
+        val travel = (abs((target - x).value) / itemW.value).coerceIn(0f, 2f)
+        Box(Modifier.fillMaxWidth().clip(shape).background(ScgoColors.Surface)) {
             Box(Modifier.matchParentSize()) {
                 Box(
                     Modifier.offset(x = x).width(itemW).fillMaxHeight().padding(5.dp)
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(Color.White.copy(alpha = 0.16f))
-                        .border(com.scgo.app.ui.theme.Hair, Color.White.copy(alpha = 0.85f), RoundedCornerShape(26.dp))
+                        .graphicsLayer { scaleX = 1f + travel * 0.12f }
+                        .blur((travel * 7f).dp, BlurredEdgeTreatment.Unbounded)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(ScgoColors.Surface2)
                 )
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
                 Tab.entries.forEachIndexed { i, t ->
                     val sel = i == selected
-                    val tint by animateColorAsState(if (sel) Color.White else ScgoColors.TextDim, tween(250), label = "tint")
-                    val sc by animateFloatAsState(if (sel) 1.14f else 1f, spring(dampingRatio = 0.5f, stiffness = 380f), label = "sc")
+                    val tint by animateColorAsState(if (sel) Color.White else ScgoColors.TextDim, tween(260), label = "tint")
+                    val sc by animateFloatAsState(if (sel) 1.1f else 1f, spring(dampingRatio = 0.55f, stiffness = 380f), label = "sc")
+                    val lift by animateDpAsState(if (sel) (-1).dp else 0.dp, spring(dampingRatio = 0.7f, stiffness = 400f), label = "lift")
                     Column(
                         Modifier.weight(1f).springClickable { onSelect(i) }.padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Icon(
                             t.icon, contentDescription = t.title, tint = tint,
-                            modifier = Modifier.size(22.dp).graphicsLayer { scaleX = sc; scaleY = sc },
+                            modifier = Modifier.size(22.dp).offset(y = lift).graphicsLayer { scaleX = sc; scaleY = sc },
                         )
                         Text(t.title, fontSize = 10.sp, color = tint, maxLines = 1)
                     }
