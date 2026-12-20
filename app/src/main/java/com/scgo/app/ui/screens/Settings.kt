@@ -1,6 +1,6 @@
 package com.scgo.app.ui.screens
 
-import androidx.compose.foundation.clickable
+import com.scgo.app.ui.theme.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row

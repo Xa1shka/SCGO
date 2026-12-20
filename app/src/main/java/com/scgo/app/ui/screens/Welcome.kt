@@ -8,18 +8,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -33,24 +30,26 @@ import com.scgo.app.ui.theme.ScgoLogo
 @Composable
 fun WelcomeScreen(onNetSchool: () -> Unit, onMosh: () -> Unit, onCustom: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Gap(12.dp)
-        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(150.dp))
-        ScgoLogo(size = 38)
+        Gap(20.dp)
+        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(130.dp))
         Gap(6.dp)
+        ScgoLogo(size = 44)
+        Gap(10.dp)
         Text(
-            "Расписание, звонки и перемены — всегда перед глазами",
-            color = ScgoColors.TextSecondary, fontSize = 15.sp, textAlign = TextAlign.Center,
+            "РАСПИСАНИЕ · ЗВОНКИ · ПЕРЕМЕНЫ",
+            color = ScgoColors.TextDim, fontSize = 10.sp, letterSpacing = 2.6.sp,
+            fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center,
         )
-        Gap(26.dp)
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OptionCard(Icons.Rounded.School, "NetSchool", "Подключить «Сетевой город. Образование» по логину и паролю", onNetSchool)
-            OptionCard(Icons.Rounded.School, "Моя школа", "Войти через официальный сайт school.mos.ru (экспериментально)", onMosh)
-            OptionCard(Icons.Rounded.CalendarMonth, "Моё расписание", "Без электронного дневника: создайте расписание вручную", onCustom)
+        Gap(38.dp)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            OptionCard("01", "NetSchool", "Подключить «Сетевой город. Образование» по логину и паролю", onNetSchool)
+            OptionCard("02", "Моя школа", "Войти через официальный сайт school.mos.ru (экспериментально)", onMosh)
+            OptionCard("03", "Моё расписание", "Без электронного дневника: создайте расписание вручную", onCustom)
         }
-        Gap(18.dp)
+        Gap(22.dp)
         Text(
             "Дневник можно подключить или сменить в любой момент в настройках.",
             color = ScgoColors.TextDim, fontSize = 12.sp, textAlign = TextAlign.Center,
@@ -59,14 +58,16 @@ fun WelcomeScreen(onNetSchool: () -> Unit, onMosh: () -> Unit, onCustom: () -> U
 }
 
 @Composable
-private fun OptionCard(icon: ImageVector, title: String, desc: String, onClick: () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Icon(icon, null, tint = ScgoColors.Cyan, modifier = Modifier.size(30.dp))
+private fun OptionCard(index: String, title: String, desc: String, onClick: () -> Unit) {
+    GlassCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(index, color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = FontFamily.Monospace, letterSpacing = 1.6.sp, modifier = Modifier.width(34.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(desc, color = ScgoColors.TextSecondary, fontSize = 13.sp)
+                Text(title, color = ScgoColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Light)
+                Gap(2.dp)
+                Text(desc, color = ScgoColors.TextDim, fontSize = 12.5.sp)
             }
+            Text("→", color = ScgoColors.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Light)
         }
     }
 }

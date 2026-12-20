@@ -1,7 +1,7 @@
 package com.scgo.app.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import com.scgo.app.ui.theme.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,25 +92,25 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
                 if (selected != today) {
                     Text(
                         "Сегодня", color = ScgoColors.Cyan, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable { vm.selectDate(today) }.padding(10.dp),
+                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable(shape = RoundedCornerShape(50)) { vm.selectDate(today) }.padding(10.dp),
                     )
                 }
                 if (settings.source.synced) {
                     Icon(
                         Icons.Rounded.Sync, "Обновить", tint = if (syncing) ScgoColors.TextDim else ScgoColors.Cyan,
-                        modifier = Modifier.size(40.dp).clip(CircleShape).clickable(enabled = !syncing) { vm.syncNow() }.padding(8.dp),
+                        modifier = Modifier.size(40.dp).clip(CircleShape).clickable(enabled = !syncing, shape = CircleShape) { vm.syncNow() }.padding(8.dp),
                     )
                 }
             }
             Gap(10.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.ChevronLeft, "Предыдущая неделя", tint = ScgoColors.TextSecondary,
-                    modifier = Modifier.size(36.dp).clip(CircleShape).clickable { vm.selectDate(selected.minusWeeks(1)) }.padding(4.dp))
+                    modifier = Modifier.size(36.dp).clip(CircleShape).clickable(shape = CircleShape) { vm.selectDate(selected.minusWeeks(1)) }.padding(4.dp))
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     days.forEach { d -> DayChip(d, d == selected, d == today, Modifier.weight(1f)) { vm.selectDate(d) } }
                 }
                 Icon(Icons.Rounded.ChevronRight, "Следующая неделя", tint = ScgoColors.TextSecondary,
-                    modifier = Modifier.size(36.dp).clip(CircleShape).clickable { vm.selectDate(selected.plusWeeks(1)) }.padding(4.dp))
+                    modifier = Modifier.size(36.dp).clip(CircleShape).clickable(shape = CircleShape) { vm.selectDate(selected.plusWeeks(1)) }.padding(4.dp))
             }
             Gap(12.dp)
 
@@ -146,7 +146,7 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
             Box(
                 Modifier.align(Alignment.BottomEnd).padding(20.dp).size(58.dp).clip(CircleShape)
                     .background(Brush.linearGradient(listOf(ScgoColors.Violet, ScgoColors.Blue)))
-                    .clickable { editing = Editing(null) },
+                    .clickable(shape = CircleShape) { editing = Editing(null) },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.Add, "Добавить урок", tint = Color.White, modifier = Modifier.size(28.dp)) }
         }
@@ -170,7 +170,7 @@ private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, modifier:
     Column(
         modifier.clip(shape)
             .background(if (selected) Brush.verticalGradient(listOf(ScgoColors.Violet.copy(alpha = 0.55f), ScgoColors.Blue.copy(alpha = 0.35f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.03f))))
-            .clickable(onClick = onClick).padding(vertical = 8.dp),
+            .clickable(shape = shape, onClick = onClick).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(weekdayShort(d.dayOfWeek.value), fontSize = 12.sp, color = if (selected) Color.White else ScgoColors.TextSecondary)
@@ -226,9 +226,9 @@ private fun LessonDialog(
                 ScgoField(teacher, { teacher = it }, "Преподаватель (необязательно)")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Номер урока", color = ScgoColors.TextSecondary, modifier = Modifier.weight(1f))
-                    Icon(Icons.Rounded.Remove, "Меньше", tint = ScgoColors.Cyan, modifier = Modifier.size(36.dp).clip(CircleShape).clickable { if (number > 1) number-- }.padding(6.dp))
+                    Icon(Icons.Rounded.Remove, "Меньше", tint = ScgoColors.Cyan, modifier = Modifier.size(36.dp).clip(CircleShape).clickable(shape = CircleShape) { if (number > 1) number-- }.padding(6.dp))
                     Text("$number", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp), textAlign = TextAlign.Center)
-                    Icon(Icons.Rounded.Add, "Больше", tint = ScgoColors.Cyan, modifier = Modifier.size(36.dp).clip(CircleShape).clickable { if (number < 12) number++ }.padding(6.dp))
+                    Icon(Icons.Rounded.Add, "Больше", tint = ScgoColors.Cyan, modifier = Modifier.size(36.dp).clip(CircleShape).clickable(shape = CircleShape) { if (number < 12) number++ }.padding(6.dp))
                 }
                 if (initial == null) {
                     Text("Дни недели", color = ScgoColors.TextSecondary, fontSize = 13.sp)
@@ -240,7 +240,7 @@ private fun LessonDialog(
                                 color = if (on) Color.White else ScgoColors.TextSecondary,
                                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                                     .background(if (on) ScgoColors.Violet.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.07f))
-                                    .clickable { days = if (on) days - d else days + d }
+                                    .clickable(shape = RoundedCornerShape(10.dp)) { days = if (on) days - d else days + d }
                                     .padding(vertical = 8.dp),
                             )
                         }

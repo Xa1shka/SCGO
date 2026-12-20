@@ -8,7 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import com.scgo.app.ui.theme.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +48,7 @@ private fun Swatch(color: Color, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(34.dp).clip(CircleShape).background(color)
             .border(if (selected) 3.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.25f), CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(shape = CircleShape, onClick = onClick)
     )
 }
 
@@ -84,7 +84,7 @@ fun AppearanceSection(vm: ScgoViewModel, s: AppSettings) {
                     n, fontSize = 13.sp, color = if (sel) Color.White else ScgoColors.TextSecondary,
                     modifier = Modifier.clip(CircleShape)
                         .background(if (sel) ScgoColors.Violet.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.08f))
-                        .clickable { vm.setBackground(i) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                        .clickable(shape = CircleShape) { vm.setBackground(i) }.padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
         }
@@ -141,7 +141,7 @@ fun SubjectColorsSection(vm: ScgoViewModel, s: AppSettings) {
                 Text(
                     "Авто", fontSize = 12.sp, color = ScgoColors.TextSecondary,
                     modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.08f))
-                        .clickable { vm.setSubjectColor(name, null) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        .clickable(shape = CircleShape) { vm.setSubjectColor(name, null) }.padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
         }

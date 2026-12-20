@@ -1,7 +1,7 @@
 package com.scgo.app.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import com.scgo.app.ui.theme.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -74,7 +74,7 @@ fun CustomSetupScreen(vm: ScgoViewModel, s: AppSettings, firstRun: Boolean, onCl
                             color = if (on) Color.White else ScgoColors.TextSecondary,
                             modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                                 .background(if (on) ScgoColors.Violet.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.07f))
-                                .clickable { days = days xor bit }.padding(vertical = 12.dp),
+                                .clickable(shape = RoundedCornerShape(12.dp)) { days = days xor bit }.padding(vertical = 12.dp),
                         )
                     }
                 }
