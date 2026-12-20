@@ -129,6 +129,8 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                 BlurBox(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                     when (scr) {
                         Screen.WELCOME -> WelcomeScreen(
+                            language = com.scgo.app.domain.AppLanguage.fromCode(s.language),
+                            onLanguage = { vm.setLanguage(it) },
                             onNetSchool = { vm.resetConnect(); overlay = Screen.CONNECT_NS },
                             onMosh = { vm.resetConnect(); overlay = Screen.CONNECT_MOSH },
                             onEljur = { vm.resetConnect(); overlay = Screen.CONNECT_ELJUR },

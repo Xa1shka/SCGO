@@ -230,6 +230,7 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
     fun setLive(v: Boolean) = edit { c.settings.setLive(v) }
     fun setDigest(v: Boolean) = edit { c.settings.setDigest(v) }
     fun setNewYear(v: Boolean) = edit { c.settings.setNewYear(v) }
+    fun setLanguage(v: com.scgo.app.domain.AppLanguage) = edit { if (v.available) c.settings.setLanguage(v.code) }
     fun setDevMode(v: Boolean) = edit { c.settings.setDevMode(v) }
 
     /** Режим разработчика: стереть сохранённые домашку/оценки и скачать заново. */
