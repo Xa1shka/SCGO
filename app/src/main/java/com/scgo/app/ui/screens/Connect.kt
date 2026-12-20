@@ -59,6 +59,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.scgo.app.data.net.DnevnikRuClient
 import com.scgo.app.data.net.NsSchool
+import com.scgo.app.domain.Countries
 import com.scgo.app.domain.DiaryCatalog
 import com.scgo.app.domain.Regions
 import com.scgo.app.ui.ConnectState
@@ -188,7 +189,7 @@ private fun NetSchoolContent(vm: ScgoViewModel, onClose: () -> Unit) {
         GlassCard(Modifier.fillMaxWidth()) {
             Text("1. Регион", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "Начните вводить регион — например, «Республика Мордовия». Можно сразу вставить ссылку на свой Сетевой город.",
+                "Начните вводить регион — например, «Республика Татарстан». Можно сразу вставить ссылку на свой Сетевой город.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp),
             )
             ScgoField(
@@ -223,7 +224,7 @@ private fun NetSchoolContent(vm: ScgoViewModel, onClose: () -> Unit) {
         when {
             q.length >= 2 && !urlMode && matches.isEmpty() && regionTitle == null -> NotFoundCard(
                 "Регион не найден",
-                "Введите название корректно — например, «Республика Мордовия» — либо вставьте ссылку на ваш Сетевой город (вида https://sgo.example.ru). Если не получается, напишите нам.",
+                "Введите название корректно — например, «Республика Татарстан» — либо вставьте ссылку на ваш Сетевой город (вида https://sgo.example.ru). Если не получается, напишите нам.",
             )
             regionTitle != null && serverUrl == null -> NotFoundCard(
                 "Для региона «$regionTitle» адреса пока нет",
@@ -298,11 +299,10 @@ private fun MoshContent(vm: ScgoViewModel, onClose: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Text("Экспериментально", color = ScgoColors.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Все регионы РФ", color = ScgoColors.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "Сейчас работает вход через school.mos.ru (Москва). Другие регионы добавим, когда появится проверенный доступ. " +
-                    "Войдите на официальном сайте ниже (с SMS-кодом, если он нужен). SCGO не видит ваш пароль и не обходит защиту. " +
-                    "Когда откроется дневник, нажмите «Я вошёл».",
+                "Работает во всех регионах. Войдите на официальном сайте ниже (с SMS-кодом, если он нужен). " +
+                    "SCGO не видит ваш пароль и не обходит защиту. Когда откроется дневник, нажмите «Я вошёл».",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp,
             )
         }
@@ -352,10 +352,10 @@ private fun EljurContent(vm: ScgoViewModel, onClose: () -> Unit) {
             Text("ЭлЖур", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text("Экспериментально", color = ScgoColors.Amber, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
             Text(
-                "Введите адрес вашего журнала — тот, что открывается в браузере, например school123.eljur.ru, — и логин с паролем от ЭлЖур.",
+                "Ссылка не обязательна: достаточно имени школы в ЭлЖур — например, school123 (то, что стоит перед .eljur.ru). Можно вставить и всю ссылку. Затем логин и пароль от ЭлЖур.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp),
             )
-            ScgoField(school, { school = it; vm.resetConnect() }, "Адрес школы (school123.eljur.ru)", keyboard = KeyboardType.Uri)
+            ScgoField(school, { school = it; vm.resetConnect() }, "Школа в ЭлЖур (school123)", keyboard = KeyboardType.Uri)
             Gap(8.dp)
             ScgoField(user, { user = it }, "Логин")
             Gap(8.dp)
@@ -443,11 +443,18 @@ private fun DiariesContent(onOpenPage: (Int) -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Страна", color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Pill(Countries.default.name, ScgoColors.Cyan)
+            }
+            Text("Пока доступна только Российская Федерация. Другие страны добавим позже.", color = ScgoColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        }
         Text(
             "Популярные электронные дневники. Подключаются те, у которых есть кнопка; остальные добавляем по мере появления рабочего доступа.",
             color = ScgoColors.TextSecondary, fontSize = 13.sp,
         )
-        DiaryCatalog.all.forEach { d ->
+        DiaryCatalog.forCountry(Countries.default.code).forEach { d ->
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(d.name, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))

@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.scgo.app.BuildConfig
 import com.scgo.app.ui.SupportLinks
 import com.scgo.app.domain.AppSettings
+import com.scgo.app.domain.Countries
 import com.scgo.app.domain.DiaryCatalog
 import com.scgo.app.domain.DiaryStatus
 import com.scgo.app.domain.Source
@@ -44,6 +45,7 @@ import java.util.Locale
 fun SettingsScreen(
     vm: ScgoViewModel, s: AppSettings,
     onNetSchool: () -> Unit, onMosh: () -> Unit, onEljur: () -> Unit, onDnevnik: () -> Unit, onCustom: () -> Unit, onBells: () -> Unit,
+    onPin: (PinMode) -> Unit,
 ) {
     val syncing by vm.syncing.collectAsStateWithLifecycle()
     val syncMsg by vm.syncMessage.collectAsStateWithLifecycle()
@@ -96,7 +98,12 @@ fun SettingsScreen(
                     "Менять дневник можно только здесь.",
                 color = ScgoColors.TextDim, fontSize = 12.sp,
             )
-            DiaryCatalog.all.forEach { d ->
+            Gap(10.dp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Страна", color = ScgoColors.TextSecondary, fontSize = 13.sp)
+                Pill(Countries.default.name, ScgoColors.Cyan)
+            }
+            DiaryCatalog.forCountry(Countries.default.code).forEach { d ->
                 Gap(12.dp)
                 val active = d.source != null && d.source == s.source
                 val open: (() -> Unit)? = when (d.tab) {
@@ -171,6 +178,18 @@ fun SettingsScreen(
             }
         }
 
+        SectionTitle("Безопасность")
+        GlassCard(Modifier.fillMaxWidth()) {
+            val pinSet by vm.pinSet.collectAsStateWithLifecycle()
+            if (!pinSet) {
+                SettingRow("PIN-код", "Закрыть приложение четырёхзначным кодом при запуске и после сворачивания") { onPin(PinMode.SET) }
+            } else {
+                SettingRow("Сменить PIN-код", "PIN-код включён") { onPin(PinMode.CHANGE) }
+                Gap(10.dp)
+                SettingRow("Отключить PIN-код", "Потребуется ввести текущий код") { onPin(PinMode.OFF) }
+            }
+        }
+
         SectionTitle("Собственное расписание")
         GlassCard(Modifier.fillMaxWidth()) {
             SettingRow("Звонки и перемены", "Время начала и окончания уроков", onBells)
@@ -189,6 +208,51 @@ fun SettingsScreen(
             )
             Gap(12.dp)
             GhostButton("Написать в поддержку", Modifier.fillMaxWidth()) { SupportLinks.open(ctx) }
+        }
+
+        // Самая последняя настройка.
+        SectionTitle("Для разработчиков")
+        GlassCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Режим разработчика", color = ScgoColors.TextPrimary, fontSize = 15.sp)
+                    Text("Диагностика, отчёт для поддержки и служебные действия", color = ScgoColors.TextDim, fontSize = 12.sp)
+                }
+                Switch(
+                    checked = s.devMode, onCheckedChange = { vm.setDevMode(it) },
+                    colors = SwitchDefaults.colors(checkedTrackColor = ScgoColors.Violet, checkedThumbColor = Color.White),
+                )
+            }
+            if (s.devMode) {
+                val diary by vm.diaryData.collectAsStateWithLifecycle()
+                val pinOn by vm.pinSet.collectAsStateWithLifecycle()
+                val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                val report = buildString {
+                    appendLine("SCGO ${BuildConfig.VERSION_NAME} (сборка ${BuildConfig.VERSION_CODE})")
+                    appendLine("Android API ${android.os.Build.VERSION.SDK_INT}, ${android.os.Build.MODEL}")
+                    appendLine("Источник: ${s.source.label} (${s.source.origin ?: "—"})")
+                    appendLine("Автосинхронизация: ${if (s.autoSync) "вкл" else "выкл"}")
+                    appendLine(
+                        "Последняя синхронизация: " +
+                            if (s.lastSyncMs > 0) SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault()).format(Date(s.lastSyncMs)) else "не было"
+                    )
+                    appendLine("Сообщение синхронизации: ${syncMsg ?: "—"}")
+                    appendLine("Дневник: домашка ${diary.homework.size}, оценки ${diary.marks.size}, итоговые ${diary.finals.size}, учителя ${diary.teachers.size}")
+                    append("PIN-код: ${if (pinOn) "включён" else "выключен"}")
+                }
+                Gap(12.dp)
+                Text(report, color = ScgoColors.TextSecondary, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                Gap(12.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton("Скопировать отчёт", Modifier.fillMaxWidth()) {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(report))
+                    }
+                    if (s.source.synced) {
+                        GhostButton(if (syncing) "Синхронизация…" else "Синхронизировать принудительно", Modifier.fillMaxWidth()) { if (!syncing) vm.syncNow() }
+                        GhostButton("Очистить кэш дневника и загрузить заново", Modifier.fillMaxWidth(), color = ScgoColors.Danger) { vm.clearDiaryCache() }
+                    }
+                }
+            }
         }
         Gap(8.dp)
     }
