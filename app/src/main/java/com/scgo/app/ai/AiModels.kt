@@ -6,43 +6,30 @@ data class AiModel(
     val title: String,
     val tagline: String,
     val about: String,
+    /** Примерный размер: точный берётся из ответа сервера во время скачивания. */
     val sizeBytes: Long,
     val url: String,
     val fileName: String,
     /** Понимает фотографии (можно присылать задания). */
     val vision: Boolean,
-    /** Для скачивания нужен токен Hugging Face и принятая лицензия. */
-    val gated: Boolean,
-    /** Контекст модели (токены на запрос + ответ). */
-    val maxTokens: Int,
     val pageUrl: String? = null,
 )
 
+/**
+ * В приложении одна встроенная модель: InternVL3.5 1B (формат LiteRT-LM).
+ * Лицензия Apache-2.0, скачивается с Hugging Face без регистрации и токена.
+ */
 object AiCatalog {
-    const val CUSTOM_ID = "custom"
-
-    val builtin: List<AiModel> = listOf(
-        AiModel(
-            id = "gemma3n-e2b",
-            title = "Gemma 3n E2B",
-            tagline = "Текст + фото заданий",
-            about = "Лучший выбор: понимает фотографии, хорошо объясняет решения по шагам. Нужен телефон с 6+ ГБ памяти.",
-            sizeBytes = 3_136_226_711L,
-            url = "https://huggingface.co/google/gemma-3n-E2B-it-litert-preview/resolve/main/gemma-3n-E2B-it-int4.task",
-            fileName = "gemma-3n-E2B-it-int4.task",
-            vision = true, gated = true, maxTokens = 4096,
-            pageUrl = "https://huggingface.co/google/gemma-3n-E2B-it-litert-preview",
-        ),
-        AiModel(
-            id = "qwen25-15b",
-            title = "Qwen 2.5 · 1.5B",
-            tagline = "Только текст · лёгкая",
-            about = "Быстрая и компактная, скачивается без регистрации. Фото не понимает, но отвечает на вопросы и объясняет темы.",
-            sizeBytes = 1_600_000_000L,
-            url = "https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct/resolve/main/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv1280.task",
-            fileName = "Qwen2.5-1.5B-Instruct_q8_ekv1280.task",
-            vision = false, gated = false, maxTokens = 1280,
-            pageUrl = "https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct",
-        ),
+    val model = AiModel(
+        id = "internvl35-1b",
+        title = "InternVL 3.5 · 1B",
+        tagline = "Текст и фото заданий · быстрая",
+        about = "Одна лёгкая модель на всё: отвечает на вопросы, объясняет темы и разбирает задания по фото. " +
+            "Скачивается без регистрации, дальше работает без интернета.",
+        sizeBytes = 820_000_000L,
+        url = "https://huggingface.co/litert-community/InternVL3_5-1B/resolve/main/model.litertlm",
+        fileName = "InternVL3_5-1B.litertlm",
+        vision = true,
+        pageUrl = "https://huggingface.co/litert-community/InternVL3_5-1B",
     )
 }

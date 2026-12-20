@@ -4,19 +4,24 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.media.ExifInterface as AxExif
 import android.net.Uri
 import android.os.StatFs
-import android.media.ExifInterface as AxExif
 import androidx.glance.appwidget.updateAll
-import com.google.mediapipe.framework.image.BitmapImageBuilder
-import com.google.mediapipe.tasks.genai.llminference.GraphOptions
-import com.google.mediapipe.tasks.genai.llminference.LlmInference
-import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Conversation
+import com.google.ai.edge.litertlm.ConversationConfig
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.SamplerConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,8 +33,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.util.UUID
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 enum class SlotStatus { ABSENT, DOWNLOADING, READY }
@@ -51,13 +60,16 @@ data class ChatMsg(
     val id: Long,
     val fromUser: Boolean,
     val text: String,
-    val image: Bitmap? = null,
+    /** Путь к фото, которое приложено к сообщению. */
+    val imagePath: String? = null,
     val streaming: Boolean = false,
     val error: Boolean = false,
 )
 
+data class ChatInfo(val id: String, val title: String, val updated: Long)
+
 /**
- * Локальный ИИ: скачивание/импорт модели, загрузка в память и чат (в т.ч. с фото).
+ * Локальный ИИ: скачивание модели, загрузка в память, чаты (с фото). Рантайм — LiteRT-LM.
  * Всё работает на устройстве, интернет нужен только для скачивания модели.
  */
 class AiManager(context: Context) {
@@ -65,34 +77,47 @@ class AiManager(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val prefs = app.getSharedPreferences("scgo_ai", Context.MODE_PRIVATE)
     private val dir = File(app.filesDir, "ai").apply { mkdirs() }
+    private val chatsDir = File(dir, "chats").apply { mkdirs() }
+    private val imgDir = File(dir, "img").apply { mkdirs() }
+    private val engineCache = File(app.cacheDir, "litert").apply { mkdirs() }
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
-    private val jobs = HashMap<String, Job>()
     private val loadLock = Mutex()
 
-    private val _slots = MutableStateFlow<Map<String, ModelSlot>>(emptyMap())
-    val slots: StateFlow<Map<String, ModelSlot>> = _slots.asStateFlow()
-    private val _models = MutableStateFlow<List<AiModel>>(emptyList())
-    val models: StateFlow<List<AiModel>> = _models.asStateFlow()
+    /** Все операции с нативным движком идут в одном потоке: так безопаснее для LiteRT-LM. */
+    private val llmDispatcher = Executors.newSingleThreadExecutor { r -> Thread(null, r, "scgo-llm", 8L * 1024 * 1024) }
+        .asCoroutineDispatcher()
+
+    val model: AiModel = AiCatalog.model
+    private val modelFile get() = File(dir, model.fileName)
+    private val partFile get() = File(dir, model.fileName + ".part")
+
+    private val _slot = MutableStateFlow(ModelSlot(total = model.sizeBytes))
+    val slot: StateFlow<ModelSlot> = _slot.asStateFlow()
     private val _engine = MutableStateFlow(EngineState())
     val engine: StateFlow<EngineState> = _engine.asStateFlow()
     private val _messages = MutableStateFlow<List<ChatMsg>>(emptyList())
     val messages: StateFlow<List<ChatMsg>> = _messages.asStateFlow()
     private val _generating = MutableStateFlow(false)
     val generating: StateFlow<Boolean> = _generating.asStateFlow()
-    private val _active = MutableStateFlow(prefs.getString("active", null))
-    val active: StateFlow<String?> = _active.asStateFlow()
+    private val _chats = MutableStateFlow<List<ChatInfo>>(emptyList())
+    val chats: StateFlow<List<ChatInfo>> = _chats.asStateFlow()
+    private val _currentId = MutableStateFlow("")
+    val currentId: StateFlow<String> = _currentId.asStateFlow()
 
-    private var llm: LlmInference? = null
-    private var session: LlmInferenceSession? = null
-    private var loadedId: String? = null
+    private val index = HashMap<String, ChatInfo>()
+    private var currentTitle = NEW_TITLE
+
+    private var llm: Engine? = null
+    private var conversation: Conversation? = null
     private var loadedGpu = false
-    private var freshSession = true
+    @Volatile private var convStale = false
+    @Volatile private var convFresh = true
     private var nextId = 1L
+    private var dlJob: Job? = null
+    private var genJob: Job? = null
+    @Volatile private var gen = 0
 
-    var hfToken: String
-        get() = prefs.getString("hf_token", "") ?: ""
-        set(v) { prefs.edit().putString("hf_token", v.trim()).apply() }
     var useGpu: Boolean
         get() = prefs.getBoolean("gpu", false)
         set(v) { prefs.edit().putBoolean("gpu", v).apply() }
@@ -100,76 +125,60 @@ class AiManager(context: Context) {
     val lastQuestion: String get() = prefs.getString("last_q", "") ?: ""
     val lastAnswer: String get() = prefs.getString("last_a", "") ?: ""
 
-    init { refresh() }
-
-    // ------------------------------------------------------------------ каталог и состояние файлов
-
-    private fun customModel(): AiModel? {
-        val f = File(dir, "custom.task")
-        if (!f.exists()) return null
-        val name = prefs.getString("custom_name", "Своя модель") ?: "Своя модель"
-        val vision = prefs.getBoolean("custom_vision", false)
-        return AiModel(
-            id = AiCatalog.CUSTOM_ID, title = name, tagline = if (vision) "Импортирована · фото" else "Импортирована",
-            about = "Файл, который вы загрузили сами.", sizeBytes = f.length(), url = "", fileName = "custom.task",
-            vision = vision, gated = false, maxTokens = if (vision) 4096 else 1280,
-        )
+    init {
+        cleanupLegacy()
+        refreshSlot()
+        loadIndex()
+        val last = prefs.getString("chat", null)
+        if (last != null && index.containsKey(last)) openChat(last) else openFresh()
     }
 
-    fun model(id: String?): AiModel? = _models.value.firstOrNull { it.id == id }
+    // ------------------------------------------------------------------ состояние модели
 
-    private fun refresh() {
-        val all = AiCatalog.builtin + listOfNotNull(customModel())
-        _models.value = all
-        val old = _slots.value
-        _slots.value = all.associate { m ->
-            val f = File(dir, m.fileName)
-            val part = File(dir, m.fileName + ".part")
-            val prev = old[m.id]
-            m.id to when {
-                f.exists() && f.length() > 0 -> ModelSlot(SlotStatus.READY, f.length(), f.length())
-                prev != null && prev.status == SlotStatus.DOWNLOADING -> prev
-                else -> ModelSlot(SlotStatus.ABSENT, part.takeIf { it.exists() }?.length() ?: 0L, m.sizeBytes, prev?.error)
-            }
+    /** Старые модели (Gemma, Qwen, импортированные .task) больше не нужны — освобождаем место. */
+    private fun cleanupLegacy() {
+        dir.listFiles()?.forEach { f ->
+            if (f.isFile && f.name != model.fileName && f.name != model.fileName + ".part" &&
+                (f.name.endsWith(".task") || f.name.endsWith(".task.part") || f.name.endsWith(".litertlm"))
+            ) f.delete()
         }
     }
 
-    private fun setSlot(id: String, s: ModelSlot) { _slots.update { it + (id to s) } }
-
-    fun hasReadyModel(): Boolean = _slots.value.any { it.value.status == SlotStatus.READY }
-
-    fun select(id: String) {
-        if (_active.value != id) { stop(); _messages.value = emptyList(); session?.let { runCatching { it.close() }; session = null } }
-        _active.value = id
-        prefs.edit().putString("active", id).apply()
+    private fun refreshSlot() {
+        val f = modelFile
+        val part = partFile
+        val prev = _slot.value
+        _slot.value = when {
+            f.exists() && f.length() > 0 -> ModelSlot(SlotStatus.READY, f.length(), f.length())
+            prev.status == SlotStatus.DOWNLOADING -> prev
+            else -> ModelSlot(SlotStatus.ABSENT, part.takeIf { it.exists() }?.length() ?: 0L, model.sizeBytes, prev.error)
+        }
     }
+
+    private fun setSlot(s: ModelSlot) { _slot.value = s }
+
+    fun hasReadyModel(): Boolean = _slot.value.status == SlotStatus.READY
 
     // ------------------------------------------------------------------ скачивание
 
-    fun download(m: AiModel) {
-        if (jobs[m.id]?.isActive == true) return
+    fun download() {
+        if (dlJob?.isActive == true) return
+        val m = model
+        val part = partFile
         val free = runCatching { StatFs(dir.path).availableBytes }.getOrDefault(Long.MAX_VALUE)
-        val part = File(dir, m.fileName + ".part")
-        if (free < m.sizeBytes - part.length() + 200_000_000L) {
-            setSlot(m.id, ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes, "Не хватает места: нужно около ${(m.sizeBytes - part.length()) / 1_000_000_000L + 1} ГБ свободно"))
+        if (free < m.sizeBytes - part.length() + 150_000_000L) {
+            setSlot(ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes, "Не хватает места: освободите около 1 ГБ и повторите"))
             return
         }
-        setSlot(m.id, ModelSlot(SlotStatus.DOWNLOADING, part.length(), m.sizeBytes))
-        jobs[m.id] = scope.launch(Dispatchers.IO) {
+        setSlot(ModelSlot(SlotStatus.DOWNLOADING, part.length(), m.sizeBytes))
+        dlJob = scope.launch(Dispatchers.IO) {
             try {
                 var have = part.length()
-                val req = Request.Builder().url(m.url).apply {
-                    if (have > 0) header("Range", "bytes=$have-")
-                    if (m.gated && hfToken.isNotBlank()) header("Authorization", "Bearer $hfToken")
-                }.build()
+                val req = Request.Builder().url(m.url).apply { if (have > 0) header("Range", "bytes=$have-") }.build()
                 http.newCall(req).execute().use { r ->
                     when {
-                        r.code == 401 || r.code == 403 -> error(
-                            if (hfToken.isBlank()) "Нужен токен Hugging Face: войдите на сайте, примите лицензию модели и вставьте токен ниже"
-                            else "Нет доступа: примите лицензию модели на странице Hugging Face и проверьте токен"
-                        )
                         r.code == 416 -> { /* файл уже докачан */ }
-                        !r.isSuccessful -> error("Сервер ответил ${r.code}")
+                        !r.isSuccessful -> error("Сервер ответил ${r.code}. Попробуйте позже")
                         else -> {
                             val append = r.code == 206
                             if (!append) have = 0
@@ -190,7 +199,7 @@ class AiManager(context: Context) {
                                         val now = System.currentTimeMillis()
                                         if (now - lastTick > 300) {
                                             lastTick = now
-                                            setSlot(m.id, ModelSlot(SlotStatus.DOWNLOADING, done, total))
+                                            setSlot(ModelSlot(SlotStatus.DOWNLOADING, done, total))
                                         }
                                     }
                                 }
@@ -198,135 +207,210 @@ class AiManager(context: Context) {
                         }
                     }
                 }
-                val dst = File(dir, m.fileName)
-                if (part.length() < 20_000_000L) { part.delete(); error("Скачался не файл модели. Проверьте токен и лицензию.") }
+                if (part.length() < 20_000_000L) { part.delete(); error("Скачался не файл модели. Проверьте интернет и повторите") }
+                val dst = modelFile
                 dst.delete()
                 if (!part.renameTo(dst)) error("Не удалось сохранить файл модели")
-                refresh()
-                select(m.id)
+                refreshSlot()
+                warmUp()
             } catch (e: CancellationException) {
-                setSlot(m.id, ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes))
+                setSlot(ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes))
                 throw e
             } catch (e: Exception) {
-                setSlot(m.id, ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes, e.message ?: "Ошибка загрузки"))
+                setSlot(ModelSlot(SlotStatus.ABSENT, part.length(), m.sizeBytes, e.message ?: "Ошибка загрузки"))
             }
         }
     }
 
-    fun pause(m: AiModel) { jobs[m.id]?.cancel() }
+    fun pause() { dlJob?.cancel() }
 
-    fun delete(m: AiModel) {
-        jobs[m.id]?.cancel()
+    /** Полностью удаляет модель с телефона. Чаты остаются. */
+    fun deleteModel() {
+        stop()
+        dlJob?.cancel()
         scope.launch {
-            if (loadedId == m.id) unload()
+            loadLock.withLock { withContext(llmDispatcher) { closeAll() } }
+            _engine.value = EngineState()
             withContext(Dispatchers.IO) {
-                File(dir, m.fileName).delete(); File(dir, m.fileName + ".part").delete()
+                modelFile.delete(); partFile.delete()
+                engineCache.deleteRecursively(); engineCache.mkdirs()
             }
-            if (_active.value == m.id) { _active.value = null; prefs.edit().remove("active").apply() }
-            refresh()
-        }
-    }
-
-    /** Импорт файла модели (.task), выбранного на телефоне. */
-    fun import(uri: Uri, displayName: String, onDone: (String?) -> Unit) {
-        val id = AiCatalog.CUSTOM_ID
-        setSlot(id, ModelSlot(SlotStatus.DOWNLOADING, 0, 1))
-        scope.launch(Dispatchers.IO) {
-            val tmp = File(dir, "custom.task.part")
-            try {
-                val total = app.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
-                app.contentResolver.openInputStream(uri)!!.use { inp ->
-                    FileOutputStream(tmp).use { out ->
-                        val buf = ByteArray(256 * 1024); var done = 0L; var tick = 0L
-                        while (true) {
-                            val n = inp.read(buf); if (n < 0) break
-                            out.write(buf, 0, n); done += n
-                            val now = System.currentTimeMillis()
-                            if (now - tick > 300) { tick = now; setSlot(id, ModelSlot(SlotStatus.DOWNLOADING, done, if (total > 0) total else done + 1)) }
-                        }
-                    }
-                }
-                if (loadedId == id) unload()
-                val dst = File(dir, "custom.task"); dst.delete(); tmp.renameTo(dst)
-                val n = displayName.removeSuffix(".task").ifBlank { "Своя модель" }
-                prefs.edit().putString("custom_name", n).putBoolean("custom_vision", n.contains("3n", true) || n.contains("vision", true)).apply()
-                refresh(); select(id)
-                onDone(null)
-            } catch (e: Exception) {
-                tmp.delete(); refresh()
-                onDone(e.message ?: "Не удалось прочитать файл")
-            }
+            _slot.value = ModelSlot(SlotStatus.ABSENT, 0L, model.sizeBytes)
         }
     }
 
     // ------------------------------------------------------------------ загрузка модели в память
 
     fun warmUp() {
-        val m = model(_active.value) ?: return
-        if (_slots.value[m.id]?.status != SlotStatus.READY) return
-        scope.launch { ensureLoaded(m) }
+        if (_slot.value.status != SlotStatus.READY) return
+        scope.launch { ensureReady() }
     }
 
-    private suspend fun ensureLoaded(m: AiModel): Boolean = loadLock.withLock {
-        if (loadedId == m.id && loadedGpu == useGpu && llm != null && session != null) return true
-        _engine.value = EngineState(m.id, EnginePhase.LOADING)
-        withContext(Dispatchers.Default) {
+    fun retryLoad() { _engine.value = EngineState(); warmUp() }
+
+    /** Переключение GPU: движок будет перезагружен при следующем запросе. */
+    fun setGpu(v: Boolean) { useGpu = v; _engine.value = EngineState(); warmUp() }
+
+    private suspend fun ensureReady(): Boolean = loadLock.withLock {
+        val gpu = useGpu
+        if (llm != null && loadedGpu == gpu) {
+            if (conversation == null || convStale) withContext(llmDispatcher) { newConversation() }
+            return@withLock true
+        }
+        _engine.value = EngineState(model.id, EnginePhase.LOADING)
+        withContext(llmDispatcher) {
             try {
-                unloadNow()
-                val opts = LlmInference.LlmInferenceOptions.builder()
-                    .setModelPath(File(dir, m.fileName).absolutePath)
-                    .setMaxTokens(m.maxTokens)
-                    .setPreferredBackend(if (useGpu) LlmInference.Backend.GPU else LlmInference.Backend.CPU)
-                    .setMaxNumImages(if (m.vision) 1 else 0)
-                    .build()
-                llm = LlmInference.createFromOptions(app, opts)
-                loadedId = m.id; loadedGpu = useGpu
-                newSession(m)
-                _engine.value = EngineState(m.id, EnginePhase.READY)
+                closeAll()
+                val e = Engine(
+                    EngineConfig(
+                        modelPath = modelFile.absolutePath,
+                        backend = if (gpu) Backend.GPU() else Backend.CPU(),
+                        visionBackend = if (gpu) Backend.GPU() else Backend.CPU(),
+                        cacheDir = engineCache.path,
+                    )
+                )
+                e.initialize() // тяжёлая операция: выполняется не в главном потоке
+                llm = e; loadedGpu = gpu
+                newConversation()
+                _engine.value = EngineState(model.id, EnginePhase.READY)
                 true
-            } catch (e: Throwable) {
-                unloadNow()
-                _engine.value = EngineState(m.id, EnginePhase.ERROR,
-                    "Не удалось запустить модель: ${e.message ?: e.javaClass.simpleName}. Попробуйте другую модель или выключите GPU.")
+            } catch (t: Throwable) {
+                closeAll()
+                _engine.value = EngineState(
+                    model.id, EnginePhase.ERROR,
+                    "Не удалось запустить модель: ${t.message ?: t.javaClass.simpleName}. " +
+                        if (gpu) "Выключите ускорение GPU в меню и повторите." else "Закройте другие приложения и повторите.",
+                )
                 false
             }
         }
     }
 
-    private fun newSession(m: AiModel) {
-        runCatching { session?.close() }
-        val so = LlmInferenceSession.LlmInferenceSessionOptions.builder()
-            .setTopK(40).setTopP(0.95f).setTemperature(0.7f)
-            .apply { if (m.vision) setGraphOptions(GraphOptions.builder().setEnableVisionModality(true).build()) }
-            .build()
-        session = LlmInferenceSession.createFromOptions(llm!!, so)
-        freshSession = true
+    /** Вызывать только из [llmDispatcher]. */
+    private fun newConversation() {
+        runCatching { conversation?.close() }
+        conversation = llm!!.createConversation(
+            ConversationConfig(
+                systemInstruction = Contents.of(SYSTEM),
+                samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.7),
+            )
+        )
+        convStale = false
+        convFresh = true
     }
 
-    private fun unloadNow() {
-        runCatching { session?.close() }; runCatching { llm?.close() }
-        session = null; llm = null; loadedId = null
+    /** Вызывать только из [llmDispatcher]. */
+    private fun closeAll() {
+        runCatching { conversation?.close() }
+        runCatching { llm?.close() }
+        conversation = null; llm = null
     }
 
-    suspend fun unload() = loadLock.withLock {
-        withContext(Dispatchers.Default) { unloadNow() }
-        _engine.value = EngineState()
+    // ------------------------------------------------------------------ чаты
+
+    private fun chatFile(id: String) = File(chatsDir, "$id.json")
+
+    private fun loadIndex() {
+        index.clear()
+        chatsDir.listFiles { f -> f.name.endsWith(".json") }?.forEach { f ->
+            runCatching {
+                val o = JSONObject(f.readText())
+                val id = o.getString("id")
+                index[id] = ChatInfo(id, o.optString("title", NEW_TITLE), o.optLong("updated", f.lastModified()))
+            }
+        }
     }
 
-    fun retryLoad() { _engine.value = EngineState(); warmUp() }
+    private fun publishChats() {
+        val list = index.values.toMutableList()
+        val cur = _currentId.value
+        if (cur.isNotEmpty() && !index.containsKey(cur)) list += ChatInfo(cur, NEW_TITLE, Long.MAX_VALUE)
+        _chats.value = list.sortedByDescending { it.updated }
+    }
 
-    // ------------------------------------------------------------------ чат
+    private fun persistCurrent() {
+        val id = _currentId.value
+        val msgs = _messages.value.filter { !it.streaming }
+        if (id.isEmpty() || msgs.isEmpty()) return
+        if (currentTitle == NEW_TITLE) {
+            msgs.firstOrNull { it.fromUser }?.text?.replace('\n', ' ')?.trim()?.takeIf { it.isNotEmpty() }
+                ?.let { currentTitle = if (it.length > 32) it.take(32).trimEnd() + "…" else it }
+        }
+        val now = System.currentTimeMillis()
+        val arr = JSONArray()
+        msgs.forEach { m ->
+            arr.put(JSONObject().put("id", m.id).put("u", m.fromUser).put("t", m.text).put("e", m.error).apply { m.imagePath?.let { put("img", it) } })
+        }
+        val o = JSONObject().put("id", id).put("title", currentTitle).put("updated", now).put("msgs", arr)
+        runCatching { chatFile(id).writeText(o.toString()) }
+        index[id] = ChatInfo(id, currentTitle, now)
+        publishChats()
+    }
 
-    fun clearChat() {
-        stop()
+    private fun resetConversationSoon() { convStale = true; convFresh = true }
+
+    private fun openFresh() {
+        _currentId.value = UUID.randomUUID().toString()
+        currentTitle = NEW_TITLE
         _messages.value = emptyList()
-        val m = model(loadedId) ?: return
-        scope.launch { loadLock.withLock { withContext(Dispatchers.Default) { runCatching { newSession(m) } } } }
+        nextId = 1L
+        prefs.edit().putString("chat", _currentId.value).apply()
+        resetConversationSoon()
+        publishChats()
     }
+
+    fun newChat() {
+        stop()
+        if (_messages.value.isEmpty()) return
+        openFresh()
+    }
+
+    fun openChat(id: String) {
+        if (id == _currentId.value) return
+        stop()
+        val f = chatFile(id)
+        val loaded = runCatching {
+            val o = JSONObject(f.readText())
+            val arr = o.getJSONArray("msgs")
+            currentTitle = o.optString("title", NEW_TITLE)
+            (0 until arr.length()).map { i ->
+                val m = arr.getJSONObject(i)
+                ChatMsg(m.getLong("id"), m.getBoolean("u"), m.getString("t"), m.optString("img").takeIf { it.isNotEmpty() && File(it).exists() }, error = m.optBoolean("e"))
+            }
+        }.getOrNull()
+        if (loaded == null) { openFresh(); return }
+        _currentId.value = id
+        _messages.value = loaded
+        nextId = (loaded.maxOfOrNull { it.id } ?: 0L) + 1
+        prefs.edit().putString("chat", id).apply()
+        resetConversationSoon()
+        publishChats()
+    }
+
+    fun deleteChat(id: String) {
+        val wasCurrent = id == _currentId.value
+        if (wasCurrent) stop()
+        chatFile(id).delete()
+        imgDir.listFiles { f -> f.name.startsWith("${id}_") }?.forEach { it.delete() }
+        index.remove(id)
+        if (wasCurrent) {
+            val next = index.values.maxByOrNull { it.updated }
+            if (next != null) { _currentId.value = ""; openChat(next.id) } else openFresh()
+        }
+        publishChats()
+    }
+
+    fun deleteCurrentChat() = deleteChat(_currentId.value)
+
+    // ------------------------------------------------------------------ сообщения
 
     fun stop() {
-        runCatching { session?.cancelGenerateResponseAsync() }
+        if (!_generating.value) return
+        gen++ // запоздавшие куски старого ответа больше не попадут в чат
+        scope.launch(llmDispatcher) { runCatching { conversation?.cancelProcess() } }
+        genJob?.cancel()
         finishLast(null)
+        persistCurrent()
     }
 
     private fun finishLast(error: String?) {
@@ -337,7 +421,7 @@ class AiManager(context: Context) {
                 list.dropLast(1) + l.copy(
                     streaming = false,
                     error = error != null,
-                    text = if (error != null) (l.text.ifBlank { "" } + (if (l.text.isBlank()) "" else "\n\n") + error) else l.text.ifBlank { "(пустой ответ)" },
+                    text = if (error != null) (l.text + (if (l.text.isBlank()) "" else "\n\n") + error) else l.text.ifBlank { "(пустой ответ)" },
                 )
             }
         }
@@ -345,38 +429,66 @@ class AiManager(context: Context) {
     }
 
     private fun appendToLast(part: String) {
+        if (part.isEmpty()) return
         _messages.update { list ->
             if (list.isEmpty() || !list.last().streaming) list
             else list.dropLast(1) + list.last().let { it.copy(text = it.text + part) }
         }
     }
 
+    private fun saveImage(chatId: String, msgId: Long, bmp: Bitmap): String? = runCatching {
+        val f = File(imgDir, "${chatId}_$msgId.jpg")
+        FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        f.absolutePath
+    }.getOrNull()
+
+    /** Короткая сводка прошлого разговора: нужна, когда открыт старый чат, а у модели «чистая» память. */
+    private fun recapOf(history: List<ChatMsg>): String {
+        val tail = history.filter { !it.error && it.text.isNotBlank() }.takeLast(6)
+        if (tail.isEmpty()) return ""
+        val sb = StringBuilder("Раньше мы говорили об этом (для контекста):\n")
+        tail.forEach { sb.append(if (it.fromUser) "Ученик: " else "Ты: ").append(it.text.take(220).replace('\n', ' ')).append('\n') }
+        sb.append("\nНовое сообщение ученика: ")
+        return sb.toString().take(1100)
+    }
+
     fun send(textRaw: String, image: Bitmap?) {
-        if (_generating.value) return
-        val m = model(_active.value) ?: return
-        val text = textRaw.trim().ifBlank { if (image != null) "Реши задание на фото. Объясни решение по шагам и дай ответ." else return }
-        val img = if (m.vision) image else null
+        if (_generating.value || _slot.value.status != SlotStatus.READY) return
+        val typed = textRaw.trim()
+        if (typed.isEmpty() && image == null) return
+        val text = typed.ifEmpty { "Реши задание на фото. Сначала кратко перепиши условие, затем объясни решение по шагам и дай ответ." }
+        val history = _messages.value
+        val chatId = _currentId.value
+        val userId = nextId++
+        val imgPath = image?.let { saveImage(chatId, userId, it) }
+        val myGen = ++gen
         _generating.value = true
-        _messages.update { it + ChatMsg(nextId++, true, textRaw.trim().ifBlank { "Реши задание на фото" }, img) + ChatMsg(nextId++, false, "", streaming = true) }
-        scope.launch {
-            if (!ensureLoaded(m)) { finishLast(_engine.value.error ?: "Модель не запущена"); return@launch }
+        _messages.update {
+            it + ChatMsg(userId, true, typed.ifEmpty { "Реши задание по фото" }, imgPath) + ChatMsg(nextId++, false, "", streaming = true)
+        }
+        persistCurrent()
+        genJob = scope.launch {
+            if (!ensureReady()) {
+                if (myGen == gen) { finishLast(_engine.value.error ?: "Модель не запущена"); persistCurrent() }
+                return@launch
+            }
             try {
-                val s = session ?: error("Сессия не создана")
-                val prompt = if (freshSession) SYSTEM + "\n\n" + text else text
-                s.addQueryChunk(prompt)
-                freshSession = false
-                if (img != null) s.addImage(BitmapImageBuilder(img).build())
-                s.generateResponseAsync { partial, done ->
-                    if (partial.isNotEmpty()) appendToLast(partial)
-                    if (done) {
-                        finishLast(null)
-                        saveLast(text)
-                    }
+                val prompt = (if (convFresh && history.isNotEmpty()) recapOf(history) else "") + text
+                val contents = if (imgPath != null) Contents.of(Content.ImageFile(imgPath), Content.Text(prompt)) else Contents.of(prompt)
+                convFresh = false
+                withContext(llmDispatcher) {
+                    conversation!!.sendMessageAsync(contents).collect { part -> if (gen == myGen) appendToLast(part.toString()) }
                 }
+                if (gen == myGen) { finishLast(null); persistCurrent(); saveLast(text) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
-                // Скорее всего переполнился контекст: начинаем диалог заново, чтобы модель не «застряла».
-                loadLock.withLock { runCatching { newSession(m) } }
-                finishLast("Контекст диалога заполнен или произошла ошибка (${e.message ?: e.javaClass.simpleName}). Диалог для модели сброшен — задайте вопрос ещё раз.")
+                // Скорее всего переполнился контекст (у модели он небольшой): начинаем диалог заново.
+                convStale = true
+                if (gen == myGen) {
+                    finishLast("Диалог стал слишком длинным или произошла ошибка (${e.message ?: e.javaClass.simpleName}). Память модели сброшена — задайте вопрос ещё раз.")
+                    persistCurrent()
+                }
             }
         }
     }
@@ -388,8 +500,9 @@ class AiManager(context: Context) {
     }
 
     companion object {
+        private const val NEW_TITLE = "Новый чат"
         private const val SYSTEM =
-            "Ты — школьный AI-помощник приложения SCGO. Отвечай по-русски, дружелюбно и по делу. " +
+            "Ты — школьный AI-помощник приложения SCGO. Отвечай по-русски, дружелюбно, коротко и по делу. " +
                 "Решая задачи, показывай шаги и в конце давай чёткий ответ. Если на фото задание — сначала кратко перепиши условие. " +
                 "Если не уверен, так и скажи."
 
