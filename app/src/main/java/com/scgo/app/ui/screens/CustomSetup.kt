@@ -73,7 +73,7 @@ fun CustomSetupScreen(vm: ScgoViewModel, s: AppSettings, firstRun: Boolean, onCl
                             weekdayShort(d), textAlign = TextAlign.Center, fontSize = 14.sp,
                             color = if (on) Color.White else ScgoColors.TextSecondary,
                             modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                .background(if (on) ScgoColors.Violet.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.07f))
+                                .background(if (on) ScgoColors.Selected else ScgoColors.Surface2)
                                 .clickable(shape = RoundedCornerShape(12.dp)) { days = days xor bit }.padding(vertical = 12.dp),
                         )
                     }

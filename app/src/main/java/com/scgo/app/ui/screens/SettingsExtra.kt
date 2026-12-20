@@ -47,7 +47,7 @@ private val bgNames = listOf("Галактика", "Туманность", "Зв
 private fun Swatch(color: Color, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(34.dp).clip(CircleShape).background(color)
-            .border(if (selected) 3.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.25f), CircleShape)
+            .border(if (selected) 2.dp else 0.dp, Color.White, CircleShape)
             .clickable(shape = CircleShape, onClick = onClick)
     )
 }

@@ -101,7 +101,6 @@ fun SettingsScreen(
             }
         }
 
-        AppearanceSection(vm, s)
         NotificationsSection(vm, s)
         SubjectColorsSection(vm, s)
 

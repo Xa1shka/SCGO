@@ -145,10 +145,10 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
         if (custom) {
             Box(
                 Modifier.align(Alignment.BottomEnd).padding(20.dp).size(58.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(ScgoColors.Violet, ScgoColors.Blue)))
+                    .background(Color.White)
                     .clickable(shape = CircleShape) { editing = Editing(null) },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Add, "Добавить урок", tint = Color.White, modifier = Modifier.size(28.dp)) }
+            ) { Icon(Icons.Rounded.Add, "Добавить урок", tint = Color.Black, modifier = Modifier.size(28.dp)) }
         }
     }
 
@@ -169,7 +169,7 @@ private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, modifier:
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier.clip(shape)
-            .background(if (selected) Brush.verticalGradient(listOf(ScgoColors.Violet.copy(alpha = 0.55f), ScgoColors.Blue.copy(alpha = 0.35f))) else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.03f))))
+            .background(if (selected) ScgoColors.Selected else ScgoColors.Surface)
             .clickable(shape = shape, onClick = onClick).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -239,7 +239,7 @@ private fun LessonDialog(
                                 weekdayShort(d), fontSize = 12.sp, textAlign = TextAlign.Center,
                                 color = if (on) Color.White else ScgoColors.TextSecondary,
                                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                    .background(if (on) ScgoColors.Violet.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.07f))
+                                    .background(if (on) ScgoColors.Selected else ScgoColors.Surface2)
                                     .clickable(shape = RoundedCornerShape(10.dp)) { days = if (on) days - d else days + d }
                                     .padding(vertical = 8.dp),
                             )
