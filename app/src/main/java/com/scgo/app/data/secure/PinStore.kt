@@ -30,6 +30,11 @@ class PinStore(context: Context) {
         return MessageDigest.isEqual(hash(salt, pin).toByteArray(), expected.toByteArray())
     }
 
+    /** Включён ли вход по биометрии (PIN остаётся запасным способом). Сбрасывается вместе с PIN. */
+    fun isBiometricOn(): Boolean = isSet() && prefs.getBoolean("bio", false)
+
+    fun setBiometric(on: Boolean) { prefs.edit().putBoolean("bio", on).apply() }
+
     fun clear() { prefs.edit().clear().apply() }
 
     private fun hash(salt: ByteArray, pin: String): String {
