@@ -244,6 +244,20 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
     val pinSet: StateFlow<Boolean> = _pinSet.asStateFlow()
     fun verifyPin(code: String): Boolean = c.pin.verify(code)
     fun setPin(code: String) { c.pin.set(code); _pinSet.value = true }
-    fun clearPin() { c.pin.clear(); _pinSet.value = false }
+    fun clearPin() {
+        c.pin.clear()
+        com.scgo.app.data.secure.BiometricGate.deleteKey()
+        _pinSet.value = false
+        _biometricOn.value = false
+    }
+
+    // ----- Биометрия (отпечаток / лицо) -----
+    private val _biometricOn = MutableStateFlow(c.pin.isBiometricOn())
+    val biometricOn: StateFlow<Boolean> = _biometricOn.asStateFlow()
+    fun setBiometric(on: Boolean) {
+        c.pin.setBiometric(on)
+        if (!on) com.scgo.app.data.secure.BiometricGate.deleteKey()
+        _biometricOn.value = on
+    }
     fun setSubjectColor(subject: String, argb: Int?) = edit { c.settings.setSubjectColor(subject, argb) }
 }
