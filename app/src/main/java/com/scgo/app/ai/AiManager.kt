@@ -137,6 +137,7 @@ class AiManager(context: Context) {
     init {
         cleanupLegacy()
         refreshSlots()
+        if (!isReady(model)) models.firstOrNull { isReady(it) }?.let { _activeId.value = it.id; prefs.edit().putString("model", it.id).apply() }
         loadIndex()
         val last = prefs.getString("chat", null)
         if (last != null && index.containsKey(last)) openChat(last) else openFresh()
