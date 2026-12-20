@@ -1,6 +1,7 @@
 package com.scgo.app.widgets
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
@@ -8,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -74,7 +76,7 @@ private val sizes = setOf(DpSize(110.dp, 110.dp), DpSize(180.dp, 110.dp), DpSize
 private fun Frame(content: @Composable () -> Unit) {
     Box(
         GlanceModifier.fillMaxSize().background(ColorProvider(Panel)).cornerRadius(22.dp)
-            .padding(12.dp).clickable(actionStartActivity<MainActivity>()),
+            .padding(12.dp).clickable(actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))),
         contentAlignment = Alignment.CenterStart,
     ) { Column(GlanceModifier.fillMaxWidth()) { content() } }
 }
