@@ -193,7 +193,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
             if (s.onboarded && !s.tgPrompted && overlay == null && !(locked && pinSet)) {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 com.scgo.app.ui.screens.TelegramDialog(
-                    onJoin = { vm.markTgPrompted(); SupportLinks.openUrl(ctx, SupportLinks.TELEGRAM) },
+                    onJoin = { vm.markTgPrompted(); SupportLinks.openUrl(ctx, SupportLinks.CHANNEL) },
                     onLater = { vm.markTgPrompted() },
                 )
             }

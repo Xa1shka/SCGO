@@ -6,13 +6,13 @@ import android.net.Uri
 import android.widget.Toast
 
 object SupportLinks {
-    /** Официальный Telegram-канал SCGO. */
-    const val TELEGRAM = "https://t.me/scgo_official"
+    /** Telegram-канал SCGO (новости). */
+    const val CHANNEL = "https://t.me/scgo_channel"
+    /** Telegram-чат SCGO (ошибки и предложения). */
+    const val CHAT = "https://t.me/scgo_chat"
 
     fun open(ctx: Context) {
-        if (TELEGRAM.isBlank()) {
-            Toast.makeText(ctx, "Ссылка на поддержку скоро появится", Toast.LENGTH_SHORT).show()
-        } else openUrl(ctx, TELEGRAM)
+        openUrl(ctx, CHAT)
     }
 
     fun openUrl(ctx: Context, url: String) {
