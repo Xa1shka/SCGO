@@ -1,0 +1,300 @@
+package com.scgo.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.scgo.app.domain.AppSettings
+import com.scgo.app.domain.DiaryData
+import com.scgo.app.domain.markNumber
+import com.scgo.app.domain.weightedAverage
+import com.scgo.app.ui.ScgoViewModel
+import com.scgo.app.ui.theme.Gap
+import com.scgo.app.ui.theme.GhostButton
+import com.scgo.app.ui.theme.GlassCard
+import com.scgo.app.ui.theme.Pill
+import com.scgo.app.ui.theme.ScgoColors
+import com.scgo.app.ui.theme.ScgoFonts
+import com.scgo.app.ui.theme.SectionTitle
+import com.scgo.app.ui.theme.clickable
+import com.scgo.app.ui.theme.subjectColor
+import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Date
+import java.util.Locale
+
+private val ruLocale = Locale("ru")
+
+/** Раздел «Дневник»: домашка, оценки (итоговые и текущие), учителя. Дневник меняется только в настройках. */
+@Composable
+fun DiaryScreen(vm: ScgoViewModel, s: AppSettings) {
+    val data by vm.diaryData.collectAsStateWithLifecycle()
+    val syncing by vm.syncing.collectAsStateWithLifecycle()
+    val syncMsg by vm.syncMessage.collectAsStateWithLifecycle()
+    val today by vm.today.collectAsStateWithLifecycle()
+    var page by rememberSaveable { mutableIntStateOf(0) }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Дневник", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.pixel)
+
+        if (!s.source.synced) {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text("Дневник не подключён", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Gap(6.dp)
+                Text(
+                    "Подключите NetSchool или «Мою школу» в Настройках — здесь появятся домашние задания, оценки и учителя.",
+                    color = ScgoColors.TextSecondary, fontSize = 13.sp,
+                )
+            }
+        } else {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Pill(s.source.label, ScgoColors.Cyan)
+                    Text(
+                        if (data.updatedMs > 0) "Обновлено " + SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(data.updatedMs))
+                        else "Ещё не загружено",
+                        color = ScgoColors.TextDim, fontSize = 12.sp,
+                    )
+                }
+                if (s.accountLabel.isNotBlank()) {
+                    Gap(6.dp)
+                    Text(s.accountLabel, color = ScgoColors.TextPrimary, fontSize = 14.sp)
+                }
+                Gap(4.dp)
+                Text("Сменить дневник можно только в Настройках", color = ScgoColors.TextDim, fontSize = 12.sp)
+                Gap(12.dp)
+                GhostButton(if (syncing) "Обновление…" else "Обновить", Modifier.fillMaxWidth()) { if (!syncing) vm.syncNow() }
+                syncMsg?.let { Text(it, color = ScgoColors.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+            }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Домашка", "Оценки", "Учителя").forEachIndexed { i, t ->
+                    SegTab(t, page == i, Modifier.weight(1f)) { page = i }
+                }
+            }
+
+            when (page) {
+                0 -> HomeworkPage(data, today.toEpochDay())
+                1 -> MarksPage(data)
+                else -> TeachersPage(data)
+            }
+        }
+        Gap(8.dp)
+    }
+}
+
+@Composable
+private fun SegTab(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier.clip(shape).background(if (selected) Color.White else ScgoColors.Surface2)
+            .clickable(shape = shape, onClick = onClick).padding(vertical = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (selected) Color.Black else ScgoColors.TextPrimary, fontSize = 13.sp, fontFamily = ScgoFonts.pixel, maxLines = 1)
+    }
+}
+
+@Composable
+private fun EmptyCard(title: String, sub: String) {
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text(title, color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Gap(4.dp)
+        Text(sub, color = ScgoColors.TextSecondary, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun SubjectRow(subject: String, teacher: String?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(subjectColor(subject)))
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(subject, color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            if (!teacher.isNullOrBlank()) Text(teacher, color = ScgoColors.TextDim, fontSize = 12.sp)
+        }
+    }
+}
+
+private fun teacherMap(data: DiaryData): Map<String, String> =
+    data.teachers.associate { it.subject.trim().lowercase() to it.name }
+
+private fun dayLabel(epoch: Long, today: Long): String {
+    val d = LocalDate.ofEpochDay(epoch)
+    val dow = d.dayOfWeek.getDisplayName(TextStyle.SHORT, ruLocale).replaceFirstChar { it.uppercase() }
+    val base = "$dow, ${"%02d.%02d".format(d.dayOfMonth, d.monthValue)}"
+    return when (epoch - today) {
+        0L -> "Сегодня · $base"
+        1L -> "Завтра · $base"
+        else -> base
+    }
+}
+
+// ---------------- домашка ----------------
+
+@Composable
+private fun HomeworkPage(data: DiaryData, todayEpoch: Long) {
+    val tm = teacherMap(data)
+    val upcoming = data.homework.filter { it.epochDay >= todayEpoch }.groupBy { it.epochDay }.toSortedMap()
+    val past = data.homework.filter { it.epochDay < todayEpoch && it.epochDay >= todayEpoch - 7 }
+        .groupBy { it.epochDay }.toSortedMap(compareByDescending<Long> { it })
+
+    if (upcoming.isEmpty() && past.isEmpty()) {
+        EmptyCard("Домашних заданий нет", "Задания появятся после синхронизации, если учителя их задали.")
+        return
+    }
+    if (upcoming.isEmpty()) EmptyCard("На ближайшие дни ничего не задано", "Ниже — задания за прошлую неделю.")
+    upcoming.forEach { (day, items) ->
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text(dayLabel(day, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.pixel)
+            items.forEach { h ->
+                Gap(12.dp)
+                SubjectRow(h.subject, tm[h.subject.trim().lowercase()])
+                Text(h.text, color = ScgoColors.TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
+            }
+        }
+    }
+    if (past.isNotEmpty()) {
+        SectionTitle("Прошедшие (7 дней)")
+        past.forEach { (day, items) ->
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text(dayLabel(day, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.pixel)
+                items.forEach { h ->
+                    Gap(12.dp)
+                    SubjectRow(h.subject, tm[h.subject.trim().lowercase()])
+                    Text(h.text, color = ScgoColors.TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
+                }
+            }
+        }
+    }
+}
+
+// ---------------- оценки ----------------
+
+@Composable
+private fun MarksPage(data: DiaryData) {
+    SectionTitle("Итоговые оценки")
+    if (data.finals.isEmpty()) {
+        EmptyCard("Итоговых оценок пока нет", "Они появятся, когда школа выставит их за четверть, полугодие или год.")
+    } else {
+        GlassCard(Modifier.fillMaxWidth()) {
+            data.finals.groupBy { it.subject }.toSortedMap().entries.forEachIndexed { idx, (subject, list) ->
+                if (idx > 0) Gap(14.dp)
+                Text(subject, color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                list.forEach { f ->
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(f.period, color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(f.value, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+
+    SectionTitle("Средний балл")
+    val bySubject = data.marks.groupBy { it.subject }.toSortedMap()
+    val avgs = bySubject.mapNotNull { (subject, list) -> weightedAverage(list)?.let { Triple(subject, it, list.count { m -> markNumber(m.value) != null }) } }
+    if (avgs.isEmpty()) {
+        EmptyCard("Текущих оценок пока нет", "Средний балл считается по оценкам за последние недели.")
+    } else {
+        GlassCard(Modifier.fillMaxWidth()) {
+            avgs.forEachIndexed { idx, (subject, avg, n) ->
+                if (idx > 0) Gap(10.dp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(subject, color = ScgoColors.TextPrimary, fontSize = 15.sp)
+                        Text("оценок: $n", color = ScgoColors.TextDim, fontSize = 12.sp)
+                    }
+                    Text("%.2f".format(avg), color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Gap(12.dp)
+            Text(
+                "Расчёт приложения по весам оценок. Это не оценка школы и итоговая может отличаться.",
+                color = ScgoColors.TextDim, fontSize = 12.sp,
+            )
+        }
+    }
+
+    SectionTitle("Текущие оценки")
+    if (data.marks.isEmpty()) {
+        EmptyCard("Оценок нет", "Пока ни одной оценки не загружено.")
+    } else {
+        GlassCard(Modifier.fillMaxWidth()) {
+            data.marks.sortedByDescending { it.epochDay }.take(60).forEachIndexed { idx, m ->
+                if (idx > 0) Gap(12.dp)
+                val d = LocalDate.ofEpochDay(m.epochDay)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(ScgoColors.Surface2),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(m.value, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(m.subject, color = ScgoColors.TextPrimary, fontSize = 14.sp)
+                        val sub = listOf(m.type, "%02d.%02d".format(d.dayOfMonth, d.monthValue), if (m.weight > 1) "вес ${m.weight}" else "")
+                            .filter { it.isNotBlank() }.joinToString(" · ")
+                        Text(sub, color = ScgoColors.TextDim, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------- учителя ----------------
+
+@Composable
+private fun TeachersPage(data: DiaryData) {
+    val tm = teacherMap(data)
+    val subjects = (data.teachers.map { it.subject } + data.homework.map { it.subject } +
+        data.marks.map { it.subject } + data.finals.map { it.subject })
+        .map { it.trim() }.filter { it.isNotEmpty() }
+        .distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+    if (subjects.isEmpty()) {
+        EmptyCard("Список предметов пуст", "Предметы и учителя появятся после синхронизации.")
+        return
+    }
+    GlassCard(Modifier.fillMaxWidth()) {
+        subjects.forEachIndexed { idx, subject ->
+            if (idx > 0) Gap(14.dp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(subjectColor(subject)))
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(subject, color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(tm[subject.lowercase()] ?: "Учитель не указан", color = ScgoColors.TextDim, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}

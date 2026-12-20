@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalContext
 import com.scgo.app.BuildConfig
 import com.scgo.app.ui.SupportLinks
 import com.scgo.app.domain.AppSettings
+import com.scgo.app.domain.DiaryCatalog
+import com.scgo.app.domain.DiaryStatus
 import com.scgo.app.domain.Source
 import com.scgo.app.ui.ScgoViewModel
 import com.scgo.app.ui.theme.Gap
@@ -76,6 +78,44 @@ fun SettingsScreen(
                 }
                 if (s.source.synced) {
                     GhostButton("Отключить аккаунт", Modifier.fillMaxWidth(), color = ScgoColors.Danger) { vm.disconnect() }
+                }
+            }
+        }
+
+        SectionTitle("Дневники")
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text(
+                "Выберите дневник — в разделе «Дневник» появятся домашка, оценки (итоговые и текущие) и учителя. " +
+                    "Менять дневник можно только здесь.",
+                color = ScgoColors.TextDim, fontSize = 12.sp,
+            )
+            DiaryCatalog.all.forEach { d ->
+                Gap(12.dp)
+                val active = (d.tab == 1 && s.source == Source.NETSCHOOL) || (d.tab == 0 && s.source == Source.MOSH)
+                val open: (() -> Unit)? = when (d.tab) {
+                    1 -> onNetSchool
+                    0 -> onMosh
+                    else -> null
+                }
+                Row(
+                    Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                        .let { m -> if (open != null) m.clickable(onClick = open) else m }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(d.name, color = if (open != null) ScgoColors.TextPrimary else ScgoColors.TextDim, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(d.desc, color = ScgoColors.TextDim, fontSize = 12.sp)
+                    }
+                    Pill(
+                        when {
+                            active -> "Выбран"
+                            d.status == DiaryStatus.SOON -> "Скоро"
+                            d.status == DiaryStatus.BETA -> "Бета"
+                            else -> "Выбрать"
+                        },
+                        if (active) ScgoColors.Cyan else ScgoColors.TextSecondary,
+                    )
                 }
             }
         }
