@@ -40,8 +40,8 @@ import com.scgo.app.ui.theme.ScgoColors
 import com.scgo.app.ui.theme.SectionTitle
 import com.scgo.app.ui.theme.subjectColor
 
-private val accents = longArrayOf(0xFF4DD9FF, 0xFF8B5CFF, 0xFF4D7CFF, 0xFF5CE0A8, 0xFFFFB84D, 0xFFFF6B8B, 0xFFFF4DB8, 0xFFB6FF4D)
-private val bgNames = listOf("Галактика", "Аврора", "Туманность", "Глубокий космос")
+private val accents = longArrayOf(0xFFFFFFFF, 0xFFE2E2E6, 0xFFC6C6CC, 0xFFA9A9B0, 0xFF8E8E96, 0xFF6F6F76)
+private val bgNames = listOf("Галактика", "Туманность", "Звёздная пыль", "Пустота")
 
 @Composable
 private fun Swatch(color: Color, selected: Boolean, onClick: () -> Unit) {
@@ -70,12 +70,6 @@ private fun ToggleRow(title: String, sub: String, checked: Boolean, onChange: (B
 fun AppearanceSection(vm: ScgoViewModel, s: AppSettings) {
     SectionTitle("Оформление")
     GlassCard(Modifier.fillMaxWidth()) {
-        Text("Акцентный цвет", color = ScgoColors.TextSecondary, fontSize = 13.sp)
-        Gap(8.dp)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            accents.forEach { a -> Swatch(Color(a), s.accent == a.toInt()) { vm.setAccent(a.toInt()) } }
-        }
-        Gap(14.dp)
         Text("Прозрачность элементов: ${s.glassPct}%", color = ScgoColors.TextSecondary, fontSize = 13.sp)
         Slider(
             value = s.glassPct.toFloat(), onValueChange = { vm.setGlass(it.toInt()) }, valueRange = 30f..150f,

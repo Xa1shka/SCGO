@@ -217,7 +217,7 @@ private fun LessonDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF14102E),
+        containerColor = Color(0xFF0C0C0E),
         title = { Text(if (initial == null) "Новый урок" else "Урок", color = ScgoColors.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
