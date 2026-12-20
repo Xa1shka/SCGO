@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.scgo.app"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.scgo.app"
