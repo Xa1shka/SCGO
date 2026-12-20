@@ -13,8 +13,8 @@ android {
         applicationId = "com.scgo.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.7.0"
+        versionCode = 9
+        versionName = "0.8.0"
         // MediaPipe-модели работают на 64-битных ARM; так APK заметно меньше
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -45,7 +45,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    // LiteRT-LM собран более новым Kotlin, чем в проекте: пропускаем проверку версии метаданных
+    kotlinOptions { jvmTarget = "17"; freeCompilerArgs += "-Xskip-metadata-version-check" }
     buildFeatures { compose = true; buildConfig = true }
     lint { abortOnError = false; checkReleaseBuilds = false }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
@@ -75,10 +76,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("androidx.glance:glance-appwidget:1.1.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    // Локальный ИИ (Gemma 3n с фото, Qwen и др. в формате .task)
-    implementation("com.google.mediapipe:tasks-genai:0.10.27")
-    // классы MPImage / BitmapImageBuilder (фото для модели)
-    implementation("com.google.mediapipe:tasks-core:0.10.26.1")
+    // Локальный ИИ: рантайм LiteRT-LM (модели .litertlm, в том числе с фото)
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.0")
     implementation("com.google.guava:guava:33.3.1-android")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }
