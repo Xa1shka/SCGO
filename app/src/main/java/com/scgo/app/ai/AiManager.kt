@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -115,6 +116,8 @@ class AiManager(context: Context) {
 
     private val index = HashMap<String, ChatInfo>()
     private var currentTitle = NEW_TITLE
+    /** Название уже придумано самим ИИ (а не взято из первого вопроса). */
+    private var aiTitled = false
 
     private var llm: Engine? = null
     private var conversation: Conversation? = null
@@ -370,7 +373,7 @@ class AiManager(context: Context) {
         val id = _currentId.value
         val msgs = _messages.value.filter { !it.streaming }
         if (id.isEmpty() || msgs.isEmpty()) return
-        if (currentTitle == NEW_TITLE) {
+        if (currentTitle == NEW_TITLE && !aiTitled) {
             msgs.firstOrNull { it.fromUser }?.text?.replace('\n', ' ')?.trim()?.takeIf { it.isNotEmpty() }
                 ?.let { currentTitle = if (it.length > 40) it.take(40).substringBeforeLast(' ', it.take(40)).trimEnd() else it }
         }
@@ -379,7 +382,7 @@ class AiManager(context: Context) {
         msgs.forEach { m ->
             arr.put(JSONObject().put("id", m.id).put("u", m.fromUser).put("t", m.text).put("e", m.error).apply { m.imagePath?.let { put("img", it) } })
         }
-        val o = JSONObject().put("id", id).put("title", currentTitle).put("updated", now).put("msgs", arr)
+        val o = JSONObject().put("id", id).put("title", currentTitle).put("ai", aiTitled).put("updated", now).put("msgs", arr)
         runCatching { chatFile(id).writeText(o.toString()) }
         index[id] = ChatInfo(id, currentTitle, now)
         publishChats()
@@ -390,6 +393,7 @@ class AiManager(context: Context) {
     private fun openFresh() {
         _currentId.value = UUID.randomUUID().toString()
         currentTitle = NEW_TITLE
+        aiTitled = false
         _messages.value = emptyList()
         nextId = 1L
         prefs.edit().putString("chat", _currentId.value).apply()
@@ -411,6 +415,7 @@ class AiManager(context: Context) {
             val o = JSONObject(f.readText())
             val arr = o.getJSONArray("msgs")
             currentTitle = o.optString("title", NEW_TITLE)
+            aiTitled = o.optBoolean("ai", false)
             (0 until arr.length()).map { i ->
                 val m = arr.getJSONObject(i)
                 ChatMsg(m.getLong("id"), m.getBoolean("u"), m.getString("t"), m.optString("img").takeIf { it.isNotEmpty() && File(it).exists() }, error = m.optBoolean("e"))
@@ -478,7 +483,72 @@ class AiManager(context: Context) {
         var t = src.replace(Regex("<think>.*?</think>", RegexOption.DOT_MATCHES_ALL), "")
         val open = t.indexOf("<think>")
         if (open >= 0) t = t.substring(0, open)
-        return t.trimStart()
+        return stripRole(t.trimStart())
+    }
+
+    /** Модель иногда начинает ответ с «Ты:», «AI:», «Ответ:» — убираем такие приставки. */
+    private fun stripRole(t: String): String =
+        t.replace(Regex("^\\s*(?:\\*\\*)?(?:Ты|Ассистент|Помощник|AI|ИИ|Ответ|Assistant)(?:\\*\\*)?\\s*[:：]\\s*", RegexOption.IGNORE_CASE), "")
+
+    /**
+     * Название чата придумывает сам ИИ по первому вопросу и ответу (как в ChatGPT и Claude):
+     * 2–5 слов, без кавычек. Пока оно не готово, показывается начало вопроса.
+     */
+    private fun maybeTitle(chatId: String) {
+        if (aiTitled || _currentId.value != chatId) return
+        val msgs = _messages.value
+        val q = msgs.firstOrNull { it.fromUser }?.text?.takeIf { it.isNotBlank() } ?: return
+        val a = msgs.firstOrNull { !it.fromUser && !it.error && it.text.isNotBlank() }?.text ?: return
+        scope.launch {
+            val title = runCatching { makeTitle(q, a) }.getOrNull()?.takeIf { it.length >= 3 } ?: return@launch
+            applyTitle(chatId, title)
+        }
+    }
+
+    private suspend fun makeTitle(q: String, a: String): String? {
+        if (!ensureReady()) return null
+        val prompt = "Придумай очень короткое название для этого чата: 2–5 слов, на русском, по теме разговора. " +
+            "Без кавычек, без точки в конце, без слова «Чат». Выведи только название.\n\n" +
+            "Вопрос: ${q.take(300).replace('\n', ' ')}\nОтвет: ${a.take(300).replace('\n', ' ')}" +
+            if (model.noThink) " /no_think" else ""
+        val raw = StringBuilder()
+        var conv: Conversation? = null
+        withTimeoutOrNull(60_000) {
+            withContext(llmDispatcher) {
+                conv = llm?.createConversation(
+                    ConversationConfig(
+                        systemInstruction = Contents.of("Ты придумываешь короткие названия для чатов. Отвечай только названием."),
+                        samplerConfig = SamplerConfig(topK = 20, topP = 0.8, temperature = 0.3),
+                    )
+                )
+                conv?.sendMessageAsync(Contents.of(prompt))?.collect { part ->
+                    raw.append(part.toString())
+                    if (raw.length > 120) runCatching { conv?.cancelProcess() }
+                }
+            }
+        } ?: runCatching { conv?.cancelProcess() }
+        withContext(llmDispatcher) { runCatching { conv?.close() } }
+        val t = stripThink(raw.toString()).lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
+            .trim().trim('"', '«', '»', '“', '”', '\'', '*', '#', ' ').trimEnd('.', '!', ':')
+            .let { stripRole(it) }.replace(Regex("^(?:Название|Тема)\\s*[:：]\\s*", RegexOption.IGNORE_CASE), "")
+        if (t.isBlank()) return null
+        val cut = if (t.length > 40) t.take(40).substringBeforeLast(' ', t.take(40)).trimEnd() else t
+        return cut.replaceFirstChar { it.uppercase() }
+    }
+
+    private fun applyTitle(chatId: String, title: String) {
+        if (_currentId.value == chatId) {
+            currentTitle = title; aiTitled = true
+            persistCurrent()
+        } else {
+            val f = chatFile(chatId)
+            runCatching {
+                val o = JSONObject(f.readText()).put("title", title).put("ai", true)
+                f.writeText(o.toString())
+                index[chatId] = ChatInfo(chatId, title, index[chatId]?.updated ?: f.lastModified())
+                publishChats()
+            }
+        }
     }
 
     private fun appendToLast(part: String) {
@@ -499,10 +569,10 @@ class AiManager(context: Context) {
     private fun recapOf(history: List<ChatMsg>): String {
         val tail = history.filter { !it.error && it.text.isNotBlank() }.takeLast(6)
         if (tail.isEmpty()) return ""
-        val sb = StringBuilder("Раньше мы говорили об этом (для контекста):\n")
-        tail.forEach { sb.append(if (it.fromUser) "Ученик: " else "Ты: ").append(it.text.take(220).replace('\n', ' ')).append('\n') }
-        sb.append("\nНовое сообщение ученика: ")
-        return sb.toString().take(1100)
+        val sb = StringBuilder("[Предыдущая переписка — только для контекста, не повторяй её и не пиши «Ты:» или «Ученик:»]\n")
+        tail.forEach { sb.append(if (it.fromUser) "Вопрос: " else "Ответ: ").append(it.text.take(220).replace('\n', ' ')).append('\n') }
+        sb.append("[Конец переписки]\n\nНовый вопрос: ")
+        return sb.toString().take(1200)
     }
 
     fun send(textRaw: String, image: Bitmap?) {
@@ -539,7 +609,7 @@ class AiManager(context: Context) {
                         if (gen == myGen) { raw.append(part.toString()); setLastText(stripThink(raw.toString())) }
                     }
                 }
-                if (gen == myGen) { finishLast(null); persistCurrent(); saveLast(text) }
+                if (gen == myGen) { finishLast(null); persistCurrent(); saveLast(text); maybeTitle(chatId) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -564,7 +634,9 @@ class AiManager(context: Context) {
         private const val SYSTEM =
             "Ты — школьный AI-помощник приложения SCGO. Всегда отвечай на русском языке (если ученик не просит другой), правильно, дружелюбно, коротко и по делу. Не смешивай языки. " +
                 "Решая задачи, показывай шаги и в конце давай чёткий ответ. Если на фото задание — сначала кратко перепиши условие. " +
-                "Если не уверен, так и скажи."
+                "Если на фото предметы, еда или продукты — внимательно рассмотри и назови их по-русски (например: бананы, молоко, коробка с кашей), " +
+                "кратко опиши, что где лежит; не пиши «мне неизвестно», а называй наиболее вероятный вариант. " +
+                "Никогда не начинай ответ со слов «Ты:», «AI:» или «Ответ:». Не повторяй вопрос. Если не уверен, так и скажи."
 
         /** Читает картинку с уменьшением (до [maxSide] px) и поворотом по EXIF. */
         fun decodeScaled(ctx: Context, uri: Uri, maxSide: Int = 1024): Bitmap? = runCatching {
