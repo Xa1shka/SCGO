@@ -3,7 +3,7 @@ package com.scgo.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
+import com.scgo.app.ui.theme.ScgoEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -109,7 +109,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
             AnimatedContent(
                 targetState = target,
                 transitionSpec = {
-                    (fadeIn(tween(300, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.97f, animationSpec = tween(300, easing = FastOutSlowInEasing))) togetherWith
+                    (fadeIn(tween(300, easing = ScgoEasing)) + scaleIn(initialScale = 0.97f, animationSpec = tween(300, easing = ScgoEasing))) togetherWith
                         (fadeOut(tween(160)) + scaleOut(targetScale = 1.02f, animationSpec = tween(160)))
                 },
                 label = "root",
@@ -127,8 +127,8 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                     targetState = tab,
                                     transitionSpec = {
                                         val dir = if (targetState > initialState) 1 else -1
-                                        (fadeIn(tween(260, delayMillis = 50)) + slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> dir * w / 5 }) togetherWith
-                                            (fadeOut(tween(140)) + slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { w -> -dir * w / 6 })
+                                        (fadeIn(tween(260, delayMillis = 50)) + slideInHorizontally(tween(320, easing = ScgoEasing)) { w -> dir * w / 5 }) togetherWith
+                                            (fadeOut(tween(140)) + slideOutHorizontally(tween(320, easing = ScgoEasing)) { w -> -dir * w / 6 })
                                     },
                                     label = "tab",
                                 ) { t ->
@@ -167,11 +167,11 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
 
 @Composable
 private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
-    val shape = RoundedCornerShape(30.dp)
+    val shape = RoundedCornerShape(36.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
         val itemW = maxWidth / Tab.entries.size
         val target = itemW * selected
-        val x by animateDpAsState(target, tween(320, easing = FastOutSlowInEasing), label = "tabx")
+        val x by animateDpAsState(target, tween(320, easing = ScgoEasing), label = "tabx")
         // Чем дальше индикатор от цели, тем сильнее он «смазывается» и вытягивается в движении.
         val travel = (abs((target - x).value) / itemW.value).coerceIn(0f, 2f)
         Box(Modifier.fillMaxWidth().clip(shape).background(ScgoColors.Surface)) {
@@ -179,7 +179,7 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 Box(
                     Modifier.offset(x = x).width(itemW).fillMaxHeight().padding(5.dp)
                         .graphicsLayer { scaleX = 1f + travel * 0.12f }
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(30.dp))
                         .background(ScgoColors.Surface2)
                 )
             }
