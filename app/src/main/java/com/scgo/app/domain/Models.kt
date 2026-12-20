@@ -51,4 +51,8 @@ data class AppSettings(
     val devMode: Boolean = false,
     /** Язык интерфейса (код). Пока доступен только RU. */
     val language: String = "RU",
+    /** Свои даты начала каникул: id -> дата. */
+    val vacationStarts: Map<String, java.time.LocalDate> = emptyMap(),
+    /** Предложение вступить в Telegram-канал уже показывалось. */
+    val tgPrompted: Boolean = false,
 )
