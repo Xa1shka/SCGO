@@ -53,7 +53,7 @@ class DiaryStore(context: Context) {
         put("marks", JSONArray().also { a ->
             d.marks.forEach { a.put(JSONObject().put("d", it.epochDay).put("s", it.subject).put("v", it.value).put("w", it.weight).put("t", it.type).put("c", it.comment)) }
         })
-        put("fin", JSONArray().also { a -> d.finals.forEach { a.put(JSONObject().put("s", it.subject).put("p", it.period).put("v", it.value)) } })
+        put("fin", JSONArray().also { a -> d.finals.forEach { a.put(JSONObject().put("s", it.subject).put("p", it.period).put("v", it.value).put("y", it.year)) } })
         put("tch", JSONArray().also { a -> d.teachers.forEach { a.put(JSONObject().put("s", it.subject).put("n", it.name)) } })
     }
 
@@ -66,7 +66,7 @@ class DiaryStore(context: Context) {
         return DiaryData(
             homework = arr("hw") { HomeworkItem(it.getLong("d"), it.getString("s"), it.getString("t")) },
             marks = arr("marks") { MarkItem(it.getLong("d"), it.getString("s"), it.getString("v"), it.optInt("w", 1), it.optString("t"), it.optString("c")) },
-            finals = arr("fin") { FinalMark(it.getString("s"), it.getString("p"), it.getString("v")) },
+            finals = arr("fin") { FinalMark(it.getString("s"), it.getString("p"), it.getString("v"), it.optInt("y", 0)) },
             teachers = arr("tch") { TeacherItem(it.getString("s"), it.getString("n")) },
             updatedMs = j.optLong("updated", 0L),
         )
