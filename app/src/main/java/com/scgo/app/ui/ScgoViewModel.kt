@@ -203,11 +203,11 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun connectDnevnik(token: String?, onDone: () -> Unit) {
+    fun connectDnevnik(token: String?, onDone: () -> Unit, portal: com.scgo.app.data.net.DnevnikPortal = com.scgo.app.data.net.DnevnikPortal.DNEVNIK) {
         _connect.value = ConnectState.Loading
         viewModelScope.launch {
             try {
-                repo.connectDnevnik(token)
+                repo.connectDnevnik(token, portal)
                 _connect.value = ConnectState.Idle
                 onDone()
                 syncNow()
