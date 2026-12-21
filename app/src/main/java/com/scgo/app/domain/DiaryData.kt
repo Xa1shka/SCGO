@@ -86,3 +86,38 @@ fun isFinalType(typeName: String): Boolean {
     val t = typeName.lowercase()
     return listOf("итог", "четверт", "триместр", "полугод", "семестр", "годов").any { t.contains(it) }
 }
+
+
+/** Схема учебных периодов школы: определяется по итоговым оценкам, которые отдаёт дневник. */
+enum class PeriodScheme(val count: Int, private val noun: String) {
+    QUARTERS(4, "четверть"), TRIMESTERS(3, "триместр"), SEMESTERS(2, "семестр");
+
+    fun label(n: Int): String = "$n $noun"
+
+    /** Номер периода по календарю (границы приблизительные: дневник даты периодов не отдаёт). */
+    fun periodOfDay(epochDay: Long): Int {
+        val m = java.time.LocalDate.ofEpochDay(epochDay).monthValue
+        return when (this) {
+            QUARTERS -> quarterOfDay(epochDay)
+            TRIMESTERS -> when (m) { 9, 10, 11 -> 1; 12, 1, 2 -> 2; else -> 3 }
+            SEMESTERS -> if (m in 9..12) 1 else 2
+        }
+    }
+}
+
+fun detectScheme(finals: List<FinalMark>): PeriodScheme {
+    val t = finals.joinToString(" ") { it.period.lowercase() }
+    return when {
+        "триместр" in t -> PeriodScheme.TRIMESTERS
+        "семестр" in t || "полугод" in t -> PeriodScheme.SEMESTERS
+        else -> PeriodScheme.QUARTERS
+    }
+}
+
+/** Номер периода в названии итоговой («2 четверть» -> 2); 0 — годовая или итоговая без номера. */
+fun finalPeriodNumber(period: String): Int {
+    val t = period.lowercase()
+    val annual = (t.contains("год") && !t.contains("полугод")) || (t.contains("итог") && !t.contains("четверт"))
+    if (annual) return 0
+    return Regex("\\d+").find(t)?.value?.toIntOrNull() ?: 0
+}
