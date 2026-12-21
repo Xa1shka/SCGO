@@ -1,6 +1,7 @@
 package com.scgo.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -212,20 +213,12 @@ private fun HomeworkPage(data: DiaryData, todayEpoch: Long) {
 private fun MarksPage(data: DiaryData) {
     SectionTitle("Итоговые оценки")
     if (data.finals.isEmpty()) {
-        EmptyCard("Итоговых оценок пока нет", "Они появятся, когда школа выставит их за четверть, полугодие или год.")
+        EmptyCard(
+            "Итоговых оценок пока нет",
+            "Они появятся, когда школа выставит их за четверть, семестр или год. Если оценки за прошлые периоды не видны, на вкладке «Расписание» нажмите «Загрузить прошлые недели».",
+        )
     } else {
-        GlassCard(Modifier.fillMaxWidth()) {
-            data.finals.groupBy { it.subject }.toSortedMap().entries.forEachIndexed { idx, (subject, list) ->
-                if (idx > 0) Gap(14.dp)
-                Text(subject, color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                list.forEach { f ->
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(f.period, color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        Text(f.value, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
+        FinalsBlock(data.finals)
     }
 
     SectionTitle("Средний балл")
@@ -326,6 +319,78 @@ private fun TeachersPage(data: DiaryData) {
                     Text(subject, color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Text(tm[subject.lowercase()] ?: "Учитель не указан", color = ScgoColors.TextDim, fontSize = 13.sp)
                 }
+            }
+        }
+    }
+}
+
+
+// ---------------- итоговые по периодам ----------------
+
+/** Порядок периодов: по номеру («1», «2» …), годовые и итоговые — в конце. */
+private fun periodKey(p: String): Triple<Int, Int, String> {
+    val t = p.lowercase()
+    val annual = if (t.contains("год") && !t.contains("полугод") || t.contains("итог") && !t.contains("четверт")) 1 else 0
+    val n = Regex("\\d+").find(t)?.value?.toIntOrNull() ?: 0
+    return Triple(annual, n, t)
+}
+
+private val periodOrder = Comparator<String> { a, b ->
+    val x = periodKey(a); val y = periodKey(b)
+    compareValuesBy(x, y, { it.first }, { it.second }, { it.third })
+}
+
+/**
+ * Итоговые оценки с выбором периода. Периоды берутся из самих данных школы, поэтому подходят и для четвертей,
+ * и для триместров, и для семестров/полугодий. «Все» — таблица по предметам.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FinalsBlock(finals: List<com.scgo.app.domain.FinalMark>) {
+    val periods = finals.map { it.period.trim() }.distinct().sortedWith(periodOrder)
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    val sel = picked?.takeIf { it in periods }
+    if (periods.size > 1) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (listOf<String?>(null) + periods).forEach { p ->
+                val on = p == sel
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(if (on) Color.White else ScgoColors.Surface2)
+                        .clickable(shape = RoundedCornerShape(50)) { picked = p }.padding(horizontal = 16.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(p ?: "Все", color = if (on) Color.Black else ScgoColors.TextPrimary, fontSize = 13.sp, maxLines = 1) }
+            }
+        }
+        Gap(10.dp)
+    }
+    GlassCard(Modifier.fillMaxWidth()) {
+        if (sel == null) {
+            finals.groupBy { it.subject }.toSortedMap().entries.forEachIndexed { idx, (subject, list) ->
+                if (idx > 0) Gap(14.dp)
+                Text(subject, color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                list.sortedWith(compareBy(periodOrder) { it.period.trim() }).forEach { f ->
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(f.period, color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(f.value, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        } else {
+            val rows = finals.filter { it.period.trim() == sel }.sortedBy { it.subject }
+            rows.forEachIndexed { idx, f ->
+                if (idx > 0) Gap(10.dp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(f.subject, color = ScgoColors.TextPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text(f.value, color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            val nums = rows.mapNotNull { markNumber(it.value) }
+            if (nums.isNotEmpty()) {
+                Gap(14.dp)
+                Text(
+                    "Средний итоговый балл: " + "%.2f".format(nums.average()).replace('.', ','),
+                    color = ScgoColors.TextSecondary, fontSize = 13.sp,
+                )
             }
         }
     }

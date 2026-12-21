@@ -172,7 +172,7 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
                     },
                     label = "day",
                 ) { (date, list) ->
-                    DayContent(date, list, today, nowMin, custom) { editing = Editing(it) }
+                    DayContent(date, list, today, nowMin, custom, canLoadHistory = settings.source.synced && !syncing, onLoadHistory = { vm.loadHistory() }) { editing = Editing(it) }
                 }
             }
             } else {
@@ -222,6 +222,7 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
 @Composable
 private fun DayContent(
     date: LocalDate, lessons: List<Lesson>, today: LocalDate, nowMin: Int, custom: Boolean,
+    canLoadHistory: Boolean, onLoadHistory: () -> Unit,
     onEdit: (Lesson) -> Unit,
 ) {
     if (lessons.isEmpty()) {
@@ -232,6 +233,13 @@ private fun DayContent(
                 if (custom) "Нажмите «+», чтобы добавить урок." else "Расписание на этот день ещё не загружено или уроков нет.",
                 color = ScgoColors.TextSecondary, fontSize = 14.sp,
             )
+            if (!custom && canLoadHistory && date.isBefore(today)) {
+                Gap(10.dp)
+                Text(
+                    "Загрузить прошлые недели", color = ScgoColors.Cyan, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable(shape = RoundedCornerShape(50), onClick = onLoadHistory).padding(vertical = 8.dp, horizontal = 4.dp),
+                )
+            }
         }
     } else {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 90.dp)) {

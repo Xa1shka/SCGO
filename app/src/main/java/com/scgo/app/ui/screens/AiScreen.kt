@@ -1,6 +1,18 @@
 package com.scgo.app.ui.screens
 
 import android.app.Activity
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import java.io.FileOutputStream
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -311,6 +323,7 @@ private fun AiChat(ai: AiManager) {
 
     var input by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<Bitmap?>(null) }
+    var viewPending by remember { mutableStateOf(false) }
     var photoMenu by remember { mutableStateOf(false) }
     var chatsMenu by remember { mutableStateOf(false) }
     var gpu by remember { mutableStateOf(ai.useGpu) }
@@ -495,11 +508,15 @@ private fun AiChat(ai: AiManager) {
             }
         }
 
+        if (viewPending) pending?.let { PhotoViewer(path = null, bitmap = it) { viewPending = false } }
         // превью фото
         pending?.let { bmp ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box {
-                    Image(bmp.asImageBitmap(), null, Modifier.size(74.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+                    Image(
+                        bmp.asImageBitmap(), "Фото", contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(74.dp).clip(RoundedCornerShape(16.dp)).clickable(shape = RoundedCornerShape(16.dp)) { viewPending = true },
+                    )
                     Box(
                         Modifier.align(Alignment.TopEnd).padding(3.dp).size(22.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.7f))
                             .clickable(shape = CircleShape) { pending = null },
@@ -591,6 +608,7 @@ private fun EmptyChat(vision: Boolean, onAction: (String) -> Unit) {
 @Composable
 private fun Bubble(m: ChatMsg) {
     val mine = m.fromUser
+    var viewer by remember { mutableStateOf(false) }
     val photo by produceState<Bitmap?>(null, m.imagePath) {
         val p = m.imagePath
         value = if (p == null) null else withContext(Dispatchers.IO) {
@@ -606,7 +624,11 @@ private fun Bubble(m: ChatMsg) {
         ) {
             if (!mine) Text("AI", color = ScgoColors.TextDim, fontSize = 11.sp, fontFamily = ScgoFonts.pixel)
             photo?.let {
-                Image(it.asImageBitmap(), null, Modifier.widthIn(max = 220.dp).heightIn(max = 220.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Fit)
+                Image(
+                    it.asImageBitmap(), "Фото", contentScale = ContentScale.Fit,
+                    modifier = Modifier.widthIn(max = 220.dp).heightIn(max = 220.dp).clip(RoundedCornerShape(14.dp))
+                        .clickable(shape = RoundedCornerShape(14.dp)) { viewer = true },
+                )
                 Gap(8.dp)
             }
             if (m.streaming && m.text.isEmpty()) Typing()
@@ -616,6 +638,7 @@ private fun Bubble(m: ChatMsg) {
             )
         }
     }
+    if (viewer && m.imagePath != null) PhotoViewer(path = m.imagePath, bitmap = null) { viewer = false }
 }
 
 @Composable
@@ -651,3 +674,95 @@ private fun mdText(src: String): AnnotatedString = buildAnnotatedString {
         else inl(raw.replace(Regex("^(\\s*)[*-]\\s+"), "$1• "))
     }
 }
+
+
+/**
+ * Полноэкранный просмотр фото: щипок и перетаскивание, двойное нажатие — приблизить/вернуть,
+ * кнопка «Приблизить» и кнопка «Скачать» (сохраняет в галерею, папка Pictures/SCGO).
+ */
+@Composable
+private fun PhotoViewer(path: String?, bitmap: Bitmap?, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val photo by produceState<Bitmap?>(bitmap, path) {
+        if (bitmap == null && path != null) value = withContext(Dispatchers.IO) {
+            runCatching { BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 1 }) }.getOrNull()
+        }
+    }
+    var scale by remember { mutableStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    fun zoomTo(v: Float) { scale = v.coerceIn(1f, 6f); if (scale <= 1f) offset = Offset.Zero }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            photo?.let { bmp ->
+                Image(
+                    bmp.asImageBitmap(), "Фото", contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectTapGestures(onDoubleTap = { if (scale > 1.2f) zoomTo(1f) else zoomTo(2.5f) })
+                        }
+                        .pointerInput(Unit) {
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                zoomTo(scale * zoom)
+                                offset = if (scale > 1f) offset + pan else Offset.Zero
+                            }
+                        }
+                        .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
+                )
+            }
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(16.dp).size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f))
+                    .clickable(shape = CircleShape, onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.Close, "Закрыть", tint = Color.White) }
+            Row(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                ViewerButton(Icons.Rounded.ZoomIn, "Приблизить") { if (scale >= 5.5f) zoomTo(1f) else zoomTo(scale * 1.8f) }
+                ViewerButton(Icons.Rounded.Download, "Скачать") {
+                    val b = photo ?: return@ViewerButton
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) { savePhoto(ctx, b, path) }
+                        Toast.makeText(ctx, if (ok) "Фото сохранено в галерею" else "Не удалось сохранить фото", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ViewerButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))
+            .clickable(shape = RoundedCornerShape(50), onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, label, tint = Color.White, modifier = Modifier.size(20.dp))
+        Text(label, color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+/** Сохраняет фото в галерею (Pictures/SCGO). На Android 9 и старше — в папку приложения. */
+private fun savePhoto(ctx: android.content.Context, bmp: Bitmap, srcPath: String?): Boolean = runCatching {
+    val name = "SCGO_${System.currentTimeMillis()}.jpg"
+    if (Build.VERSION.SDK_INT >= 29) {
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/SCGO")
+        }
+        val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching false
+        ctx.contentResolver.openOutputStream(uri)?.use { out ->
+            if (srcPath != null && File(srcPath).exists()) File(srcPath).inputStream().use { it.copyTo(out) }
+            else bmp.compress(Bitmap.CompressFormat.JPEG, 92, out)
+        } ?: return@runCatching false
+        true
+    } else {
+        val dir = File(ctx.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "SCGO").apply { mkdirs() }
+        FileOutputStream(File(dir, name)).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        true
+    }
+}.getOrDefault(false)
