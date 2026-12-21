@@ -150,10 +150,10 @@ object WidgetArt {
         var lh = 0f
         while (true) {
             subjP = paint(ctx, sp * dens, white)
-            timeP = paint(ctx, (sp * 0.85f).coerceAtLeast(6.5f) * dens, dim)
+            timeP = paint(ctx, (sp * 0.78f).coerceAtLeast(6f) * dens, dim)
             val noP0 = paint(ctx, sp * dens, white)
             noW = labels.maxOf { noP0.measureText(it) } + gap
-            timeW = timeP.measureText("00:00")
+            timeW = timeP.measureText("00:00-00:00")
             val subjW = (w - noW - timeW - gap).coerceAtLeast(30f * dens)
             val fm = subjP.fontMetrics
             lh = (fm.descent - fm.ascent) * 1.08f
@@ -188,7 +188,7 @@ object WidgetArt {
             noP.color = withA(white)
             cv.drawText(labels[i], 0f, centerBase, noP)
             timeP.color = withA(dim)
-            val time = fmtHm(l.startMin)
+            val time = "${fmtHm(l.startMin)}-${fmtHm(l.endMin)}"
             cv.drawText(time, w - timeP.measureText(time), centerBase, timeP)
 
             subjP.color = withA(subjectColor(l.subject, colors).toArgb())
