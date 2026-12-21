@@ -19,14 +19,25 @@ import java.util.concurrent.TimeUnit
  * ЭКСПЕРИМЕНТАЛЬНО: на реальном сервере не проверялось; для приложения нужен зарегистрированный
  * client_id (см. [CLIENT_ID]). Адреса методов написаны по документации API, разбор — терпимый.
  */
-class DnevnikRuClient(private val token: String) {
+/**
+ * Порталы на платформе Дневник.ру: адрес API, страница входа и адрес возврата.
+ * ЭКСПЕРИМЕНТАЛЬНО: адреса Подмосковья выведены по аналогии с Дневник.ру и на реальном сервере не проверялись.
+ */
+enum class DnevnikPortal(
+    val id: String, val title: String, val site: String, val apiBase: String, val loginBase: String, val redirect: String,
+) {
+    DNEVNIK("dnevnik", "Дневник.ру", "dnevnik.ru", "https://api.dnevnik.ru/v2", "https://login.dnevnik.ru/oauth2", "https://login.dnevnik.ru/oauth2/done"),
+    MOSREG("mosreg", "Школьный портал Московской области", "school.mosreg.ru", "https://api.school.mosreg.ru/v2", "https://login.school.mosreg.ru/oauth2", "https://login.school.mosreg.ru/oauth2/done"),
+}
+
+class DnevnikRuClient(private val token: String, private val portal: DnevnikPortal = DnevnikPortal.DNEVNIK) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
     private fun get(path: String): String {
-        val r = Request.Builder().url("$BASE/$path")
+        val r = Request.Builder().url("${portal.apiBase}/$path")
             .header("Access-Token", token)
             .header("Accept", "application/json")
             .header("User-Agent", "SCGO")
@@ -102,7 +113,7 @@ class DnevnikRuClient(private val token: String) {
                     val s = if (start != null && start > 0) start else -1
                     val e = if (s >= 0 && end != null && end > s) end else if (s >= 0) s + 45 else -1
                     lessons.add(LessonEntity(
-                        origin = "dnevnik", dayOfWeek = date.dayOfWeek.value, epochDay = date.toEpochDay(),
+                        origin = portal.id, dayOfWeek = date.dayOfWeek.value, epochDay = date.toEpochDay(),
                         number = (o.optInt("number", 0)).takeIf { it > 0 } ?: (lessons.count { l -> l.epochDay == date.toEpochDay() } + 1),
                         subject = subject, room = J.text(o, "place", "room"), teacher = teacher, startMin = s, endMin = e,
                     ))
@@ -182,8 +193,8 @@ class DnevnikRuClient(private val token: String) {
         const val REDIRECT = "https://login.dnevnik.ru/oauth2/done"
         const val SCOPE = "CommonInfo,ContactInfo,FriendsAndRelatives,EducationalInfo,Schools,Lessons,Marks,EduGroups,Homeworks"
 
-        val loginUrl: String
-            get() = "https://login.dnevnik.ru/oauth2?response_type=token&client_id=$CLIENT_ID&scope=$SCOPE&redirect_uri=$REDIRECT"
+        fun loginUrl(portal: DnevnikPortal = DnevnikPortal.DNEVNIK): String =
+            "${portal.loginBase}?response_type=token&client_id=$CLIENT_ID&scope=$SCOPE&redirect_uri=${portal.redirect}"
 
         /** Достаёт access_token из адреса возврата (…#access_token=…&…) или null. */
         fun tokenFromUrl(url: String?): String? {
