@@ -212,7 +212,11 @@ private fun NetSchoolContent(vm: ScgoViewModel, onClose: () -> Unit) {
                     ) {
                         Text(r.name, color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            if (r.sgoUrl != null) "Адрес сервера найден" else "Адреса пока нет в каталоге",
+                            when {
+                                r.sgoUrl != null -> "Адрес сервера найден"
+                                r.note != null -> "Не «Сетевой город» или нужна своя ссылка"
+                                else -> "Адреса пока нет в каталоге"
+                            },
                             color = ScgoColors.TextDim, fontSize = 12.sp,
                         )
                     }
@@ -228,7 +232,8 @@ private fun NetSchoolContent(vm: ScgoViewModel, onClose: () -> Unit) {
             )
             regionTitle != null && serverUrl == null -> NotFoundCard(
                 "Для региона «$regionTitle» адреса пока нет",
-                "Вставьте в поле выше ссылку на Сетевой город вашего региона — ту, что открывается в браузере при входе в дневник. Или напишите в поддержку: мы добавим регион.",
+                (Regions.noteOf(regionTitle) ?: "") + (if (Regions.noteOf(regionTitle) != null) "\n\n" else "") +
+                    "Если у вас «Сетевой город», вставьте в поле выше ссылку на него — ту, что открывается в браузере при входе в дневник. Или напишите в поддержку: мы добавим регион.",
             )
         }
 
@@ -350,9 +355,8 @@ private fun EljurContent(vm: ScgoViewModel, onClose: () -> Unit) {
     ) {
         GlassCard(Modifier.fillMaxWidth()) {
             Text("ЭлЖур", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text("Экспериментально", color = ScgoColors.Amber, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
             Text(
-                "Ссылка не обязательна: достаточно имени школы в ЭлЖур — например, school123 (то, что стоит перед .eljur.ru). Можно вставить и всю ссылку. Затем логин и пароль от ЭлЖур.",
+                "Откройте в браузере страницу входа вашей школы в ЭлЖур: адрес выглядит как school123.eljur.ru. Впишите сюда school123 или вставьте всю ссылку, затем логин и пароль от ЭлЖур.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp),
             )
             ScgoField(school, { school = it; vm.resetConnect() }, "Школа в ЭлЖур (school123)", keyboard = KeyboardType.Uri)
@@ -393,7 +397,6 @@ private fun DnevnikContent(vm: ScgoViewModel, onClose: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Text("Экспериментально", color = ScgoColors.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 "Войдите на официальной странице Дневник.ру ниже (в том числе через Госуслуги). SCGO не видит ваш пароль: " +
                     "после входа приложение получит только токен доступа и закроет экран само.",
