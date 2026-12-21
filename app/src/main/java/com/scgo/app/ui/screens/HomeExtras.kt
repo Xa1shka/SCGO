@@ -47,14 +47,13 @@ import kotlin.math.ceil
 
 private val Tnum = TextStyle(fontFeatureSettings = "tnum")
 
-/** Дополнительные карточки главной: неделя, домашка на ближайший учебный день, оценки и серия без двоек. */
+/** Дополнительные карточки главной: неделя и домашка на ближайший учебный день. */
 @Composable
 fun HomeExtras(vm: ScgoViewModel, snap: DaySnapshot, today: LocalDate) {
     val week by vm.weekLessons.collectAsStateWithLifecycle()
     val diary by vm.diaryData.collectAsStateWithLifecycle()
     WeekCard(week, snap, today)
     HomeworkCard(diary.homework.map { Triple(it.epochDay, it.subject, it.text) }, today)
-    MarksCard(diary.marks, today)
 }
 
 // ---------------------------------------------------------------- неделя
@@ -151,76 +150,6 @@ private fun HomeworkCard(items: List<Triple<Long, String, String>>, today: Local
                 if (left == 0) "Всё сделано. Можно выдыхать." else "Осталось сделать: $left",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp,
             )
-        }
-    }
-}
-
-// ---------------------------------------------------------------- оценки
-
-private fun needFives(sum: Double, w: Double): Int = ceil((4.5 * w - sum) / 0.5).toInt()
-
-@Composable
-private fun MarksCard(marks: List<MarkItem>, today: LocalDate) {
-    if (marks.isEmpty()) return
-    val t = today.toEpochDay()
-    val recent = marks.filter { it.epochDay in (t - 30)..t }
-    val avg = weightedAverage(recent)
-
-    // Серия без двоек: дней с последней «1» или «2».
-    val lastLow = marks.filter { (markNumber(it.value) ?: 5.0) < 2.5 && it.epochDay <= t }.maxOfOrNull { it.epochDay }
-    val streak = lastLow?.let { (t - it).toInt() }
-
-    // Предмет, который проще всего подтянуть до «5»: нужно меньше всего пятёрок подряд.
-    var hint: Triple<String, Double, Int>? = null
-    recent.groupBy { it.subject.trim() }.forEach { (subject, list) ->
-        val nums = list.mapNotNull { m -> markNumber(m.value)?.let { n -> n to (if (m.weight > 0) m.weight.toDouble() else 1.0) } }
-        if (nums.size < 2) return@forEach
-        val w = nums.sumOf { it.second }
-        val sum = nums.sumOf { it.first * it.second }
-        val a = sum / w
-        if (a >= 4.5) return@forEach
-        val n = needFives(sum, w)
-        if (n in 1..8 && (hint == null || n < hint!!.third)) hint = Triple(subject, a, n)
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Оценки")
-        GlassCard(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        avg?.let { "%.2f".format(it) } ?: "—", color = ScgoColors.TextPrimary,
-                        fontFamily = ScgoFonts.pixel, style = TextStyle(fontSize = 34.sp), 
-                    )
-                    Text("средний балл за 30 дней", color = ScgoColors.TextDim, fontSize = 12.sp)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        when {
-                            streak == null -> "Двоек нет"
-                            streak == 0 -> "Двойка сегодня"
-                            else -> "$streak ${Vacations.plural(streak.toLong(), "день", "дня", "дней")}"
-                        },
-                        color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Medium, style = Tnum,
-                    )
-                    Text("без двоек", color = ScgoColors.TextDim, fontSize = 12.sp)
-                }
-            }
-            val last = marks.filter { it.epochDay <= t }.sortedByDescending { it.epochDay }.take(3)
-            if (last.isNotEmpty()) {
-                Gap(14.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    last.forEach { m -> Pill("${m.value} · ${m.subject.take(12)}", ScgoColors.TextSecondary) }
-                }
-            }
-            hint?.let { (subject, a, n) ->
-                Gap(14.dp)
-                val aText = "%.1f".format(a)
-                Text(
-                    "Подтянуть: $subject ($aText). Ещё $n ${Vacations.plural(n.toLong(), "пятёрка", "пятёрки", "пятёрок")} подряд, и выйдет «5».",
-                    color = ScgoColors.TextSecondary, fontSize = 13.sp,
-                )
-            }
         }
     }
 }

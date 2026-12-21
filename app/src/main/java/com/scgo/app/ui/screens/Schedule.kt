@@ -350,6 +350,8 @@ private fun LessonRow(l: Lesson, day: List<Lesson>, isNow: Boolean, onClick: (()
     }
 }
 
+private val DialogBg = Color(0xFF0C0C0E)
+
 /** Диалог создания/редактирования урока собственного расписания. */
 @Composable
 private fun LessonDialog(
@@ -381,10 +383,11 @@ private fun LessonDialog(
         title = { Text(if (initial == null) "Новый урок" else "Урок", color = ScgoColors.TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ScgoField(subject, { subject = it }, "Предмет")
-                ScgoField(room, { room = it }, "Кабинет", keyboard = KeyboardType.Text)
-                ScgoField(teacher, { teacher = it }, "Преподаватель: выберите или впишите своего")
+                ScgoField(subject, { subject = it }, "Предмет", containerColor = DialogBg)
+                ScgoField(room, { room = it }, "Кабинет", keyboard = KeyboardType.Text, containerColor = DialogBg)
+                ScgoField(teacher, { teacher = it }, "Преподаватель", containerColor = DialogBg)
                 if (suggestions.isNotEmpty()) {
+                    Text("Выберите из списка или впишите своего", color = ScgoColors.TextDim, fontSize = 12.sp)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         suggestions.forEach { t ->
                             Text(
@@ -424,11 +427,11 @@ private fun LessonDialog(
                 }
                 if (ownTime) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ScgoField(startTxt, { startTxt = it }, "Начало, 08:30", Modifier.weight(1f), KeyboardType.Text)
-                        ScgoField(endTxt, { endTxt = it }, "Конец, 09:15", Modifier.weight(1f), KeyboardType.Text)
+                        ScgoField(startTxt, { startTxt = it }, "Начало", Modifier.weight(1f), KeyboardType.Text, containerColor = DialogBg)
+                        ScgoField(endTxt, { endTxt = it }, "Конец", Modifier.weight(1f), KeyboardType.Text, containerColor = DialogBg)
                     }
                     Text(
-                        if (timeOk) "Перемена — промежуток между концом предыдущего урока и началом этого."
+                        if (timeOk) "Формат 08:30. Перемена — промежуток между концом предыдущего урока и началом этого."
                         else "Укажите время вида 08:30; конец должен быть позже начала.",
                         color = if (timeOk) ScgoColors.TextDim else ScgoColors.Danger, fontSize = 12.sp,
                     )
