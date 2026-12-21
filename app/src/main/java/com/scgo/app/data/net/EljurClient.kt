@@ -162,7 +162,7 @@ class EljurClient(rawDomain: String) {
                         val d = J.date(J.text(o, "date")) ?: continue
                         if (subject.isEmpty() || v.isEmpty()) continue
                         val type = J.text(o, "lesson_type", "type", "control_form")
-                        if (isFinalType(type)) finals.add(FinalMark(subject, type.ifBlank { "Итог" }, v))
+                        if (isFinalType(type)) finals.add(FinalMark(subject, type.ifBlank { "Итог" }, v, com.scgo.app.domain.academicYearOf(d)))
                         else p.marks.add(MarkItem(d.toEpochDay(), subject, v, o.optInt("weight", 1).coerceAtLeast(1), type, J.text(o, "comment")))
                     }
                 }
