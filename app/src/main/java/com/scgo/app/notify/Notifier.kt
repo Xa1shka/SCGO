@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.scgo.app.MainActivity
@@ -123,24 +125,56 @@ object Notifier {
         fun millisAt(min: Int): Long =
             now.toLocalDate().atStartOfDay(zone).plusMinutes(min.toLong()).toInstant().toEpochMilli()
         when (val p = snap.phase) {
-            is DayPhase.InLesson -> post(
-                ctx, ID_LIVE, CH_LIVE,
-                "Урок ${p.current.number} · ${p.current.subject}" + if (p.current.room.isNotBlank()) " · каб. ${p.current.room}" else "",
-                p.next?.let { "Далее: ${it.subject}, начало в ${fmtHm(it.startMin)}" } ?: "Последний урок",
-            ) {
-                setOngoing(true); setAutoCancel(false); setOnlyAlertOnce(true)
-                setUsesChronometer(true); setChronometerCountDown(true); setWhen(millisAt(p.current.endMin))
-                setSubText("до звонка")
+            is DayPhase.InLesson -> {
+                val l = p.current
+                postLive(
+                    ctx, chip = "УРОК ${l.number}", title = l.subject,
+                    sub = listOfNotNull(l.room.takeIf { it.isNotBlank() }?.let { "каб. $it" }, l.teacher.takeIf { it.isNotBlank() }).joinToString(" · "),
+                    range = "${fmtHm(l.startMin)} – ${fmtHm(l.endMin)}", caption = "до звонка",
+                    endMs = millisAt(l.endMin), progress = p.progress,
+                    next = p.next?.let { "Далее: ${it.subject}, начало в ${fmtHm(it.startMin)}" } ?: "Последний урок",
+                )
             }
-            is DayPhase.Break -> post(
-                ctx, ID_LIVE, CH_LIVE, "Перемена",
-                "Далее: ${p.next.subject}, начало в ${fmtHm(p.next.startMin)}" + if (p.next.room.isNotBlank()) ", каб. ${p.next.room}" else "",
-            ) {
-                setOngoing(true); setAutoCancel(false); setOnlyAlertOnce(true)
-                setUsesChronometer(true); setChronometerCountDown(true); setWhen(millisAt(p.next.startMin))
-                setSubText("до урока")
+            is DayPhase.Break -> {
+                val n = p.next
+                postLive(
+                    ctx, chip = "ПЕРЕМЕНА", title = "Далее: ${n.subject}",
+                    sub = listOfNotNull(n.room.takeIf { it.isNotBlank() }?.let { "каб. $it" }, n.teacher.takeIf { it.isNotBlank() }).joinToString(" · "),
+                    range = "${fmtHm(p.previous.endMin)} – ${fmtHm(n.startMin)}", caption = "до урока",
+                    endMs = millisAt(n.startMin), progress = p.progress,
+                    next = "Урок ${n.number} начнётся в ${fmtHm(n.startMin)}",
+                )
             }
             else -> nm.cancel(ID_LIVE)
+        }
+    }
+
+    /** Красивая карточка вместо обычного уведомления: название, время, прогресс и системный отсчёт (тикает без расхода батареи). */
+    private fun postLive(
+        ctx: Context, chip: String, title: String, sub: String, range: String, caption: String,
+        endMs: Long, progress: Float, next: String,
+    ) {
+        fun views(big: Boolean): RemoteViews {
+            val rv = RemoteViews(ctx.packageName, if (big) R.layout.notif_live_big else R.layout.notif_live_small)
+            rv.setTextViewText(R.id.n_title, title)
+            rv.setTextViewText(R.id.n_sub, sub.ifEmpty { range })
+            val remain = (endMs - System.currentTimeMillis()).coerceAtLeast(0L)
+            rv.setChronometerCountDown(R.id.n_timer, true)
+            rv.setChronometer(R.id.n_timer, SystemClock.elapsedRealtime() + remain, null, true)
+            if (big) {
+                rv.setTextViewText(R.id.n_chip, chip)
+                rv.setTextViewText(R.id.n_range, range)
+                rv.setTextViewText(R.id.n_caption, caption)
+                rv.setTextViewText(R.id.n_next, next)
+                rv.setProgressBar(R.id.n_progress, 1000, (progress.coerceIn(0f, 1f) * 1000).toInt(), false)
+            }
+            return rv
+        }
+        post(ctx, ID_LIVE, CH_LIVE, "$chip · $title", "$caption · $range") {
+            setOngoing(true); setAutoCancel(false); setOnlyAlertOnce(true); setShowWhen(false)
+            setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            setCustomContentView(views(false))
+            setCustomBigContentView(views(true))
         }
     }
 
