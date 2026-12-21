@@ -419,6 +419,172 @@ class ScheduleRepository(
         return count to (if (failed == 3) noDiaryNote else null)
     }
 
+    // ---------- история: прошлые недели учебного года ----------
+
+    private val histPrefs get() = appContext.getSharedPreferences("scgo_hist", Context.MODE_PRIVATE)
+
+    /** Начало текущего учебного года: 1 сентября. */
+    private fun yearStart(today: LocalDate): LocalDate =
+        LocalDate.of(if (today.monthValue >= 9) today.year else today.year - 1, 9, 1)
+
+    /** Нужно ли подгрузить прошлые недели автоматически (ещё ни разу не удавалось и последняя попытка была давно). */
+    suspend fun historyDue(): Boolean {
+        val origin = settings.flow.first().source.origin ?: return false
+        if (histPrefs.getLong("ok_$origin", 0L) > 0L) return false
+        return System.currentTimeMillis() - histPrefs.getLong("try_$origin", 0L) > 6 * 3600_000L
+    }
+
+    /** Прошлые уроки, оценки и итоговые с начала учебного года (1 сентября) по вчерашнюю неделю. */
+    suspend fun syncHistory(): SyncOutcome {
+        val s: AppSettings = settings.flow.first()
+        if (!s.source.synced) return SyncOutcome(true, "Для собственного расписания история не нужна")
+        return syncLock.withLock {
+            val origin = s.source.origin!!
+            histPrefs.edit().putLong("try_$origin", System.currentTimeMillis()).apply()
+            try {
+                val today = LocalDate.now()
+                val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                val from = yearStart(today).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                val to = monday.minusDays(1)
+                if (from.isAfter(to)) return@withLock SyncOutcome(true, "Прошлых недель пока нет")
+                val (n, note) = withContext(Dispatchers.IO) {
+                    when (s.source) {
+                        Source.NETSCHOOL -> historyNetSchool(from, to)
+                        Source.ELJUR -> historyEljur(from, to, today)
+                        Source.DNEVNIK -> historyDnevnik(from, to, today)
+                        else -> historyMosh(from, to, today)
+                    }
+                }
+                if (note == null) histPrefs.edit().putLong("ok_$origin", System.currentTimeMillis()).apply()
+                ScgoRefresh.request(appContext)
+                SyncOutcome(true, "Прошлые недели загружены, уроков: $n" + (note?.let { ". $it" } ?: ""))
+            } catch (e: Exception) {
+                SyncOutcome(false, friendlyError(e), retryable = e is IOException)
+            }
+        }
+    }
+
+    /** Добавляет скачанное к уже сохранённому дневнику, ничего не стирая. */
+    private fun addToDiary(
+        origin: String, hw: List<HomeworkItem>, marks: List<MarkItem>, finals: List<FinalMark>, teachers: Map<String, String>,
+    ) {
+        val old = diary.read(origin)
+        val t = linkedMapOf<String, String>()
+        teachers.forEach { (k, v) -> if (v.isNotBlank()) t[k] = v }
+        old.teachers.forEach { t[it.subject] = it.name }
+        diary.save(origin, DiaryData(
+            homework = (old.homework + hw).distinct().sortedBy { it.epochDay },
+            marks = (old.marks + marks).distinct().sortedByDescending { it.epochDay },
+            finals = (finals + old.finals).distinctBy { it.subject to it.period }.sortedBy { it.subject },
+            teachers = t.map { TeacherItem(it.key, it.value) }.sortedBy { it.subject },
+            updatedMs = System.currentTimeMillis(),
+        ))
+    }
+
+    private suspend fun historyNetSchool(from: LocalDate, to: LocalDate): Pair<Int, String?> {
+        val url = secure.get("ns_url"); val user = secure.get("ns_user")
+        val pass = secure.get("ns_pass"); val school = secure.get("ns_school")?.toIntOrNull()
+        if (url == null || user == null || pass == null || school == null) {
+            throw NetSchoolAuthException("Данные входа не найдены. Подключите аккаунт заново.")
+        }
+        val client = NetSchoolClient(url)
+        client.login(user, pass, school)
+        var count = 0; var failed = 0; var lastErr: Exception? = null
+        val hw = mutableListOf<HomeworkItem>(); val marks = mutableListOf<MarkItem>(); val finals = mutableListOf<FinalMark>()
+        var ws = from
+        while (!ws.isAfter(to)) {
+            val we = ws.plusDays(6)
+            try {
+                val wk = client.week(ws, we)
+                db.lessons().replaceRange("netschool", ws.toEpochDay(), we.toEpochDay(), wk.lessons)
+                count += wk.lessons.size
+                hw += wk.homework; marks += wk.marks; finals += wk.finals
+            } catch (e: NetSchoolAuthException) { throw e
+            } catch (e: AuthExpiredException) { throw e
+            } catch (e: Exception) { failed++; lastErr = e }
+            ws = ws.plusWeeks(1)
+        }
+        val weeks = java.time.temporal.ChronoUnit.WEEKS.between(from, to).toInt() + 1
+        if (failed >= weeks) throw (lastErr ?: IOException("Нет соединения с интернетом."))
+        addToDiary("netschool", hw.distinct(), marks.distinct(), finals.distinct(), emptyMap())
+        return count to (if (failed > 0) "Не удалось загрузить недель: $failed — нажмите загрузку ещё раз" else null)
+    }
+
+    private suspend fun historyEljur(from: LocalDate, to: LocalDate, today: LocalDate): Pair<Int, String?> {
+        val vendor = secure.get("elj_vendor"); val user = secure.get("elj_user"); val pass = secure.get("elj_pass")
+        if (vendor == null || user == null || pass == null) throw NetSchoolAuthException("Данные входа не найдены. Подключите аккаунт заново.")
+        val client = EljurClient(vendor)
+        client.login(user, pass)
+        var count = 0; var failed = 0; var lastErr: Exception? = null
+        var cs = from
+        var first = true
+        while (!cs.isAfter(to)) {
+            val ce = minOf(cs.plusWeeks(4).minusDays(1), to)
+            try {
+                // оценки скачиваем один раз за весь период (на остальных кусках «с завтрашнего дня» = пусто)
+                val b = client.bundle(cs, ce, if (first) from else today.plusDays(1))
+                db.lessons().replaceRange("eljur", cs.toEpochDay(), ce.toEpochDay(), b.lessons)
+                count += b.lessons.size
+                addToDiary("eljur", b.homework, b.marks, b.finals, b.teachers)
+                first = false
+            } catch (e: AuthExpiredException) { throw e
+            } catch (e: Exception) { failed++; lastErr = e }
+            cs = ce.plusDays(1)
+        }
+        if (count == 0 && failed > 0) throw (lastErr ?: IOException("Нет соединения с интернетом."))
+        return count to (if (failed > 0) "Часть периодов загрузить не удалось" else null)
+    }
+
+    private suspend fun historyDnevnik(from: LocalDate, to: LocalDate, today: LocalDate): Pair<Int, String?> {
+        val token = secure.get("dn_token") ?: throw AuthExpiredException()
+        val client = DnevnikRuClient(token)
+        val ctx = client.context()
+        var count = 0; var failed = 0; var lastErr: Exception? = null
+        var cs = from
+        var first = true
+        while (!cs.isAfter(to)) {
+            val ce = minOf(cs.plusWeeks(8).minusDays(1), to)
+            try {
+                val b = client.bundle(ctx, cs, ce, if (first) from else today.plusDays(1))
+                db.lessons().replaceRange("dnevnik", cs.toEpochDay(), ce.toEpochDay(), b.lessons)
+                count += b.lessons.size
+                addToDiary("dnevnik", b.homework, b.marks, b.finals, b.teachers)
+                first = false
+            } catch (e: AuthExpiredException) { throw e
+            } catch (e: Exception) { failed++; lastErr = e }
+            cs = ce.plusDays(1)
+        }
+        if (count == 0 && failed > 0) throw (lastErr ?: IOException("Нет соединения с интернетом."))
+        return count to (if (failed > 0) "Часть периодов загрузить не удалось" else null)
+    }
+
+    private suspend fun historyMosh(from: LocalDate, to: LocalDate, today: LocalDate): Pair<Int, String?> {
+        val token = secure.get("mosh_token"); val sid = secure.get("mosh_student")
+        if (token == null || sid == null) throw AuthExpiredException()
+        val client = MoyaShkolaClient(token)
+        var count = 0; var failed = 0; var streak = 0
+        val teachers = linkedMapOf<String, String>()
+        var d = maxOf(from, to.minusDays(160)) // «Моя школа» отдаёт расписание по одному дню, поэтому берём до ~5 месяцев назад
+        while (!d.isAfter(to)) {
+            if (d.dayOfWeek != DayOfWeek.SUNDAY) {
+                try {
+                    val rows = client.schedule(sid, d)
+                    db.lessons().replaceRange("mosh", d.toEpochDay(), d.toEpochDay(), rows)
+                    count += rows.size
+                    rows.forEach { if (it.teacher.isNotBlank()) teachers.putIfAbsent(it.subject, it.teacher) }
+                    streak = 0
+                } catch (e: AuthExpiredException) { throw e
+                } catch (e: Exception) { failed++; streak++; if (streak >= 6) throw e }
+            }
+            d = d.plusDays(1)
+        }
+        var diaryFail = 0
+        val marks = runCatching { client.marks(sid, from, today) }.onFailure { diaryFail++ }.getOrNull().orEmpty()
+        val finals = runCatching { client.finals(sid) }.onFailure { diaryFail++ }.getOrNull().orEmpty()
+        addToDiary("mosh", emptyList(), marks.distinct(), finals.distinct(), teachers)
+        return count to (if (failed > 0 || diaryFail > 0) "Часть данных загрузить не удалось" else null)
+    }
+
     companion object {
         fun defaultBells(only: Int? = null): List<BellEntity> {
             val all = (1..8).map { n ->
