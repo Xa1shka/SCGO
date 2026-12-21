@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.scgo.app.domain.AppSettings
 import com.scgo.app.domain.DiaryData
+import com.scgo.app.domain.academicYearOf
+import com.scgo.app.domain.academicYearOfDay
+import com.scgo.app.domain.quarterOfDay
+import com.scgo.app.domain.yearLabel
+import com.scgo.app.domain.yearOr
 import com.scgo.app.domain.DiaryFocus
 import com.scgo.app.domain.homeworkFor
 import com.scgo.app.domain.markNumber
@@ -232,6 +238,8 @@ private fun HomeworkPage(data: DiaryData, todayEpoch: Long, focus: DiaryFocus?, 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MarksPage(data: DiaryData) {
+    var openSubject by rememberSaveable { mutableStateOf<String?>(null) }
+    openSubject?.let { SubjectMarksDialog(it, data) { openSubject = null } }
     SectionTitle("Итоговые оценки")
     if (data.finals.isEmpty()) {
         EmptyCard(
@@ -251,10 +259,14 @@ private fun MarksPage(data: DiaryData) {
         GlassCard(Modifier.fillMaxWidth()) {
             avgs.forEachIndexed { idx, (subject, avg, n) ->
                 if (idx > 0) Gap(10.dp)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .clickable(shape = RoundedCornerShape(12.dp)) { openSubject = subject }.padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text(subject, color = ScgoColors.TextPrimary, fontSize = 15.sp)
-                        Text("оценок: $n", color = ScgoColors.TextDim, fontSize = 12.sp)
+                        Text("оценок: $n · нажмите, чтобы открыть", color = ScgoColors.TextDim, fontSize = 12.sp)
                     }
                     Text("%.2f".format(avg), color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -269,50 +281,121 @@ private fun MarksPage(data: DiaryData) {
 
     SectionTitle("Текущие оценки")
     val subjectsWithMarks = bySubject.keys.toList()
-    var picked by rememberSaveable { mutableStateOf<String?>(null) }
-    val sel = picked?.takeIf { it in subjectsWithMarks }
     if (subjectsWithMarks.isEmpty()) {
         EmptyCard("Оценок нет", "Пока ни одной оценки не загружено.")
     } else {
         GlassCard(Modifier.fillMaxWidth()) {
-            Text("Выберите предмет", color = ScgoColors.TextDim, fontSize = 12.sp)
+            Text("Выберите предмет: откроются оценки по четвертям и годам", color = ScgoColors.TextDim, fontSize = 12.sp)
             Gap(8.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 subjectsWithMarks.forEach { subj ->
-                    val on = subj == sel
                     Text(
-                        subj, fontSize = 13.sp, maxLines = 1,
-                        color = if (on) Color.Black else ScgoColors.TextPrimary,
-                        modifier = Modifier.clip(RoundedCornerShape(50))
-                            .background(if (on) Color.White else ScgoColors.Surface2)
-                            .clickable(shape = RoundedCornerShape(50)) { picked = if (on) null else subj }
+                        subj, fontSize = 13.sp, maxLines = 1, color = ScgoColors.TextPrimary,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(ScgoColors.Surface2)
+                            .clickable(shape = RoundedCornerShape(50)) { openSubject = subj }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
             }
         }
-        if (sel != null) {
-            val list = bySubject[sel].orEmpty().sortedByDescending { it.epochDay }
-            GlassCard(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(sel, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    weightedAverage(list)?.let { Text("ср. %.2f".format(it), color = ScgoColors.TextSecondary, fontSize = 13.sp) }
+    }
+}
+
+/** Ряд плашек-фильтров с горизонтальной прокруткой. */
+@Composable
+private fun FilterChips(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        labels.forEachIndexed { i, t ->
+            val on = i == selected
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(if (on) Color.White else ScgoColors.Surface2)
+                    .clickable(shape = RoundedCornerShape(50)) { onSelect(i) }.padding(horizontal = 16.dp, vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(t, color = if (on) Color.Black else ScgoColors.TextPrimary, fontSize = 13.sp, maxLines = 1) }
+        }
+    }
+}
+
+/** Окно предмета: оценки и итоговые за любой учебный год и четверть. */
+@Composable
+private fun SubjectMarksDialog(subject: String, data: DiaryData, onDismiss: () -> Unit) {
+    val cur = academicYearOf(LocalDate.now())
+    val marks = data.marks.filter { it.subject == subject }
+    val finals = data.finals.filter { it.subject == subject }
+    val years = (marks.map { academicYearOfDay(it.epochDay) } + finals.map { it.yearOr(cur) } + cur)
+        .distinct().sortedDescending()
+    var yearIdx by rememberSaveable { mutableStateOf(0) }
+    var quarter by rememberSaveable { mutableStateOf(0) } // 0 — весь год
+    val year = years.getOrElse(yearIdx) { years.first() }
+    val inYear = marks.filter { academicYearOfDay(it.epochDay) == year }
+    val shown = (if (quarter == 0) inYear else inYear.filter { quarterOfDay(it.epochDay) == quarter }).sortedByDescending { it.epochDay }
+    val finalsYear = finals.filter { it.yearOr(cur) == year }
+    val teacher = teacherMap(data)[subject.trim().lowercase()]
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp).heightIn(max = 640.dp)
+                .clip(RoundedCornerShape(28.dp)).background(ScgoColors.Surface).padding(18.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(subjectColor(subject)))
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(subject, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    if (!teacher.isNullOrBlank()) Text(teacher, color = ScgoColors.TextDim, fontSize = 12.sp)
                 }
-                list.forEach { m ->
+            }
+            Gap(12.dp)
+            if (years.size > 1) {
+                FilterChips(years.map { yearLabel(it) }, yearIdx) { yearIdx = it; quarter = 0 }
+                Gap(8.dp)
+            } else Text("Учебный год ${yearLabel(year)}", color = ScgoColors.TextDim, fontSize = 12.sp)
+            FilterChips(listOf("Весь год", "1 четверть", "2 четверть", "3 четверть", "4 четверть"), quarter) { quarter = it }
+            Gap(12.dp)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                weightedAverage(shown)?.let {
+                    Text("Средний балл: " + "%.2f".format(it).replace('.', ','), color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Gap(8.dp)
+                }
+                if (finalsYear.isNotEmpty()) {
+                    Text("Итоговые", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.pixel)
+                    finalsYear.sortedWith(compareBy(periodOrder) { it.period.trim() }).forEach { f ->
+                        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(f.period, color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text(f.value, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                     Gap(12.dp)
-                    val d = LocalDate.ofEpochDay(m.epochDay)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(ScgoColors.Surface2),
-                            contentAlignment = Alignment.Center,
-                        ) { Text(m.value, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
-                        Spacer(Modifier.width(12.dp))
-                        val sub = listOf(m.type, "%02d.%02d".format(d.dayOfMonth, d.monthValue), if (m.weight > 1) "вес ${m.weight}" else "")
-                            .filter { it.isNotBlank() }.joinToString(" · ")
-                        Text(sub, color = ScgoColors.TextSecondary, fontSize = 13.sp)
+                }
+                if (shown.isEmpty()) {
+                    Text(
+                        "Оценок за этот период нет. Прошлые периоды подгружаются кнопкой «Загрузить прошлые недели» на вкладке «Уроки». " +
+                            "Границы четвертей приблизительные — по календарю.",
+                        color = ScgoColors.TextSecondary, fontSize = 13.sp,
+                    )
+                } else {
+                    Text("Оценки (${shown.size})", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.pixel)
+                    shown.forEach { m ->
+                        Gap(10.dp)
+                        val d = LocalDate.ofEpochDay(m.epochDay)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(ScgoColors.Surface2),
+                                contentAlignment = Alignment.Center,
+                            ) { Text(m.value, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                            Spacer(Modifier.width(12.dp))
+                            val sub = listOf(m.type, "%02d.%02d.%d".format(d.dayOfMonth, d.monthValue, d.year), if (m.weight > 1) "вес ${m.weight}" else "")
+                                .filter { it.isNotBlank() }.joinToString(" · ")
+                            Text(sub, color = ScgoColors.TextSecondary, fontSize = 13.sp)
+                        }
                     }
                 }
             }
+            Gap(12.dp)
+            GhostButton("Закрыть", Modifier.fillMaxWidth(), onClick = onDismiss)
         }
     }
 }
@@ -367,7 +450,16 @@ private val periodOrder = Comparator<String> { a, b ->
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FinalsBlock(finals: List<com.scgo.app.domain.FinalMark>) {
+private fun FinalsBlock(allFinals: List<com.scgo.app.domain.FinalMark>) {
+    val cur = academicYearOf(LocalDate.now())
+    val years = allFinals.map { it.yearOr(cur) }.distinct().sortedDescending()
+    var yearIdx by rememberSaveable { mutableStateOf(0) }
+    val year = years.getOrElse(yearIdx) { years.first() }
+    if (years.size > 1) {
+        FilterChips(years.map { "Год " + yearLabel(it) }, yearIdx) { yearIdx = it }
+        Gap(10.dp)
+    }
+    val finals = allFinals.filter { it.yearOr(cur) == year }
     val periods = finals.map { it.period.trim() }.distinct().sortedWith(periodOrder)
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val sel = picked?.takeIf { it in periods }
