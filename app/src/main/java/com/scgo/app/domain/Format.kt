@@ -56,10 +56,10 @@ fun minutesWord(n: Int): String {
 }
 
 /**
- * Подпись номера урока. Если по порядку в дне урок другой (например, первый по счёту урок
- * помечен №2), показываем «1 (2)»: порядковый номер и в скобках номер из расписания.
+ * Номер урока в дне: порядковый (1, 2, 3 …) по времени начала, без номера из расписания в скобках.
+ * Если урок не найден в списке дня — берётся его собственный номер.
  */
 fun lessonNo(l: Lesson, day: List<Lesson>): String {
     val pos = day.sortedBy { it.startMin }.indexOfFirst { it.id == l.id } + 1
-    return if (pos > 0 && pos != l.number) "$pos (${l.number})" else "${l.number}"
+    return if (pos > 0) "$pos" else "${l.number}"
 }
