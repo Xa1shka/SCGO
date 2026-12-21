@@ -108,7 +108,7 @@ fun StatsScreen(vm: ScgoViewModel) {
 
         val bySubject = week.flatten().groupBy { it.subject.trim() }
             .map { (k, v) -> Triple(k, v.size, v.sumOf { it.endMin - it.startMin }) }
-            .sortedByDescending { it.third }.take(6)
+            .sortedByDescending { it.third }
         if (bySubject.isNotEmpty()) {
             SectionTitle("Предметы за неделю")
             GlassCard(Modifier.fillMaxWidth()) {
@@ -117,7 +117,7 @@ fun StatsScreen(vm: ScgoViewModel) {
                     if (i > 0) Gap(10.dp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(name, color = subjectColor(name), fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                        Text("$cnt ур. · ${min / 60} ч ${min % 60} м", color = ScgoColors.TextSecondary, fontSize = 12.sp)
+                        Text("$cnt ур. · $min мин (${min / 60} ч ${min % 60} м)", color = ScgoColors.TextSecondary, fontSize = 12.sp)
                     }
                     Gap(4.dp)
                     ProgressBar(min.toFloat() / top)
@@ -125,12 +125,17 @@ fun StatsScreen(vm: ScgoViewModel) {
             }
         }
 
-        val windows = todayList.sortedBy { it.startMin }.zipWithNext()
-            .filter { (a, b) -> b.startMin - a.endMin >= 30 }
-        SectionTitle("«Окна» сегодня")
+        // Три самые большие перемены; если третья равна второй (одинаковые), показываем две.
+        val gaps = todayList.sortedBy { it.startMin }.zipWithNext()
+            .filter { (a, b) -> b.startMin - a.endMin > 0 }
+            .sortedByDescending { (a, b) -> b.startMin - a.endMin }
+        val windows = gaps.take(3).let { top ->
+            if (top.size == 3 && gapLen(top[2]) == gapLen(top[1])) top.take(2) else top
+        }
+        SectionTitle("«Окна» сегодня · топ перемен")
         GlassCard(Modifier.fillMaxWidth()) {
             if (windows.isEmpty()) {
-                Text("Длинных промежутков между уроками нет.", color = ScgoColors.TextSecondary, fontSize = 14.sp)
+                Text("Перемен между уроками нет.", color = ScgoColors.TextSecondary, fontSize = 14.sp)
             } else windows.forEach { (a, b) ->
                 Text(
                     "${fmtHm(a.endMin)}–${fmtHm(b.startMin)} · ${b.startMin - a.endMin} мин между «${a.subject}» и «${b.subject}»",
@@ -156,6 +161,8 @@ fun StatsScreen(vm: ScgoViewModel) {
         }
     }
 }
+
+private fun gapLen(p: Pair<com.scgo.app.domain.Lesson, com.scgo.app.domain.Lesson>): Int = p.second.startMin - p.first.endMin
 
 @Composable
 private fun Big(value: String, label: String) {
