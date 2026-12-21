@@ -101,7 +101,7 @@ fun SettingsScreen(
             )
             Gap(10.dp)
             var country by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(Countries.default.code) }
-            CountrySelector(Countries.byCode(country)) { country = it.code }
+            CountrySelector(Countries.byCode(country), onLanguage = { vm.setLanguage(it) }) { country = it.code }
             if (!Countries.byCode(country).available) { Gap(12.dp); CountrySoon(Countries.byCode(country)) }
             DiaryCatalog.forCountry(country).forEach { d ->
                 Gap(12.dp)

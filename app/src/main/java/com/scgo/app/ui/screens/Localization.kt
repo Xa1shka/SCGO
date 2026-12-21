@@ -104,11 +104,43 @@ fun LanguageCard(current: AppLanguage, onSelect: (AppLanguage) -> Unit) {
     }
 }
 
-/** Переключатель страны для каталога дневников. */
+/**
+ * Переключатель страны для каталога дневников. При выборе страны не из РФ предлагает сменить язык
+ * интерфейса или остаться на русском. Пока переводов нет, «Сменить язык» недоступен.
+ */
 @Composable
-fun CountrySelector(selected: Country, onSelect: (Country) -> Unit) {
+fun CountrySelector(selected: Country, onLanguage: (AppLanguage) -> Unit = {}, onSelect: (Country) -> Unit) {
     val all = Countries.all
-    ChipRow(all.map { it.code }, all.indexOf(selected).coerceAtLeast(0)) { onSelect(all[it]) }
+    var pending by remember { mutableStateOf<Country?>(null) }
+    ChipRow(all.map { it.code }, all.indexOf(selected).coerceAtLeast(0)) { i ->
+        val c = all[i]
+        if (c.code == Countries.default.code || c == selected) onSelect(c) else pending = c
+    }
+    pending?.let { c ->
+        val lang = Countries.languageOf(c)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pending = null },
+            containerColor = Color(0xFF0C0C0E),
+            shape = RoundedCornerShape(32.dp),
+            title = { Text("Язык интерфейса", color = ScgoColors.TextPrimary) },
+            text = {
+                Text(
+                    if (lang.available) "Для региона «${c.name}» можно сменить язык на «${lang.nativeName}» или остаться на русском."
+                    else "Для региона «${c.name}» язык «${lang.nativeName}» скоро появится: перевода пока нет. Пока интерфейс доступен только на русском.",
+                    color = ScgoColors.TextSecondary, fontSize = 14.sp,
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { onSelect(c); pending = null }) { Text("Остаться на русском", color = ScgoColors.Cyan) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    enabled = lang.available,
+                    onClick = { onLanguage(lang); onSelect(c); pending = null },
+                ) { Text(if (lang.available) "Сменить язык" else "Сменить язык (скоро)", color = if (lang.available) ScgoColors.TextPrimary else ScgoColors.TextDim) }
+            },
+        )
+    }
 }
 
 /** Заглушка для стран, у которых дневники ещё не поддерживаются. */
