@@ -90,7 +90,7 @@ class ScheduleRepository(
             s = b.startMin
             e = b.endMin
         }
-        return Lesson(id, number, subject, room, teacher, s, e, manual = origin == "extra")
+        return Lesson(id, number, subject, room, teacher, s, e, manual = origin == "extra", ownTime = startMin >= 0 && endMin >= 0)
     }
 
     // ---------- собственное расписание ----------
@@ -105,10 +105,11 @@ class ScheduleRepository(
 
     suspend fun saveCustomLesson(
         id: Long, days: Set<Int>, number: Int, subject: String, room: String, teacher: String,
+        startMin: Int = -1, endMin: Int = -1,
     ) {
         fun entity(dow: Int, id: Long = 0) = LessonEntity(
             id = id, origin = "custom", dayOfWeek = dow, epochDay = null, number = number,
-            subject = subject.trim(), room = room.trim(), teacher = teacher.trim(), startMin = -1, endMin = -1,
+            subject = subject.trim(), room = room.trim(), teacher = teacher.trim(), startMin = startMin, endMin = endMin,
         )
         if (id > 0) db.lessons().update(entity(days.first(), id))
         else days.forEach { db.lessons().insert(entity(it)) }
@@ -116,10 +117,10 @@ class ScheduleRepository(
     }
 
     /** Урок, добавленный вручную на конкретную дату (для подключённого дневника). Синхронизация его не трогает. */
-    suspend fun saveExtraLesson(id: Long, date: LocalDate, number: Int, subject: String, room: String, teacher: String) {
+    suspend fun saveExtraLesson(id: Long, date: LocalDate, number: Int, subject: String, room: String, teacher: String, startMin: Int = -1, endMin: Int = -1) {
         val e = LessonEntity(
             id = id, origin = "extra", dayOfWeek = date.dayOfWeek.value, epochDay = date.toEpochDay(), number = number,
-            subject = subject.trim(), room = room.trim(), teacher = teacher.trim(), startMin = -1, endMin = -1,
+            subject = subject.trim(), room = room.trim(), teacher = teacher.trim(), startMin = startMin, endMin = endMin,
         )
         if (id > 0) db.lessons().update(e) else db.lessons().insert(e)
         ScgoRefresh.request(appContext)
