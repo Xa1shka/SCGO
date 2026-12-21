@@ -234,6 +234,22 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = repo.syncNow()
             _syncMessage.value = r.message
+            // один раз подтягиваем и прошлые недели (с 1 сентября), чтобы старые даты не были пустыми
+            if (r.ok && repo.historyDue()) {
+                _syncMessage.value = "Загружаю прошлые недели…"
+                _syncMessage.value = repo.syncHistory().message
+            }
+            _syncing.value = false
+        }
+    }
+
+    /** Полная загрузка прошлых недель: расписание, оценки и итоговые с начала учебного года. */
+    fun loadHistory() {
+        if (_syncing.value) return
+        _syncing.value = true
+        _syncMessage.value = "Загружаю прошлые недели…"
+        viewModelScope.launch {
+            _syncMessage.value = repo.syncHistory().message
             _syncing.value = false
         }
     }
