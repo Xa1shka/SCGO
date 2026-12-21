@@ -36,7 +36,7 @@ fun WelcomeScreen(language: com.scgo.app.domain.AppLanguage, onLanguage: (com.sc
         Gap(20.dp)
         Image(
             painterResource(R.drawable.scgo_logo), "SCGO",
-            Modifier.size(150.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(34.dp)),
+            Modifier.size(150.dp),
         )
         Gap(10.dp)
         Text(
