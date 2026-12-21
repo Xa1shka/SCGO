@@ -5,7 +5,7 @@ package com.scgo.app.domain
  * sgoUrl == null — регион распознан, но проверенного адреса в каталоге пока нет:
  * приложение попросит пользователя вставить ссылку или написать в поддержку.
  */
-data class Region(val name: String, val sgoUrl: String? = null, val note: String? = null)
+data class Region(val name: String, val sgoUrl: String? = null, val note: String? = null, val altDiaryId: String? = null)
 
 object Regions {
     /**
@@ -50,6 +50,17 @@ object Regions {
         "Ростовская область" to "В регионе несколько независимых серверов «Сетевого города». Вставьте ссылку на тот, что открывается у вас в браузере.",
     )
 
+    /** Регион → дневник из каталога ([Diary.id]), которым там реально пользуются вместо (или кроме) «Сетевого города». */
+    private val altDiary = mapOf(
+        "Республика Татарстан" to "tatar",
+        "Москва" to "mosh",
+        "Московская область" to "mosreg",
+        "Санкт-Петербург" to "spb",
+        "Республика Башкортостан" to "bash",
+        "Чувашская Республика" to "chuv",
+        "Пермский край" to "perm",
+    )
+
     val all: List<Region> = listOf(
         "Алтайский край", "Амурская область", "Архангельская область", "Астраханская область",
         "Белгородская область", "Брянская область", "Владимирская область", "Волгоградская область",
@@ -75,9 +86,10 @@ object Regions {
         "Удмуртская Республика", "Ульяновская область", "Хабаровский край", "Ханты-Мансийский АО — Югра",
         "Херсонская область", "Челябинская область", "Чеченская Республика", "Чувашская Республика",
         "Чукотский автономный округ", "Ямало-Ненецкий автономный округ", "Ярославская область",
-    ).map { Region(it, urls[it], notes[it]) }
+    ).map { Region(it, urls[it], notes[it], altDiary[it]) }
 
     fun noteOf(name: String?): String? = all.firstOrNull { it.name == name }?.note
+    fun altDiaryOf(name: String?): String? = all.firstOrNull { it.name == name }?.altDiaryId
 
     private val noise = setOf(
         "республика", "область", "край", "автономный", "автономная", "округ", "ао", "обл", "респ",

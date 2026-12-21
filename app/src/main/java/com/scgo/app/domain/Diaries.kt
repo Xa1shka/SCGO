@@ -20,6 +20,7 @@ data class Diary(
 
 object DiaryCatalog {
     fun forCountry(code: String): List<Diary> = all.filter { it.country == code }
+    fun byId(id: String?): Diary? = all.firstOrNull { it.id == id }
 
     val all: List<Diary> = listOf(
         Diary("sgo", "Сетевой Город. Образование", "Электронный дневник в большинстве регионов России", DiaryStatus.READY, tab = 1, source = Source.NETSCHOOL),

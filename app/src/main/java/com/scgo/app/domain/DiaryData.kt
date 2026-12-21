@@ -14,7 +14,31 @@ data class MarkItem(
 )
 
 /** Итоговая оценка за период (четверть, триместр, полугодие, год). */
-data class FinalMark(val subject: String, val period: String, val value: String)
+data class FinalMark(
+    val subject: String, val period: String, val value: String,
+    /** Начало учебного года (2025 = 2025/26); 0 — дневник год не сообщил, считаем текущим. */
+    val year: Int = 0,
+)
+
+/** Начало учебного года для даты: с сентября — этот год, до сентября — прошлый. */
+fun academicYearOf(d: java.time.LocalDate): Int = if (d.monthValue >= 9) d.year else d.year - 1
+
+fun academicYearOfDay(epochDay: Long): Int = academicYearOf(java.time.LocalDate.ofEpochDay(epochDay))
+
+fun yearLabel(y: Int): String = "$y/${"%02d".format((y + 1) % 100)}"
+
+/**
+ * Четверть учебного года по календарю: сен–окт — 1, ноя–дек — 2, янв–мар — 3, апр–авг — 4.
+ * Границы приблизительные: у школ они свои, а дневник даты четвертей не отдаёт.
+ */
+fun quarterOfDay(epochDay: Long): Int = when (java.time.LocalDate.ofEpochDay(epochDay).monthValue) {
+    9, 10 -> 1
+    11, 12 -> 2
+    1, 2, 3 -> 3
+    else -> 4
+}
+
+fun FinalMark.yearOr(current: Int): Int = if (year > 0) year else current
 
 /** Урок, к домашке которого перешли из расписания: [epochDay] — дата урока. */
 data class DiaryFocus(val epochDay: Long, val subject: String)
