@@ -343,6 +343,7 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
 fun ScgoField(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier,
     keyboard: KeyboardType = KeyboardType.Text, password: Boolean = false, singleLine: Boolean = true,
+    containerColor: Color = ScgoColors.Surface,
 ) {
     OutlinedTextField(
         value = value, onValueChange = onChange, label = { Text(label) }, singleLine = singleLine,
@@ -355,7 +356,7 @@ fun ScgoField(
             focusedLabelColor = Color.White, unfocusedLabelColor = ScgoColors.TextDim,
             focusedTextColor = ScgoColors.TextPrimary, unfocusedTextColor = ScgoColors.TextPrimary,
             cursorColor = Color.White,
-            focusedContainerColor = ScgoColors.Surface, unfocusedContainerColor = ScgoColors.Surface,
+            focusedContainerColor = containerColor, unfocusedContainerColor = containerColor,
         ),
     )
 }
