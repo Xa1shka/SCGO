@@ -58,15 +58,6 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
     fun focusHomework(epochDay: Long, subject: String) { _diaryFocus.value = com.scgo.app.domain.DiaryFocus(epochDay, subject) }
     fun clearDiaryFocus() { _diaryFocus.value = null }
 
-    /** Каникулы, найденные в расписании подключённого дневника (id каникул -> первый и последний день). */
-    val detectedVacations: StateFlow<Map<String, Pair<LocalDate, LocalDate>>> =
-        c.settings.flow.map { it.source.origin to it.lastSyncMs }.distinctUntilChanged()
-            .map { (origin, _) ->
-                if (origin == null || origin == "custom") emptyMap()
-                else com.scgo.app.domain.Vacations.detect(repo.lessonDays(origin, LocalDate.now().minusDays(14)), LocalDate.now())
-            }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
-
     init {
         viewModelScope.launch {
             c.settings.flow.map { it.source.origin }.distinctUntilChanged().collect { c.diary.load(it) }
@@ -274,7 +265,6 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
     fun setDigest(v: Boolean) = edit { c.settings.setDigest(v) }
     fun setNewYear(v: Boolean) = edit { c.settings.setNewYear(v) }
     fun setLanguage(v: com.scgo.app.domain.AppLanguage) = edit { if (v.available) c.settings.setLanguage(v.code) }
-    fun setVacationStart(id: String, d: LocalDate?) = edit { c.settings.setVacationStart(id, d) }
     fun markTgPrompted() { viewModelScope.launch { c.settings.setTgPrompted(true) } }
     fun setDevMode(v: Boolean) = edit { c.settings.setDevMode(v) }
 
