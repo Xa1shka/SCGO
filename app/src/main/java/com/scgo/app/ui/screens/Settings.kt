@@ -45,7 +45,7 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     vm: ScgoViewModel, s: AppSettings,
-    onNetSchool: () -> Unit, onMosh: () -> Unit, onEljur: () -> Unit, onDnevnik: () -> Unit, onCustom: () -> Unit, onBells: () -> Unit,
+    onNetSchool: () -> Unit, onMosh: () -> Unit, onEljur: () -> Unit, onDnevnik: () -> Unit, onCustom: () -> Unit, onBells: () -> Unit, onMosreg: () -> Unit = {},
     onPin: (PinMode) -> Unit,
 ) {
     val syncing by vm.syncing.collectAsStateWithLifecycle()
@@ -81,6 +81,7 @@ fun SettingsScreen(
                     Source.NETSCHOOL -> GhostButton("Сменить аккаунт NetSchool", Modifier.fillMaxWidth(), onClick = onNetSchool)
                     Source.ELJUR -> GhostButton("Сменить аккаунт ЭлЖур", Modifier.fillMaxWidth(), onClick = onEljur)
                     Source.DNEVNIK -> GhostButton("Войти в Дневник.ру заново", Modifier.fillMaxWidth(), onClick = onDnevnik)
+                    Source.MOSREG -> GhostButton("Войти в школьный портал заново", Modifier.fillMaxWidth(), onClick = onMosreg)
                     else -> {}
                 }
                 if (s.source != Source.CUSTOM) {
@@ -111,6 +112,7 @@ fun SettingsScreen(
                     0 -> onMosh
                     3 -> onEljur
                     4 -> onDnevnik
+                    6 -> onMosreg
                     else -> if (d.site.isNotBlank()) ({ SupportLinks.openUrl(ctx, d.site) }) else null
                 }
                 Row(

@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.scgo.app.data.net.DnevnikPortal
 import com.scgo.app.data.net.DnevnikRuClient
 import com.scgo.app.data.net.NsSchool
 import com.scgo.app.domain.Countries
@@ -149,6 +150,7 @@ fun ConnectScreen(vm: ScgoViewModel, initialPage: Int, onClose: () -> Unit) {
                 1 -> NetSchoolContent(vm, onClose, onOpenDiary = { id -> openDiary(id) })
                 3 -> EljurContent(vm, onClose)
                 4 -> DnevnikContent(vm, onClose)
+                6 -> DnevnikContent(vm, onClose, DnevnikPortal.MOSREG)
                 5 -> ExperimentalDiaryContent(DiaryCatalog.byId(expId)) { vm.resetConnect(); page = 2 }
                 else -> DiariesContent(onOpenPage = { vm.resetConnect(); page = it }, onOpenExp = { vm.resetConnect(); expId = it; page = 5 })
             }
@@ -405,7 +407,7 @@ private fun EljurContent(vm: ScgoViewModel, onClose: () -> Unit) {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun DnevnikContent(vm: ScgoViewModel, onClose: () -> Unit) {
+private fun DnevnikContent(vm: ScgoViewModel, onClose: () -> Unit, portal: DnevnikPortal = DnevnikPortal.DNEVNIK) {
     val state by vm.connect.collectAsStateWithLifecycle()
     val loading = state is ConnectState.Loading
     val webViewRef = remember { arrayOfNulls<WebView>(1) }
@@ -419,7 +421,7 @@ private fun DnevnikContent(vm: ScgoViewModel, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(
-                "Войдите на официальной странице Дневник.ру ниже (в том числе через Госуслуги). SCGO не видит ваш пароль: " +
+                "Войдите на официальной странице (${portal.site}) ниже, в том числе через Госуслуги. Это экспериментальное подключение. SCGO не видит ваш пароль: " +
                     "после входа приложение получит только токен доступа и закроет экран само.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp,
             )
@@ -434,7 +436,7 @@ private fun DnevnikContent(vm: ScgoViewModel, onClose: () -> Unit) {
                         settings.domStorageEnabled = true
                         fun grab(url: String?): Boolean {
                             val t = DnevnikRuClient.tokenFromUrl(url) ?: return false
-                            if (!finished) { finished = true; vm.connectDnevnik(t, onClose) }
+                            if (!finished) { finished = true; vm.connectDnevnik(t, onClose, portal) }
                             return true
                         }
                         webViewClient = object : WebViewClient() {
@@ -443,7 +445,7 @@ private fun DnevnikContent(vm: ScgoViewModel, onClose: () -> Unit) {
                             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { grab(url) }
                             override fun onPageFinished(view: WebView?, url: String?) { grab(url) }
                         }
-                        loadUrl(DnevnikRuClient.loginUrl)
+                        loadUrl(DnevnikRuClient.loginUrl(portal))
                         webViewRef[0] = this
                     }
                 },
