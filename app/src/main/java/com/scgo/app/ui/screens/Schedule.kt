@@ -10,6 +10,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -66,6 +68,7 @@ import com.scgo.app.domain.homeworkFor
 import com.scgo.app.domain.fmtHm
 import com.scgo.app.domain.lessonNo
 import com.scgo.app.domain.minutesWord
+import com.scgo.app.domain.parseHm
 import com.scgo.app.domain.weekdayName
 import com.scgo.app.domain.weekdayShort
 import com.scgo.app.ui.ScgoViewModel
@@ -100,6 +103,12 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings, onOpenDiary: () -> 
     val teachers = remember(diary.teachers) { diary.teachers.associate { it.subject.trim().lowercase() to it.name } }
     fun Lesson.withTeacher(): Lesson =
         if (custom || teacher.isNotBlank()) this else teachers[subject.trim().lowercase()]?.let { copy(teacher = it) } ?: this
+
+    // Преподаватели для выбора в диалоге урока: из дневника и из уже добавленных уроков.
+    val knownTeachers = remember(diary.teachers, weekState, dayState) {
+        (diary.teachers.map { it.name } + weekState.second.flatten().map { it.teacher } + dayState.second.map { it.teacher })
+            .map { it.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+    }
 
     /** Нажатие на урок из дневника: к заданию в «Дневнике» или сообщение, что задания нет. */
     fun openLesson(l: Lesson, date: LocalDate) {
@@ -252,9 +261,10 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings, onOpenDiary: () -> 
             initial = e.lesson, defaultDay = selected.dayOfWeek.value,
             allowedDays = if (custom) (1..7).toList() else listOf(selected.dayOfWeek.value),
             onDismiss = { editing = null },
-            onSave = { days2, n, subj, room, teacher ->
-                if (custom) vm.saveLesson(e.lesson?.id ?: 0L, days2, n, subj, room, teacher)
-                else vm.saveExtraLesson(e.lesson?.id ?: 0L, selected, n, subj, room, teacher)
+            knownTeachers = knownTeachers,
+            onSave = { days2, n, subj, room, teacher, st, en ->
+                if (custom) vm.saveLesson(e.lesson?.id ?: 0L, days2, n, subj, room, teacher, st, en)
+                else vm.saveExtraLesson(e.lesson?.id ?: 0L, selected, n, subj, room, teacher, st, en)
                 editing = null
             },
             onDelete = e.lesson?.let { l -> { vm.deleteLesson(l.id); editing = null } },
@@ -345,7 +355,8 @@ private fun LessonRow(l: Lesson, day: List<Lesson>, isNow: Boolean, onClick: (()
 private fun LessonDialog(
     initial: Lesson?, defaultDay: Int, allowedDays: List<Int>,
     onDismiss: () -> Unit,
-    onSave: (Set<Int>, Int, String, String, String) -> Unit,
+    knownTeachers: List<String>,
+    onSave: (Set<Int>, Int, String, String, String, Int, Int) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
     var subject by remember { mutableStateOf(initial?.subject ?: "") }
@@ -353,6 +364,15 @@ private fun LessonDialog(
     var teacher by remember { mutableStateOf(initial?.teacher ?: "") }
     var number by remember { mutableStateOf(initial?.number ?: 1) }
     var days by remember { mutableStateOf(setOf(defaultDay)) }
+    var ownTime by remember { mutableStateOf(initial?.ownTime == true) }
+    var startTxt by remember { mutableStateOf(initial?.let { fmtHm(it.startMin) } ?: "") }
+    var endTxt by remember { mutableStateOf(initial?.let { fmtHm(it.endMin) } ?: "") }
+    val st = parseHm(startTxt); val en = parseHm(endTxt)
+    val timeOk = !ownTime || (st != null && en != null && en > st)
+    val suggestions = remember(teacher, knownTeachers) {
+        val q = teacher.trim().lowercase()
+        knownTeachers.filter { it.lowercase() != q && (q.isEmpty() || it.lowercase().contains(q)) }.take(12)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -363,7 +383,19 @@ private fun LessonDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ScgoField(subject, { subject = it }, "Предмет")
                 ScgoField(room, { room = it }, "Кабинет", keyboard = KeyboardType.Text)
-                ScgoField(teacher, { teacher = it }, "Преподаватель (необязательно)")
+                ScgoField(teacher, { teacher = it }, "Преподаватель: выберите или впишите своего")
+                if (suggestions.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        suggestions.forEach { t ->
+                            Text(
+                                t, fontSize = 12.sp, maxLines = 1, color = ScgoColors.TextPrimary,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).background(ScgoColors.Surface2)
+                                    .clickable(shape = RoundedCornerShape(50)) { teacher = t }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                            )
+                        }
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Номер урока", color = ScgoColors.TextSecondary, modifier = Modifier.weight(1f))
                     Icon(Icons.Rounded.Remove, "Меньше", tint = ScgoColors.Cyan, modifier = Modifier.size(36.dp).clip(CircleShape).clickable(shape = CircleShape) { if (number > 1) number-- }.padding(6.dp))
@@ -386,13 +418,27 @@ private fun LessonDialog(
                         }
                     }
                 }
-                Text("Время урока берётся из расписания звонков (Настройки → Звонки).", color = ScgoColors.TextDim, fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Своё время урока", color = ScgoColors.TextSecondary, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = ownTime, onCheckedChange = { ownTime = it })
+                }
+                if (ownTime) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ScgoField(startTxt, { startTxt = it }, "Начало, 08:30", Modifier.weight(1f), KeyboardType.Text)
+                        ScgoField(endTxt, { endTxt = it }, "Конец, 09:15", Modifier.weight(1f), KeyboardType.Text)
+                    }
+                    Text(
+                        if (timeOk) "Перемена — промежуток между концом предыдущего урока и началом этого."
+                        else "Укажите время вида 08:30; конец должен быть позже начала.",
+                        color = if (timeOk) ScgoColors.TextDim else ScgoColors.Danger, fontSize = 12.sp,
+                    )
+                } else Text("Время урока берётся из расписания звонков (Настройки → Звонки).", color = ScgoColors.TextDim, fontSize = 12.sp)
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(if (initial != null) setOf(defaultDay) else days, number, subject, room, teacher) },
-                enabled = subject.isNotBlank() && days.isNotEmpty(),
+                onClick = { onSave(if (initial != null) setOf(defaultDay) else days, number, subject, room, teacher, if (ownTime) st!! else -1, if (ownTime) en!! else -1) },
+                enabled = subject.isNotBlank() && days.isNotEmpty() && timeOk,
             ) { Text("Сохранить", color = ScgoColors.Cyan) }
         },
         dismissButton = {
