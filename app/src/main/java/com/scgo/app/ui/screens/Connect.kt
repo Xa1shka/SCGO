@@ -61,6 +61,7 @@ import com.scgo.app.data.net.DnevnikRuClient
 import com.scgo.app.data.net.NsSchool
 import com.scgo.app.domain.Countries
 import com.scgo.app.domain.DiaryCatalog
+import com.scgo.app.domain.DiaryStatus
 import com.scgo.app.domain.Regions
 import com.scgo.app.ui.ConnectState
 import com.scgo.app.ui.ScgoViewModel
@@ -150,7 +151,7 @@ private fun NotFoundCard(title: String, text: String) {
     GlassCard(Modifier.fillMaxWidth()) {
         Text(title, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Text(text, color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp))
-        GhostButton("Написать в поддержку", Modifier.fillMaxWidth()) { SupportLinks.open(ctx) }
+        GhostButton("Написать в чат (#правка)", Modifier.fillMaxWidth()) { SupportLinks.report(ctx, SupportLinks.TAG_FIX) }
     }
 }
 
@@ -228,12 +229,12 @@ private fun NetSchoolContent(vm: ScgoViewModel, onClose: () -> Unit) {
         when {
             q.length >= 2 && !urlMode && matches.isEmpty() && regionTitle == null -> NotFoundCard(
                 "Регион не найден",
-                "Введите название корректно — например, «Республика Татарстан» — либо вставьте ссылку на ваш Сетевой город (вида https://sgo.example.ru). Если не получается, напишите нам.",
+                "Введите название корректно — например, «Республика Татарстан» — либо вставьте ссылку на ваш Сетевой город (вида https://sgo.example.ru). Если не получается, напишите в чат SCGO с тегом #правка.",
             )
             regionTitle != null && serverUrl == null -> NotFoundCard(
                 "Для региона «$regionTitle» адреса пока нет",
                 (Regions.noteOf(regionTitle) ?: "") + (if (Regions.noteOf(regionTitle) != null) "\n\n" else "") +
-                    "Если у вас «Сетевой город», вставьте в поле выше ссылку на него — ту, что открывается в браузере при входе в дневник. Или напишите в поддержку: мы добавим регион.",
+                    "Если у вас «Сетевой город», вставьте в поле выше ссылку на него — ту, что открывается в браузере при входе в дневник. Или напишите в чат SCGO с тегом #правка — мы добавим регион.",
             )
         }
 
@@ -261,7 +262,7 @@ private fun NetSchoolContent(vm: ScgoViewModel, onClose: () -> Unit) {
             }
             if (!loading && schools?.isEmpty() == true) NotFoundCard(
                 "Школа не нашлась",
-                "Проверьте название и ссылку на Сетевой город. Если всё верно, а школы нет в списке — напишите в поддержку.",
+                "Проверьте название и ссылку на Сетевой город. Если всё верно, а школы нет в списке — напишите в чат SCGO с тегом #правка.",
             )
         }
 
@@ -455,13 +456,19 @@ private fun DiariesContent(onOpenPage: (Int) -> Unit) {
                     Text(d.name, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Pill(d.status.label, ScgoColors.TextPrimary)
                 }
-                Text(d.desc, color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                Text(d.desc, color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = if (d.status == DiaryStatus.BETA && d.tab == null) 6.dp else 12.dp))
+                if (d.status == DiaryStatus.BETA && d.tab == null) {
+                    Text(
+                        "Экспериментальный дневник: вход пока в разработке. Нажмите «Хочу в SCGO» — тег #правка скопируется, вставьте его в чат и напишите, какой у вас регион и школа.",
+                        color = ScgoColors.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                }
                 if (d.tab != null) {
                     GradientButton("Подключить", Modifier.fillMaxWidth()) { onOpenPage(d.tab) }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (d.site.isNotBlank()) GhostButton("Открыть сайт", Modifier.weight(1f)) { SupportLinks.openUrl(ctx, d.site) }
-                        GhostButton("Хочу в SCGO", Modifier.weight(1f)) { SupportLinks.open(ctx) }
+                        GhostButton("Хочу в SCGO (#правка)", Modifier.weight(1f)) { SupportLinks.report(ctx, SupportLinks.TAG_FIX) }
                     }
                 }
             }

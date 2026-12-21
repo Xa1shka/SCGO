@@ -111,7 +111,7 @@ fun SettingsScreen(
                     0 -> onMosh
                     3 -> onEljur
                     4 -> onDnevnik
-                    else -> null
+                    else -> if (d.site.isNotBlank()) ({ SupportLinks.openUrl(ctx, d.site) }) else null
                 }
                 Row(
                     Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))

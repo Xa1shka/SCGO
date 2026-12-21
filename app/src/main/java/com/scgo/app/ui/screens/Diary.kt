@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.scgo.app.domain.AppSettings
 import com.scgo.app.domain.DiaryData
+import com.scgo.app.domain.DiaryFocus
+import com.scgo.app.domain.homeworkFor
 import com.scgo.app.domain.markNumber
 import com.scgo.app.domain.weightedAverage
 import com.scgo.app.ui.ScgoViewModel
@@ -64,6 +66,10 @@ fun DiaryScreen(vm: ScgoViewModel, s: AppSettings) {
     val syncMsg by vm.syncMessage.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableIntStateOf(0) }
+    val focus by vm.diaryFocus.collectAsStateWithLifecycle()
+    // Переход из «Уроков»: открываем вкладку с домашкой; при уходе из раздела выделение сбрасывается.
+    androidx.compose.runtime.LaunchedEffect(focus) { if (focus != null) page = 0 }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.clearDiaryFocus() } }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -111,7 +117,7 @@ fun DiaryScreen(vm: ScgoViewModel, s: AppSettings) {
             }
 
             when (page) {
-                0 -> HomeworkPage(data, today.toEpochDay())
+                0 -> HomeworkPage(data, today.toEpochDay(), focus) { vm.clearDiaryFocus() }
                 1 -> MarksPage(data)
                 else -> TeachersPage(data)
             }
@@ -170,8 +176,23 @@ private fun dayLabel(epoch: Long, today: Long): String {
 // ---------------- домашка ----------------
 
 @Composable
-private fun HomeworkPage(data: DiaryData, todayEpoch: Long) {
+private fun HomeworkPage(data: DiaryData, todayEpoch: Long, focus: DiaryFocus?, onClearFocus: () -> Unit) {
     val tm = teacherMap(data)
+    focus?.let { f ->
+        val items = data.homeworkFor(f.epochDay, f.subject)
+        GlassCard(Modifier.fillMaxWidth(), highlight = subjectColor(f.subject)) {
+            Text("Задание на урок · " + dayLabel(f.epochDay, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.pixel)
+            Gap(10.dp)
+            SubjectRow(f.subject, tm[f.subject.trim().lowercase()])
+            if (items.isEmpty()) {
+                Text("На данный урок задание не задано.", color = ScgoColors.TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
+            } else items.forEach { h ->
+                Text(h.text, color = ScgoColors.TextPrimary, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp))
+            }
+            Gap(10.dp)
+            GhostButton("Скрыть", Modifier.fillMaxWidth(), onClick = onClearFocus)
+        }
+    }
     val upcoming = data.homework.filter { it.epochDay >= todayEpoch }.groupBy { it.epochDay }.toSortedMap()
     val past = data.homework.filter { it.epochDay < todayEpoch && it.epochDay >= todayEpoch - 7 }
         .groupBy { it.epochDay }.toSortedMap(compareByDescending<Long> { it })

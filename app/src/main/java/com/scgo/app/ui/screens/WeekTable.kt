@@ -60,17 +60,16 @@ private fun SubjectText(text: String, color: Color) {
 
 /**
  * Таблица предметов на всю неделю: столбцы — дни, строки — номера уроков.
- * Нажатие на ячейку: в «Моём расписании» — правка урока, иначе — подробности.
+ * Нажатие на ячейку: в «Моём расписании» — правка урока, иначе — переход к заданию в дневнике.
  */
 @Composable
 fun WeekTable(
     days: List<LocalDate>, lessons: List<List<Lesson>>, today: LocalDate, nowMin: Int,
-    custom: Boolean, onEdit: (Lesson) -> Unit,
+    custom: Boolean, onOpen: (Lesson, LocalDate) -> Unit, onEdit: (Lesson) -> Unit,
 ) {
     // lessons — Пн..Вс, days — подмножество дней недели, которое показываем
     fun forDay(d: LocalDate): List<Lesson> = lessons.getOrNull(d.dayOfWeek.value - 1).orEmpty()
     val maxNo = days.maxOfOrNull { d -> forDay(d).maxOfOrNull { it.number } ?: 0 } ?: 0
-    var details by remember { mutableStateOf<Lesson?>(null) }
 
     if (maxNo == 0) {
         GlassCard(Modifier.fillMaxWidth()) {
@@ -110,7 +109,7 @@ fun WeekTable(
                         Modifier.weight(1f).padding(2.dp).heightIn(min = 54.dp).fillMaxHeight().clip(shape)
                             .background(if (l != null) subjectColor(l.subject).copy(alpha = 0.18f) else ScgoColors.Surface)
                             .let { m -> if (live) m.border(1.dp, Color.White, shape) else m }
-                            .let { m -> if (l != null) m.clickable(shape = shape) { if (custom || l.manual) onEdit(l) else details = l } else m }
+                            .let { m -> if (l != null) m.clickable(shape = shape) { if (custom || l.manual) onEdit(l) else onOpen(l, d) } else m }
                             .padding(4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -123,20 +122,5 @@ fun WeekTable(
             }
         }
         Gap(90.dp)
-    }
-    details?.let { l ->
-        AlertDialog(
-            onDismissRequest = { details = null },
-            containerColor = ScgoColors.Surface,
-            title = { Text(l.subject, color = ScgoColors.TextPrimary) },
-            text = {
-                Column {
-                    Text("Урок ${l.number} · ${fmtHm(l.startMin)}–${fmtHm(l.endMin)}", color = ScgoColors.TextSecondary)
-                    if (l.room.isNotBlank()) Text("Кабинет: ${l.room}", color = ScgoColors.TextSecondary)
-                    if (l.teacher.isNotBlank()) Text("Учитель: ${l.teacher}", color = ScgoColors.TextSecondary)
-                }
-            },
-            confirmButton = { TextButton(onClick = { details = null }) { Text("Закрыть") } },
-        )
     }
 }

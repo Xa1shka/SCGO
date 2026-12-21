@@ -62,6 +62,7 @@ import com.scgo.app.domain.AppSettings
 import com.scgo.app.domain.Lesson
 import com.scgo.app.domain.Source
 import com.scgo.app.domain.dateLong
+import com.scgo.app.domain.homeworkFor
 import com.scgo.app.domain.fmtHm
 import com.scgo.app.domain.lessonNo
 import com.scgo.app.domain.minutesWord
@@ -80,7 +81,7 @@ import java.time.temporal.TemporalAdjusters
 private data class Editing(val lesson: Lesson?)
 
 @Composable
-fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
+fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings, onOpenDiary: () -> Unit) {
     val selected by vm.selectedDate.collectAsStateWithLifecycle()
     val dayState by vm.selectedDay.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
@@ -92,6 +93,22 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
     val weekState by vm.selectedWeek.collectAsStateWithLifecycle()
 
     val custom = settings.source == Source.CUSTOM
+    val diary by vm.diaryData.collectAsStateWithLifecycle()
+    var noHomework by remember { mutableStateOf<Pair<Lesson, LocalDate>?>(null) }
+
+    // ФИО учителя: если дневник не отдал его в самом уроке, берём из списка учителей по предмету.
+    val teachers = remember(diary.teachers) { diary.teachers.associate { it.subject.trim().lowercase() to it.name } }
+    fun Lesson.withTeacher(): Lesson =
+        if (custom || teacher.isNotBlank()) this else teachers[subject.trim().lowercase()]?.let { copy(teacher = it) } ?: this
+
+    /** Нажатие на урок из дневника: к заданию в «Дневнике» или сообщение, что задания нет. */
+    fun openLesson(l: Lesson, date: LocalDate) {
+        if (diary.homeworkFor(date.toEpochDay(), l.subject).isNotEmpty()) {
+            vm.focusHomework(date.toEpochDay(), l.subject)
+            onOpenDiary()
+        } else noHomework = l to date
+    }
+
     val monday = selected.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val days = (0..6).map { monday.plusDays(it.toLong()) }.filter { d ->
         d == selected || if (custom) settings.studyDays and (1 shl (d.dayOfWeek.value - 1)) != 0 else d.dayOfWeek.value <= 6
@@ -172,7 +189,11 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
                     },
                     label = "day",
                 ) { (date, list) ->
-                    DayContent(date, list, today, nowMin, custom, canLoadHistory = settings.source.synced && !syncing, onLoadHistory = { vm.loadHistory() }) { editing = Editing(it) }
+                    DayContent(
+                        date, list.map { it.withTeacher() }, today, nowMin, custom,
+                        canLoadHistory = settings.source.synced && !syncing, onLoadHistory = { vm.loadHistory() },
+                        onOpen = { openLesson(it, date) },
+                    ) { editing = Editing(it) }
                 }
             }
             } else {
@@ -191,7 +212,10 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
                         modifier = Modifier.size(36.dp).clip(CircleShape).clickable(shape = CircleShape) { vm.selectDate(selected.plusWeeks(1)) }.padding(4.dp))
                 }
                 Gap(10.dp)
-                WeekTable(shown, weekState.second, today, nowMin, custom) { editing = Editing(it) }
+                WeekTable(
+                    shown, weekState.second.map { day -> day.map { it.withTeacher() } }, today, nowMin, custom,
+                    onOpen = { l, d -> openLesson(l, d) },
+                ) { editing = Editing(it) }
             }
         }
         if (settings.source != Source.NONE) {
@@ -202,6 +226,25 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.Add, "Добавить урок", tint = Color.Black, modifier = Modifier.size(28.dp)) }
         }
+    }
+
+    noHomework?.let { (l, d) ->
+        AlertDialog(
+            onDismissRequest = { noHomework = null },
+            containerColor = Color(0xFF0C0C0E),
+            shape = RoundedCornerShape(32.dp),
+            title = { Text(l.subject, color = ScgoColors.TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${weekdayName(d).replaceFirstChar { it.uppercase() }}, ${dateLong(d)} · урок ${l.number}, ${fmtHm(l.startMin)}–${fmtHm(l.endMin)}", color = ScgoColors.TextDim, fontSize = 13.sp)
+                    if (l.room.isNotBlank()) Text("Кабинет: ${l.room}", color = ScgoColors.TextSecondary, fontSize = 14.sp)
+                    if (l.teacher.isNotBlank()) Text("Учитель: ${l.teacher}", color = ScgoColors.TextSecondary, fontSize = 14.sp)
+                    Gap(4.dp)
+                    Text("На данный урок задание не задано.", color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                }
+            },
+            confirmButton = { TextButton(onClick = { noHomework = null }) { Text("Закрыть", color = ScgoColors.Cyan) } },
+        )
     }
 
     editing?.let { e ->
@@ -223,6 +266,7 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings) {
 private fun DayContent(
     date: LocalDate, lessons: List<Lesson>, today: LocalDate, nowMin: Int, custom: Boolean,
     canLoadHistory: Boolean, onLoadHistory: () -> Unit,
+    onOpen: (Lesson) -> Unit,
     onEdit: (Lesson) -> Unit,
 ) {
     if (lessons.isEmpty()) {
@@ -254,7 +298,7 @@ private fun DayContent(
                         )
                     }
                     val isNow = date == today && nowMin >= l.startMin && nowMin < l.endMin
-                    LessonRow(l, lessons, isNow, if (custom || l.manual) ({ onEdit(l) }) else null)
+                    LessonRow(l, lessons, isNow, if (custom || l.manual) ({ onEdit(l) }) else ({ onOpen(l) }))
                 }
             }
         }
@@ -288,11 +332,8 @@ private fun LessonRow(l: Lesson, day: List<Lesson>, isNow: Boolean, onClick: (()
             Box(Modifier.padding(horizontal = 10.dp).width(4.dp).fillMaxHeight().clip(CircleShape).background(color))
             Column(Modifier.weight(1f)) {
                 Text(l.subject, color = color, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
-                val meta = listOfNotNull(
-                    l.room.takeIf { it.isNotBlank() }?.let { "каб. $it" },
-                    l.teacher.takeIf { it.isNotBlank() },
-                ).joinToString(" · ")
-                if (meta.isNotEmpty()) Text(meta, color = ScgoColors.TextSecondary, fontSize = 13.sp)
+                if (l.room.isNotBlank()) Text("каб. ${l.room}", color = ScgoColors.TextSecondary, fontSize = 13.sp)
+                if (l.teacher.isNotBlank()) Text(l.teacher, color = ScgoColors.TextSecondary, fontSize = 13.sp, lineHeight = 16.sp)
             }
             Text("№${lessonNo(l, day)}", color = ScgoColors.TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }

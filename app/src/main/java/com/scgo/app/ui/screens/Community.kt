@@ -90,12 +90,6 @@ fun TelegramDialog(onJoin: () -> Unit, onLater: () -> Unit) {
     }
 }
 
-private fun copyTag(ctx: Context, tag: String) {
-    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-    cm?.setPrimaryClip(ClipData.newPlainText("SCGO", "$tag "))
-    Toast.makeText(ctx, "Скопировано: $tag", Toast.LENGTH_SHORT).show()
-}
-
 /** Раздел настроек: Telegram-канал (новости) и чат (ошибки и идеи). */
 @Composable
 fun CommunitySection() {
@@ -125,7 +119,7 @@ fun CommunitySection() {
                 Text(
                     "$tag  ⧉", color = ScgoColors.TextPrimary, fontSize = 13.sp, fontFamily = ScgoFonts.pixel,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(ScgoColors.Surface2)
-                        .clickable(shape = RoundedCornerShape(50)) { copyTag(ctx, tag) }
+                        .clickable(shape = RoundedCornerShape(50)) { SupportLinks.copyTag(ctx, tag) }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
