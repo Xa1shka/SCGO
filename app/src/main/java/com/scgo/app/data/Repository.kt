@@ -10,6 +10,7 @@ import com.scgo.app.data.diary.DiaryStore
 import com.scgo.app.data.net.AuthExpiredException
 import com.scgo.app.data.net.HttpStatusException
 import com.scgo.app.data.net.DiaryBundle
+import com.scgo.app.data.net.DnevnikPortal
 import com.scgo.app.data.net.DnevnikRuClient
 import com.scgo.app.data.net.EljurClient
 import com.scgo.app.data.net.MoyaShkolaClient
@@ -179,14 +180,16 @@ class ScheduleRepository(
         }
     }
 
-    suspend fun connectDnevnik(token: String?) {
+    private fun portalOf(s: Source) = if (s == Source.MOSREG) DnevnikPortal.MOSREG else DnevnikPortal.DNEVNIK
+
+    suspend fun connectDnevnik(token: String?, portal: DnevnikPortal = DnevnikPortal.DNEVNIK) {
         withContext(Dispatchers.IO) {
             val t = token?.takeIf { it.isNotBlank() }
-                ?: throw IllegalStateException("Не удалось получить доступ к Дневник.ру. Войдите на странице и дождитесь возврата в приложение.")
-            val ctx = DnevnikRuClient(t).context() // проверка: токен реально работает
+                ?: throw IllegalStateException("Не удалось получить доступ к порталу. Войдите на странице и дождитесь возврата в приложение.")
+            val ctx = DnevnikRuClient(t, portal).context() // проверка: токен реально работает
             disconnectAccounts()
             secure.put("dn_token", t)
-            settings.setSource(Source.DNEVNIK, ctx.title.ifBlank { "Дневник.ру" })
+            settings.setSource(if (portal == DnevnikPortal.MOSREG) Source.MOSREG else Source.DNEVNIK, ctx.title.ifBlank { portal.title })
             if (settings.flow.first().autoSync) SyncScheduler.enable(appContext)
         }
     }
@@ -198,10 +201,12 @@ class ScheduleRepository(
         db.lessons().clearOrigin("mosh")
         db.lessons().clearOrigin("eljur")
         db.lessons().clearOrigin("dnevnik")
+        db.lessons().clearOrigin("mosreg")
         diary.clear("netschool")
         diary.clear("mosh")
         diary.clear("eljur")
         diary.clear("dnevnik")
+        diary.clear("mosreg")
         SyncScheduler.disable(appContext)
     }
 
@@ -232,7 +237,7 @@ class ScheduleRepository(
                     when (s.source) {
                         Source.NETSCHOOL -> syncNetSchool()
                         Source.ELJUR -> syncEljur()
-                        Source.DNEVNIK -> syncDnevnik()
+                        Source.DNEVNIK, Source.MOSREG -> syncDnevnik(s.source)
                         else -> syncMosh()
                     }
                 }
@@ -376,16 +381,16 @@ class ScheduleRepository(
         return b.lessons.size to b.note
     }
 
-    private suspend fun syncDnevnik(): Pair<Int, String?> {
+    private suspend fun syncDnevnik(source: Source): Pair<Int, String?> {
         val token = secure.get("dn_token") ?: throw AuthExpiredException()
-        val client = DnevnikRuClient(token)
+        val client = DnevnikRuClient(token, portalOf(source))
         val ctx = client.context()
         val today = LocalDate.now()
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val to = monday.plusWeeks(4).minusDays(1)
         val marksFrom = today.minusDays(90)
         val b = client.bundle(ctx, monday, to, marksFrom)
-        saveBundle("dnevnik", b, monday, to, marksFrom)
+        saveBundle(source.origin!!, b, monday, to, marksFrom)
         return b.lessons.size to b.note
     }
 
@@ -452,7 +457,7 @@ class ScheduleRepository(
                     when (s.source) {
                         Source.NETSCHOOL -> historyNetSchool(from, to)
                         Source.ELJUR -> historyEljur(from, to, today)
-                        Source.DNEVNIK -> historyDnevnik(from, to, today)
+                        Source.DNEVNIK, Source.MOSREG -> historyDnevnik(s.source, from, to, today)
                         else -> historyMosh(from, to, today)
                     }
                 }
@@ -536,9 +541,10 @@ class ScheduleRepository(
         return count to (if (failed > 0) "Часть периодов загрузить не удалось" else null)
     }
 
-    private suspend fun historyDnevnik(from: LocalDate, to: LocalDate, today: LocalDate): Pair<Int, String?> {
+    private suspend fun historyDnevnik(source: Source, from: LocalDate, to: LocalDate, today: LocalDate): Pair<Int, String?> {
         val token = secure.get("dn_token") ?: throw AuthExpiredException()
-        val client = DnevnikRuClient(token)
+        val origin = source.origin!!
+        val client = DnevnikRuClient(token, portalOf(source))
         val ctx = client.context()
         var count = 0; var failed = 0; var lastErr: Exception? = null
         var cs = from
@@ -547,9 +553,9 @@ class ScheduleRepository(
             val ce = minOf(cs.plusWeeks(8).minusDays(1), to)
             try {
                 val b = client.bundle(ctx, cs, ce, if (first) from else today.plusDays(1))
-                db.lessons().replaceRange("dnevnik", cs.toEpochDay(), ce.toEpochDay(), b.lessons)
+                db.lessons().replaceRange(origin, cs.toEpochDay(), ce.toEpochDay(), b.lessons)
                 count += b.lessons.size
-                addToDiary("dnevnik", b.homework, b.marks, b.finals, b.teachers)
+                addToDiary(origin, b.homework, b.marks, b.finals, b.teachers)
                 first = false
             } catch (e: AuthExpiredException) { throw e
             } catch (e: Exception) { failed++; lastErr = e }
