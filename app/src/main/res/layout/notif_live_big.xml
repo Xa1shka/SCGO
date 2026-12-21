@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Развёрнутое «живое» уведомление: карточка как в приложении, с системным обратным отсчётом. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:background="@drawable/notif_card_bg" android:orientation="vertical" android:padding="14dp">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/n_chip" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:fontFamily="@font/scgo_pixel" android:includeFontPadding="false" android:maxLines="1"
+            android:textColor="#FFB8B8C0" android:textSize="12sp"/>
+        <TextView android:id="@+id/n_range" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:includeFontPadding="false" android:maxLines="1" android:textColor="#FFB8B8C0" android:textSize="12sp"/>
+    </LinearLayout>
+
+    <TextView android:id="@+id/n_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:maxLines="2" android:ellipsize="end"
+        android:textColor="#FFFFFFFF" android:textSize="19sp" android:textStyle="bold"/>
+    <TextView android:id="@+id/n_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="2dp" android:maxLines="1" android:ellipsize="end"
+        android:textColor="#FFB8B8C0" android:textSize="13sp"/>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
+        android:orientation="horizontal" android:gravity="bottom">
+        <Chronometer android:id="@+id/n_timer" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:fontFamily="@font/scgo_pixel" android:includeFontPadding="false" android:maxLines="1"
+            android:textColor="#FFFFFFFF" android:textSize="30sp"/>
+        <TextView android:id="@+id/n_caption" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="10dp" android:layout_marginBottom="3dp"
+            android:textColor="#FFB8B8C0" android:textSize="13sp"/>
+    </LinearLayout>
+
+    <ProgressBar android:id="@+id/n_progress" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="10dp"
+        android:max="1000" android:progressDrawable="@drawable/notif_progress"/>
+
+    <TextView android:id="@+id/n_next" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:maxLines="1" android:ellipsize="end"
+        android:textColor="#FFB8B8C0" android:textSize="12sp"/>
+</LinearLayout>
