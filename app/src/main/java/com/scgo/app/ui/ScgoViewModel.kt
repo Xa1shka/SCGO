@@ -132,13 +132,13 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.useCustom(className.trim(), days); onDone() }
     }
 
-    fun saveLesson(id: Long, days: Set<Int>, number: Int, subject: String, room: String, teacher: String) {
+    fun saveLesson(id: Long, days: Set<Int>, number: Int, subject: String, room: String, teacher: String, startMin: Int = -1, endMin: Int = -1) {
         if (subject.isBlank() || days.isEmpty()) return
-        viewModelScope.launch { repo.saveCustomLesson(id, days, number, subject, room, teacher) }
+        viewModelScope.launch { repo.saveCustomLesson(id, days, number, subject, room, teacher, startMin, endMin) }
     }
 
-    fun saveExtraLesson(id: Long, date: LocalDate, number: Int, subject: String, room: String, teacher: String) {
-        viewModelScope.launch { repo.saveExtraLesson(id, date, number, subject, room, teacher) }
+    fun saveExtraLesson(id: Long, date: LocalDate, number: Int, subject: String, room: String, teacher: String, startMin: Int = -1, endMin: Int = -1) {
+        viewModelScope.launch { repo.saveExtraLesson(id, date, number, subject, room, teacher, startMin, endMin) }
     }
     fun deleteLesson(id: Long) { viewModelScope.launch { repo.deleteLesson(id) } }
     suspend fun loadBells(): List<BellEntity> = repo.loadBells()
