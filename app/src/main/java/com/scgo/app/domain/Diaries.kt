@@ -24,7 +24,7 @@ object DiaryCatalog {
     val all: List<Diary> = listOf(
         Diary("sgo", "Сетевой Город. Образование", "Электронный дневник в большинстве регионов России", DiaryStatus.READY, tab = 1, source = Source.NETSCHOOL),
         Diary("mosh", "Моя школа", "Электронный дневник «Моя школа». Работает во всех регионах: вход на официальном сайте", DiaryStatus.READY, "https://myschool.edu.ru", 0, Source.MOSH),
-        Diary("eljur", "ЭлЖур", "Электронный журнал eljur.ru: вход по логину и паролю, расписание, домашка и оценки", DiaryStatus.BETA, "https://eljur.ru", 3, Source.ELJUR),
-        Diary("dnevnik", "Дневник.ру", "Электронный дневник dnevnik.ru: вход через официальную страницу (в т. ч. Госуслуги), расписание, домашка и оценки", DiaryStatus.BETA, "https://dnevnik.ru", 4, Source.DNEVNIK),
+        Diary("eljur", "ЭлЖур", "Электронный журнал eljur.ru: вход по логину и паролю, расписание, домашка и оценки", DiaryStatus.READY, "https://eljur.ru", 3, Source.ELJUR),
+        Diary("dnevnik", "Дневник.ру", "Электронный дневник dnevnik.ru: вход через официальную страницу (в т. ч. Госуслуги), расписание, домашка и оценки", DiaryStatus.READY, "https://dnevnik.ru", 4, Source.DNEVNIK),
     )
 }
