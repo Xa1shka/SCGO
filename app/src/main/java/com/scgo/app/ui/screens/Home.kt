@@ -99,8 +99,7 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
             is DayPhase.Finished -> FinishedCard(snap)
         }
         if (snap.total > 0) DayCard(snap)
-        val detected by vm.detectedVacations.collectAsStateWithLifecycle()
-        VacationsCard(now, settings.vacationStarts, detected)
+        if (settings.source != Source.NONE) HomeExtras(vm, snap, today)
         Gap(8.dp)
     }
 }

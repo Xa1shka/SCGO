@@ -201,7 +201,7 @@ private fun NetSchoolContent(vm: ScgoViewModel, onClose: () -> Unit, onOpenDiary
         GlassCard(Modifier.fillMaxWidth()) {
             Text("1. Регион", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "Начните вводить регион — например, «Республика Татарстан». Можно сразу вставить ссылку на свой Сетевой город.",
+                "Начните вводить регион — например, «Краснодарский край». Можно сразу вставить ссылку на свой Сетевой город.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp),
             )
             ScgoField(
@@ -249,7 +249,7 @@ private fun NetSchoolContent(vm: ScgoViewModel, onClose: () -> Unit, onOpenDiary
         when {
             q.length >= 2 && !urlMode && matches.isEmpty() && regionTitle == null -> NotFoundCard(
                 "Регион не найден",
-                "Введите название корректно — например, «Республика Татарстан» — либо вставьте ссылку на ваш Сетевой город (вида https://sgo.example.ru). Если не получается, напишите в чат SCGO с тегом #правка.",
+                "Введите название корректно — например, «Краснодарский край» — либо вставьте ссылку на ваш Сетевой город (вида https://sgo.example.ru). Если не получается, напишите в чат SCGO с тегом #правка.",
             )
             regionTitle != null && serverUrl == null -> NotFoundCard(
                 "Для региона «$regionTitle» адреса пока нет",

@@ -170,10 +170,6 @@ fun SettingsScreen(
         }
         }
 
-        SectionTitle("Каникулы")
-        val detectedVac by vm.detectedVacations.collectAsStateWithLifecycle()
-        VacationSettings(vm, s.vacationStarts, detectedVac)
-
         NotificationsSection(vm, s)
 
         SectionTitle("Язык")
@@ -214,7 +210,7 @@ fun SettingsScreen(
         var taps by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
         GlassCard(Modifier.fillMaxWidth()) {
             Text(
-                "SCGO ${BuildConfig.VERSION_NAME} (сборка ${BuildConfig.VERSION_CODE})", color = ScgoColors.TextPrimary, fontSize = 15.sp,
+                "SCGO ${BuildConfig.VERSION_NAME} (бета)", color = ScgoColors.TextPrimary, fontSize = 15.sp,
                 modifier = Modifier.clickable {
                     taps++
                     if (taps >= 7) { taps = 0; vm.setDevMode(!s.devMode) }
@@ -246,7 +242,7 @@ fun SettingsScreen(
                 val pinOn by vm.pinSet.collectAsStateWithLifecycle()
                 val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
                 val report = buildString {
-                    appendLine("SCGO ${BuildConfig.VERSION_NAME} (сборка ${BuildConfig.VERSION_CODE})")
+                    appendLine("SCGO ${BuildConfig.VERSION_NAME} (бета)")
                     appendLine("Android API ${android.os.Build.VERSION.SDK_INT}, ${android.os.Build.MODEL}")
                     appendLine("Источник: ${s.source.label} (${s.source.origin ?: "—"})")
                     appendLine("Автосинхронизация: ${if (s.autoSync) "вкл" else "выкл"}")
