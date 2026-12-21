@@ -125,17 +125,19 @@ fun StatsScreen(vm: ScgoViewModel) {
             }
         }
 
-        // Три самые большие перемены; если третья равна второй (одинаковые), показываем две.
-        val gaps = todayList.sortedBy { it.startMin }.zipWithNext()
-            .filter { (a, b) -> b.startMin - a.endMin > 0 }
-            .sortedByDescending { (a, b) -> b.startMin - a.endMin }
+        // «Окно» — редкая, нетипичная перемена. Длительность, которая повторяется чаще двух раз за день
+        // (обычные 10-минутные перемены), окном не считается. Из оставшихся берём три самые большие;
+        // если третья равна второй, показываем две.
+        val allGaps = todayList.sortedBy { it.startMin }.zipWithNext().filter { gapLen(it) > 0 }
+        val regular = allGaps.groupingBy { gapLen(it) }.eachCount().filterValues { it > 2 }.keys
+        val gaps = allGaps.filter { gapLen(it) !in regular }.sortedByDescending { gapLen(it) }
         val windows = gaps.take(3).let { top ->
             if (top.size == 3 && gapLen(top[2]) == gapLen(top[1])) top.take(2) else top
         }
         SectionTitle("«Окна» сегодня · топ перемен")
         GlassCard(Modifier.fillMaxWidth()) {
             if (windows.isEmpty()) {
-                Text("Перемен между уроками нет.", color = ScgoColors.TextSecondary, fontSize = 14.sp)
+                Text("Окон сегодня нет: все перемены обычные.", color = ScgoColors.TextSecondary, fontSize = 14.sp)
             } else windows.forEach { (a, b) ->
                 Text(
                     "${fmtHm(a.endMin)}–${fmtHm(b.startMin)} · ${b.startMin - a.endMin} мин между «${a.subject}» и «${b.subject}»",
