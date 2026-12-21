@@ -23,6 +23,8 @@ data class Lesson(
     val endMin: Int,
     /** Урок добавлен вручную поверх расписания дневника. */
     val manual: Boolean = false,
+    /** У урока собственное время (не из таблицы звонков). */
+    val ownTime: Boolean = false,
 )
 
 data class AppSettings(
