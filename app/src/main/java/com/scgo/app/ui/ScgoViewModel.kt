@@ -52,6 +52,12 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
     /** Домашка, оценки и учителя активного дневника. Источник меняется только в настройках. */
     val diaryData: StateFlow<DiaryData> = c.diary.data
 
+    /** Урок, чьё задание нужно показать в разделе «Дневник» (переход из расписания). */
+    private val _diaryFocus = MutableStateFlow<com.scgo.app.domain.DiaryFocus?>(null)
+    val diaryFocus: StateFlow<com.scgo.app.domain.DiaryFocus?> = _diaryFocus.asStateFlow()
+    fun focusHomework(epochDay: Long, subject: String) { _diaryFocus.value = com.scgo.app.domain.DiaryFocus(epochDay, subject) }
+    fun clearDiaryFocus() { _diaryFocus.value = null }
+
     /** Каникулы, найденные в расписании подключённого дневника (id каникул -> первый и последний день). */
     val detectedVacations: StateFlow<Map<String, Pair<LocalDate, LocalDate>>> =
         c.settings.flow.map { it.source.origin to it.lastSyncMs }.distinctUntilChanged()

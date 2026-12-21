@@ -164,7 +164,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                   BlurBox(Modifier.fillMaxSize()) {
                                     when (Tab.entries[t]) {
                                         Tab.HOME -> HomeScreen(vm, s)
-                                        Tab.SCHEDULE -> ScheduleScreen(vm, s)
+                                        Tab.SCHEDULE -> ScheduleScreen(vm, s, onOpenDiary = { tab = Tab.DIARY.ordinal })
                                         Tab.DIARY -> DiaryScreen(vm, s)
                                         Tab.AI -> com.scgo.app.ui.screens.AiScreen()
                                         Tab.WIDGETS -> WidgetsScreen(s)
