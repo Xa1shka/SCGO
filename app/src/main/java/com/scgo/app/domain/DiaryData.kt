@@ -16,6 +16,15 @@ data class MarkItem(
 /** Итоговая оценка за период (четверть, триместр, полугодие, год). */
 data class FinalMark(val subject: String, val period: String, val value: String)
 
+/** Урок, к домашке которого перешли из расписания: [epochDay] — дата урока. */
+data class DiaryFocus(val epochDay: Long, val subject: String)
+
+/** Домашка на конкретный урок (предмет без учёта регистра и пробелов по краям). */
+fun DiaryData.homeworkFor(epochDay: Long, subject: String): List<HomeworkItem> {
+    val key = subject.trim().lowercase()
+    return homework.filter { it.epochDay == epochDay && it.subject.trim().lowercase() == key }
+}
+
 data class TeacherItem(val subject: String, val name: String)
 
 data class DiaryData(

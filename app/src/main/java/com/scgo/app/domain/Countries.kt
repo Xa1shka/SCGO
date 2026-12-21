@@ -3,13 +3,14 @@ package com.scgo.app.domain
 /** [available] — для страны уже есть каталог дневников; иначе показывается «Скоро…». */
 data class Country(val code: String, val name: String, val available: Boolean)
 
-/** Страны каталога дневников. Пока работает только Российская Федерация. */
+/** Страны каталога дневников. Подключение работает только для РФ; для остальных — экспериментальный список. */
 object Countries {
     val all: List<Country> = listOf(
         Country("RU", "Российская Федерация", true),
-        Country("UA", "Украина", false),
-        Country("BY", "Беларусь", false),
-        Country("KZ", "Казахстан", false),
+        Country("UA", "Украина", true),
+        Country("BY", "Беларусь", true),
+        Country("KZ", "Казахстан", true),
+        Country("UZ", "Узбекистан", true),
     )
     val default: Country = all.first()
     fun byCode(code: String): Country = all.firstOrNull { it.code == code } ?: default

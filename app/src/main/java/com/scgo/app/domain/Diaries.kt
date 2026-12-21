@@ -26,5 +26,25 @@ object DiaryCatalog {
         Diary("mosh", "Моя школа", "Электронный дневник «Моя школа». Работает во всех регионах: вход на официальном сайте", DiaryStatus.READY, "https://myschool.edu.ru", 0, Source.MOSH),
         Diary("eljur", "ЭлЖур", "Электронный журнал eljur.ru: вход по логину и паролю, расписание, домашка и оценки", DiaryStatus.READY, "https://eljur.ru", 3, Source.ELJUR),
         Diary("dnevnik", "Дневник.ру", "Электронный дневник dnevnik.ru: вход через официальную страницу (в т. ч. Госуслуги), расписание, домашка и оценки", DiaryStatus.READY, "https://dnevnik.ru", 4, Source.DNEVNIK),
+
+        // ---- Экспериментальные: региональные и зарубежные дневники. Подключение пока в разработке. ----
+        Diary("mosreg", "Школьный портал Московской области", "Региональный дневник Подмосковья", DiaryStatus.BETA),
+        Diary("spb", "Петербургское образование", "Электронная школа Санкт-Петербурга: расписание, оценки и домашка", DiaryStatus.BETA, "https://petersburgedu.ru"),
+        Diary("tatar", "Электронное образование Татарстана", "Региональный дневник Республики Татарстан", DiaryStatus.BETA, "https://edu.tatar.ru"),
+        Diary("bash", "Электронная школа Башкортостана", "Региональный дневник Республики Башкортостан", DiaryStatus.BETA, "https://edu.bashkortostan.ru"),
+        Diary("chuv", "Электронное образование Чувашии", "Региональный дневник Чувашской Республики", DiaryStatus.BETA, "https://edu.cap.ru"),
+        Diary("perm", "Пермские электронные дневники", "Региональная система Пермского края", DiaryStatus.BETA),
+        Diary("elschool", "ЭлШкул (Elschool)", "Электронный дневник Elschool: расписание, оценки и домашка", DiaryStatus.BETA, "https://elschool.ru"),
+
+        Diary("by-schools", "Schools.by", "Самый распространённый электронный дневник Беларуси", DiaryStatus.BETA, "https://schools.by", country = "BY"),
+        Diary("by-znay", "Знай·бай", "Электронный дневник и журнал для школ Беларуси", DiaryStatus.BETA, country = "BY"),
+
+        Diary("kz-kundelik", "Kundelik.kz", "Электронный дневник Казахстана: расписание, оценки и домашка", DiaryStatus.BETA, "https://kundelik.kz", country = "KZ"),
+        Diary("kz-mektep", "Mektep", "Региональный электронный журнал Мангистауской области (mektep.edu.kz)", DiaryStatus.BETA, "https://mektep.edu.kz", country = "KZ"),
+        Diary("kz-bilimal", "Bilimal", "Региональный электронный журнал Карагандинской области (bilimal.kz)", DiaryStatus.BETA, "https://bilimal.kz", country = "KZ"),
+
+        Diary("uz-emaktab", "eMaktab", "Электронный дневник школ Узбекистана", DiaryStatus.BETA, "https://emaktab.uz", country = "UZ"),
+
+        Diary("ua-edina", "Єдина школа", "Электронный журнал и дневник для украинских школ", DiaryStatus.BETA, country = "UA"),
     )
 }
