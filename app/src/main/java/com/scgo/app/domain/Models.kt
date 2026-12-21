@@ -7,9 +7,10 @@ enum class Source(val label: String, val origin: String?) {
     NETSCHOOL("NetSchool", "netschool"),
     MOSH("Моя школа", "mosh"),
     ELJUR("ЭлЖур", "eljur"),
-    DNEVNIK("Дневник.ру", "dnevnik");
+    DNEVNIK("Дневник.ру", "dnevnik"),
+    MOSREG("Подмосковье", "mosreg");
 
-    val synced: Boolean get() = this == NETSCHOOL || this == MOSH || this == ELJUR || this == DNEVNIK
+    val synced: Boolean get() = this == NETSCHOOL || this == MOSH || this == ELJUR || this == DNEVNIK || this == MOSREG
 }
 
 /** Урок, готовый к показу. Время — минуты от полуночи. */
