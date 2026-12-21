@@ -7,9 +7,9 @@ data class Country(val code: String, val name: String, val available: Boolean)
 object Countries {
     val all: List<Country> = listOf(
         Country("RU", "Российская Федерация", true),
-        Country("UA", "Украина", true),
-        Country("BY", "Беларусь", true),
-        Country("KZ", "Казахстан", true),
+        Country("UA", "Украина", false),
+        Country("BY", "Беларусь", false),
+        Country("KZ", "Казахстан", false),
     )
     val default: Country = all.first()
 
