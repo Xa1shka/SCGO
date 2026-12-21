@@ -43,8 +43,6 @@ object DiaryCatalog {
         Diary("kz-mektep", "Mektep", "Региональный электронный журнал Мангистауской области (mektep.edu.kz)", DiaryStatus.BETA, "https://mektep.edu.kz", country = "KZ"),
         Diary("kz-bilimal", "Bilimal", "Региональный электронный журнал Карагандинской области (bilimal.kz)", DiaryStatus.BETA, "https://bilimal.kz", country = "KZ"),
 
-        Diary("uz-emaktab", "eMaktab", "Электронный дневник школ Узбекистана", DiaryStatus.BETA, "https://emaktab.uz", country = "UZ"),
-
         Diary("ua-edina", "Єдина школа", "Электронный журнал и дневник для украинских школ", DiaryStatus.BETA, country = "UA"),
     )
 }

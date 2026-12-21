@@ -10,9 +10,11 @@ object Countries {
         Country("UA", "Украина", true),
         Country("BY", "Беларусь", true),
         Country("KZ", "Казахстан", true),
-        Country("UZ", "Узбекистан", true),
     )
     val default: Country = all.first()
+
+    /** Язык интерфейса, соответствующий стране; для РФ — русский. */
+    fun languageOf(c: Country): AppLanguage = AppLanguage.entries.firstOrNull { it.code == c.code } ?: AppLanguage.RU
     fun byCode(code: String): Country = all.firstOrNull { it.code == code } ?: default
 }
 
