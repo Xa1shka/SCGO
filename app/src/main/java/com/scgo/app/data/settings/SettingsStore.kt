@@ -39,8 +39,12 @@ class SettingsStore(context: Context) {
         val LANG = stringPreferencesKey("language")
         val VACATIONS = stringPreferencesKey("vacation_starts")
         val TG_PROMPTED = booleanPreferencesKey("tg_prompted")
-        val PERIOD_SCHEME = intPreferencesKey("period_scheme")
         val WANTED_DIARY = stringPreferencesKey("wanted_diary")
+        val CUSTOM_UI = booleanPreferencesKey("custom_ui")
+        val TAB_LAYOUT = stringPreferencesKey("tab_layout")
+        val HOME_LAYOUT = stringPreferencesKey("home_layout")
+        val START_TAB = stringPreferencesKey("start_tab")
+        val CARD_CORNER = intPreferencesKey("card_corner")
     }
 
     val flow: Flow<AppSettings> = ctx.scgoDataStore.data.map { p ->
@@ -66,8 +70,12 @@ class SettingsStore(context: Context) {
             language = p[K.LANG] ?: "RU",
             vacationStarts = decodeVacations(p[K.VACATIONS]),
             tgPrompted = p[K.TG_PROMPTED] ?: false,
-            periodScheme = p[K.PERIOD_SCHEME] ?: 0,
             wantedDiary = p[K.WANTED_DIARY] ?: "",
+            customUi = p[K.CUSTOM_UI] ?: false,
+            tabLayout = p[K.TAB_LAYOUT]?.split(",")?.filter { it.isNotBlank() }.orEmpty(),
+            homeLayout = p[K.HOME_LAYOUT]?.split(",")?.filter { it.isNotBlank() }.orEmpty(),
+            startTab = p[K.START_TAB] ?: "HOME",
+            cardCorner = (p[K.CARD_CORNER] ?: 28).coerceIn(8, 44),
         )
     }
 
@@ -81,7 +89,17 @@ class SettingsStore(context: Context) {
     suspend fun setDigest(v: Boolean) { ctx.scgoDataStore.edit { it[K.DIGEST] = v } }
     suspend fun setNewYear(v: Boolean) { ctx.scgoDataStore.edit { it[K.NEW_YEAR] = v } }
     suspend fun setTgPrompted(v: Boolean) { ctx.scgoDataStore.edit { it[K.TG_PROMPTED] = v } }
-    suspend fun setPeriodScheme(v: Int) { ctx.scgoDataStore.edit { it[K.PERIOD_SCHEME] = v.coerceIn(0, 3) } }
+    suspend fun setCustomUi(v: Boolean) { ctx.scgoDataStore.edit { it[K.CUSTOM_UI] = v } }
+    suspend fun setTabLayout(v: List<String>) { ctx.scgoDataStore.edit { it[K.TAB_LAYOUT] = v.joinToString(",") } }
+    suspend fun setHomeLayout(v: List<String>) { ctx.scgoDataStore.edit { it[K.HOME_LAYOUT] = v.joinToString(",") } }
+    suspend fun setStartTab(v: String) { ctx.scgoDataStore.edit { it[K.START_TAB] = v } }
+    suspend fun setCardCorner(v: Int) { ctx.scgoDataStore.edit { it[K.CARD_CORNER] = v.coerceIn(8, 44) } }
+    /** Сбросить всё «своё» оформление интерфейса к стандартному. */
+    suspend fun resetCustomUi() {
+        ctx.scgoDataStore.edit {
+            it.remove(K.TAB_LAYOUT); it.remove(K.HOME_LAYOUT); it.remove(K.START_TAB); it.remove(K.CARD_CORNER)
+        }
+    }
     suspend fun setWantedDiary(id: String) { ctx.scgoDataStore.edit { it[K.WANTED_DIARY] = id } }
 
     /** date == null — вернуть стандартную дату. */
