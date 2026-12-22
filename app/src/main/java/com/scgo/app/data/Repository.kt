@@ -470,6 +470,103 @@ class ScheduleRepository(
         }
     }
 
+    /**
+     * Оценки и итоговые за прошлый учебный год ([year] — год начала, 2025 = 2025/26), если дневник их отдаёт.
+     * Уроки и домашка прошлых лет не нужны, поэтому грузятся только оценки.
+     */
+    suspend fun syncPastYear(year: Int): SyncOutcome {
+        val s: AppSettings = settings.flow.first()
+        if (!s.source.synced) return SyncOutcome(true, "Для собственного расписания прошлые годы не нужны")
+        return syncLock.withLock {
+            try {
+                val today = LocalDate.now()
+                val curY = com.scgo.app.domain.academicYearOf(today)
+                if (year >= curY) return@withLock SyncOutcome(true, "Это текущий учебный год")
+                val origin = s.source.origin!!
+                val from = LocalDate.of(year, 9, 1)
+                val to = LocalDate.of(year + 1, 8, 31)
+                fun count(): Int = diary.read(origin).let { d ->
+                    d.marks.count { com.scgo.app.domain.academicYearOfDay(it.epochDay) == year } +
+                        d.finals.count { (if (it.year > 0) it.year else curY) == year }
+                }
+                val before = count()
+                val note = withContext(Dispatchers.IO) {
+                    when (s.source) {
+                        Source.NETSCHOOL -> pastNetSchool(from, to, curY - year)
+                        Source.ELJUR -> pastEljur(from)
+                        Source.DNEVNIK, Source.MOSREG -> pastDnevnik(s.source, from)
+                        else -> pastMosh(from, to)
+                    }
+                }
+                val got = count() - before
+                ScgoRefresh.request(appContext)
+                val label = com.scgo.app.domain.yearLabel(year)
+                SyncOutcome(true, if (got > 0) "Оценки за $label загружены: $got" + (note?.let { ". $it" } ?: "")
+                else "За $label дневник не отдал оценок. Возможно, он не хранит этот год для вашего аккаунта.")
+            } catch (e: Exception) {
+                SyncOutcome(false, friendlyError(e), retryable = e is IOException)
+            }
+        }
+    }
+
+    private suspend fun pastNetSchool(from: LocalDate, to: LocalDate, back: Int): String? {
+        val url = secure.get("ns_url"); val user = secure.get("ns_user")
+        val pass = secure.get("ns_pass"); val school = secure.get("ns_school")?.toIntOrNull()
+        if (url == null || user == null || pass == null || school == null) {
+            throw NetSchoolAuthException("Данные входа не найдены. Подключите аккаунт заново.")
+        }
+        val client = NetSchoolClient(url)
+        client.login(user, pass, school)
+        val yid = client.yearIdBack(back)
+        val marks = mutableListOf<MarkItem>(); val finals = mutableListOf<FinalMark>()
+        var failed = 0; var weeks = 0; var lastErr: Exception? = null
+        var ws = from.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        while (!ws.isAfter(to)) {
+            weeks++
+            try {
+                val wk = client.week(ws, ws.plusDays(6), yid)
+                marks += wk.marks; finals += wk.finals
+            } catch (e: NetSchoolAuthException) { throw e
+            } catch (e: AuthExpiredException) { throw e
+            } catch (e: Exception) { failed++; lastErr = e }
+            ws = ws.plusWeeks(1)
+        }
+        if (failed >= weeks) throw (lastErr ?: IOException("Нет соединения с интернетом."))
+        addToDiary("netschool", emptyList(), marks.distinct(), finals.distinct(), emptyMap())
+        return if (failed > 0) "Часть недель загрузить не удалось" else null
+    }
+
+    private suspend fun pastEljur(from: LocalDate): String? {
+        val vendor = secure.get("elj_vendor"); val user = secure.get("elj_user"); val pass = secure.get("elj_pass")
+        if (vendor == null || user == null || pass == null) throw NetSchoolAuthException("Данные входа не найдены. Подключите аккаунт заново.")
+        val client = EljurClient(vendor)
+        client.login(user, pass)
+        // Расписание берём на одну неделю (оно не нужно), оценки — с начала нужного года.
+        val b = client.bundle(from, from.plusDays(6), from)
+        addToDiary("eljur", emptyList(), b.marks, b.finals, emptyMap())
+        return b.note
+    }
+
+    private suspend fun pastDnevnik(source: Source, from: LocalDate): String? {
+        val token = secure.get("dn_token") ?: throw AuthExpiredException()
+        val client = DnevnikRuClient(token, portalOf(source))
+        val ctx = client.context()
+        val b = client.bundle(ctx, from, from.plusDays(6), from)
+        addToDiary(source.origin!!, emptyList(), b.marks, b.finals, emptyMap())
+        return b.note
+    }
+
+    private suspend fun pastMosh(from: LocalDate, to: LocalDate): String? {
+        val token = secure.get("mosh_token"); val sid = secure.get("mosh_student")
+        if (token == null || sid == null) throw AuthExpiredException()
+        val client = MoyaShkolaClient(token)
+        var fail = 0
+        val marks = runCatching { client.marks(sid, from, to) }.onFailure { fail++ }.getOrNull().orEmpty()
+        val finals = runCatching { client.finals(sid) }.onFailure { fail++ }.getOrNull().orEmpty()
+        addToDiary("mosh", emptyList(), marks.distinct(), finals.distinct(), emptyMap())
+        return if (fail > 0) "Часть данных загрузить не удалось" else null
+    }
+
     /** Добавляет скачанное к уже сохранённому дневнику, ничего не стирая. */
     private fun addToDiary(
         origin: String, hw: List<HomeworkItem>, marks: List<MarkItem>, finals: List<FinalMark>, teachers: Map<String, String>,
