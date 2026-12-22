@@ -188,6 +188,7 @@ fun SettingsScreen(
 
         // Скрыто: включается семью нажатиями на версию.
         if (s.devMode) {
+        UiCustomizerSection(vm, s)
         SectionTitle("Для разработчиков")
         GlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

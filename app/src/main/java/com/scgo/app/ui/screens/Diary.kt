@@ -41,7 +41,7 @@ import com.scgo.app.domain.DiaryData
 import com.scgo.app.domain.academicYearOf
 import com.scgo.app.domain.academicYearOfDay
 import com.scgo.app.domain.PeriodScheme
-import com.scgo.app.domain.schemeOf
+import com.scgo.app.domain.detectScheme
 import com.scgo.app.domain.finalPeriodNumber
 import com.scgo.app.domain.yearLabel
 import com.scgo.app.domain.yearOr
@@ -127,7 +127,7 @@ fun DiaryScreen(vm: ScgoViewModel, s: AppSettings) {
 
             when (page) {
                 0 -> HomeworkPage(data, today.toEpochDay(), focus) { vm.clearDiaryFocus() }
-                1 -> MarksPage(data, today, s.periodScheme) { vm.setPeriodScheme(it) }
+                1 -> MarksPage(vm, data, today)
                 else -> TeachersPage(data)
             }
         }
@@ -241,9 +241,10 @@ private fun HomeworkPage(data: DiaryData, todayEpoch: Long, focus: DiaryFocus?, 
 private fun needFives(sum: Double, w: Double): Int = kotlin.math.ceil((4.5 * w - sum) / 0.5).toInt()
 
 @Composable
-private fun MarksPage(data: DiaryData, today: LocalDate, schemeChoice: Int, onScheme: (Int) -> Unit) {
+private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
     val cur = academicYearOf(today)
-    val scheme = androidx.compose.runtime.remember(data.finals, schemeChoice) { schemeOf(schemeChoice, data.finals) }
+    // Деление года (четверти, триместры, семестры) определяется само по итоговым оценкам школы.
+    val scheme = androidx.compose.runtime.remember(data.finals) { detectScheme(data.finals) }
     val years = (data.marks.map { academicYearOfDay(it.epochDay) } + data.finals.map { it.yearOr(cur) } + cur)
         .distinct().sortedDescending()
     var yearIdx by rememberSaveable { mutableIntStateOf(0) }
@@ -264,10 +265,6 @@ private fun MarksPage(data: DiaryData, today: LocalDate, schemeChoice: Int, onSc
             Gap(8.dp)
         }
         FilterChips(listOf("Весь год") + (1..scheme.count).map { scheme.label(it) }, period) { period = it }
-        Gap(12.dp)
-        Text("Как школа делит год", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.pixel)
-        Gap(8.dp)
-        FilterChips(listOf("Авто", "Четверти", "Триместры", "Семестры"), schemeChoice) { onScheme(it); period = 0 }
         Gap(8.dp)
         Text(
             "Выбор меняет средний балл, итоговые оценки и оценки по предметам. Прошлые годы — это прошлые классы.",
@@ -279,11 +276,13 @@ private fun MarksPage(data: DiaryData, today: LocalDate, schemeChoice: Int, onSc
     val inYear = data.marks.filter { academicYearOfDay(it.epochDay) == year }
     val scoped = if (period == 0) inYear else inYear.filter { scheme.periodOfDay(it.epochDay) == period }
 
+    PastYearsCard(vm, data, cur)
+
     SectionTitle("Итоговые оценки")
     if (data.finals.isEmpty()) {
         EmptyCard(
             "Итоговых оценок пока нет",
-            "Они появятся, когда школа выставит их за четверть, семестр или год. Если оценки за прошлые периоды не видны, на вкладке «Уроки» нажмите «Загрузить прошлые недели». Если у школы триместры или семестры, а здесь четверти, выберите деление года выше.",
+            "Они появятся, когда школа выставит их за четверть, семестр или год. Если оценки за прошлые периоды не видны, на вкладке «Уроки» нажмите «Загрузить прошлые недели».",
         )
     } else {
         FinalsBlock(data.finals, year, period)
@@ -385,6 +384,37 @@ private fun MarksPage(data: DiaryData, today: LocalDate, schemeChoice: Int, onSc
                 color = ScgoColors.TextDim, fontSize = 12.sp,
             )
         }
+    }
+}
+
+/** Загрузка оценок за прошлые учебные годы (если дневник их хранит). Показывается только для годов, по которым данных ещё нет. */
+@Composable
+private fun PastYearsCard(vm: ScgoViewModel, data: DiaryData, cur: Int) {
+    val syncing by vm.syncing.collectAsStateWithLifecycle()
+    val msg by vm.syncMessage.collectAsStateWithLifecycle()
+    val missing = (1..3).map { cur - it }.filter { y ->
+        data.marks.none { academicYearOfDay(it.epochDay) == y } && data.finals.none { it.yearOr(cur) == y }
+    }
+    if (missing.isEmpty()) return
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text("Прошлые учебные годы", color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Gap(4.dp)
+        Text(
+            "Если дневник хранит оценки прошлых лет, их можно загрузить. После загрузки год появится в списке выше.",
+            color = ScgoColors.TextSecondary, fontSize = 13.sp,
+        )
+        Gap(10.dp)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            missing.forEach { y ->
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(if (syncing) ScgoColors.Surface else ScgoColors.Surface2)
+                        .clickable(shape = RoundedCornerShape(50)) { if (!syncing) vm.loadPastYear(y) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Загрузить " + yearLabel(y), color = ScgoColors.TextPrimary, fontSize = 13.sp, maxLines = 1) }
+            }
+        }
+        msg?.let { Text(it, color = ScgoColors.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
     }
 }
 

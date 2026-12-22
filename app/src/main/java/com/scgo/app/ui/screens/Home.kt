@@ -36,6 +36,7 @@ import com.scgo.app.domain.fmtHm
 import com.scgo.app.domain.lessonNo
 import com.scgo.app.domain.fmtSec
 import com.scgo.app.domain.weekdayName
+import com.scgo.app.domain.visibleHomeBlocks
 import com.scgo.app.ui.ScgoViewModel
 import com.scgo.app.ui.theme.CountdownRing
 import com.scgo.app.ui.theme.ChimesCard
@@ -45,6 +46,7 @@ import com.scgo.app.ui.theme.GlassCard
 import com.scgo.app.ui.theme.Pill
 import com.scgo.app.ui.theme.ProgressBar
 import com.scgo.app.ui.theme.ScgoColors
+import com.scgo.app.ui.theme.ScgoLayout
 import com.scgo.app.ui.theme.ScgoFonts
 import com.scgo.app.ui.theme.SectionTitle
 import java.time.LocalDate
@@ -62,10 +64,24 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         val festive = settings.newYearOn && isNewYearSeason(today)
-        Header(today)
         val now by vm.now.collectAsStateWithLifecycle()
-        if (festive) ChimesCard(now)
-        when (val p = snap.phase) {
+        // Порядок и набор блоков: стандартный или свой (Опции → режим разработчика → Свой интерфейс).
+        settings.visibleHomeBlocks().forEach { block ->
+            when (block) {
+                "HEADER" -> Header(today)
+                "CHIMES" -> if (festive) ChimesCard(now)
+                "PHASE" -> PhaseBlock(settings, snap, todayList)
+                "DAY" -> if (snap.total > 0) DayCard(snap)
+                "EXTRAS" -> if (settings.source != Source.NONE) HomeExtras(vm, snap, today)
+            }
+        }
+        Gap(8.dp)
+    }
+}
+
+@Composable
+private fun PhaseBlock(settings: AppSettings, snap: DaySnapshot, todayList: List<Lesson>) {
+    when (val p = snap.phase) {
             is DayPhase.NoLessons -> InfoCard(
                 "Сегодня уроков нет",
                 if (settings.source == Source.CUSTOM) "Добавьте уроки в разделе «Уроки»." else "Отдыхайте или обновите расписание в настройках.",
@@ -98,10 +114,6 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
             )
             is DayPhase.Finished -> FinishedCard(snap)
         }
-        if (snap.total > 0) DayCard(snap)
-        if (settings.source != Source.NONE) HomeExtras(vm, snap, today)
-        Gap(8.dp)
-    }
 }
 
 @Composable
@@ -128,7 +140,7 @@ private fun Hero(
     status: String, range: String, title: String, subtitle: String,
     caption: String, secLeft: Int, progress: Float, footer: String,
 ) {
-    GlassCard(Modifier.fillMaxWidth(), corner = 32.dp, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp)) {
+    GlassCard(Modifier.fillMaxWidth(), corner = ScgoLayout.corner + 4.dp, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Pill(status, ScgoColors.TextPrimary)
             Box(Modifier.weight(1f))
@@ -184,7 +196,7 @@ private fun NextCard(label: String, l: Lesson, secTo: Int) {
 
 @Composable
 private fun InfoCard(title: String, text: String) {
-    GlassCard(Modifier.fillMaxWidth(), corner = 32.dp) {
+    GlassCard(Modifier.fillMaxWidth(), corner = ScgoLayout.corner + 4.dp) {
         Text(title, color = ScgoColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         Gap(4.dp)
         Text(text, color = ScgoColors.TextDim, fontSize = 14.sp)
@@ -193,7 +205,7 @@ private fun InfoCard(title: String, text: String) {
 
 @Composable
 private fun FinishedCard(snap: DaySnapshot) {
-    GlassCard(Modifier.fillMaxWidth(), corner = 32.dp, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp)) {
+    GlassCard(Modifier.fillMaxWidth(), corner = ScgoLayout.corner + 4.dp, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp)) {
         Pill("День завершён", ScgoColors.TextPrimary)
         Gap(16.dp)
         Text("Уроки закончились", color = ScgoColors.TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, lineHeight = 34.sp)
