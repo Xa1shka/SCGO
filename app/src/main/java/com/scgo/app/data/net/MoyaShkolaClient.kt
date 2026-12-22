@@ -173,7 +173,8 @@ class MoyaShkolaClient(private val token: String) {
                     val v = p.optJSONObject("final_mark")?.firstText("value", "five").orEmpty()
                         .ifEmpty { p.firstText("fixed_value", "final_value") }
                     if (subject.isNotEmpty() && v.isNotEmpty()) {
-                        out.add(FinalMark(subject, p.firstText("title", "name", "period").ifEmpty { "Период ${k + 1}" }, v))
+                        val fy = dateOf(p, "end_date", "date_end", "finish_date", "start_date", "begin_date")?.let { com.scgo.app.domain.academicYearOf(it) } ?: 0
+                        out.add(FinalMark(subject, p.firstText("title", "name", "period").ifEmpty { "Период ${k + 1}" }, v, fy))
                     }
                 }
             }
@@ -185,7 +186,8 @@ class MoyaShkolaClient(private val token: String) {
                 val subject = subjectOf(o)
                 val v = o.firstText("value", "mark")
                 if (subject.isNotEmpty() && v.isNotEmpty()) {
-                    out.add(FinalMark(subject, o.firstText("period_name", "period", "title", "name").ifEmpty { "Итог" }, v))
+                    val fy = dateOf(o, "end_date", "date", "date_end")?.let { com.scgo.app.domain.academicYearOf(it) } ?: 0
+                    out.add(FinalMark(subject, o.firstText("period_name", "period", "title", "name").ifEmpty { "Итог" }, v, fy))
                 }
             }
         }

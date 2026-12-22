@@ -170,7 +170,8 @@ class DnevnikRuClient(private val token: String, private val portal: DnevnikPort
                     val subject = J.text(o, "subject")
                     if (v.isEmpty() || subject.isEmpty()) continue
                     val period = J.text(o, "period", "periodName", "title", "type").ifEmpty { "Итог" }
-                    finals.add(FinalMark(subject, period, v))
+                    val fy = J.date(J.text(o, "date", "endDate", "periodEnd", "finishDate"))?.let { com.scgo.app.domain.academicYearOf(it) } ?: 0
+                    finals.add(FinalMark(subject, period, v, fy))
                 }
             }
         }.onFailure { if (it is AuthExpiredException) throw it }

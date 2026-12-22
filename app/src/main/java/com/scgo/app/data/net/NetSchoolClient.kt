@@ -134,6 +134,9 @@ class NetSchoolClient(rawUrl: String) {
     private var studentId = -1
     private var yearId = -1
 
+    /** Номер учебного года на сервере для года, отстоящего на [back] лет назад. Предположение: номера идут подряд. */
+    fun yearIdBack(back: Int): Int = yearId - back
+
     private var types: Map<Int, String>? = null
 
     /** Типы работ: id → название («Домашнее задание», «Контрольная работа», «Итоговая» ...). */
@@ -154,9 +157,9 @@ class NetSchoolClient(rawUrl: String) {
     fun diary(start: LocalDate, end: LocalDate): List<LessonEntity> = week(start, end).lessons
 
     /** Неделя целиком: расписание, домашние задания и оценки. */
-    fun week(start: LocalDate, end: LocalDate): NsWeek {
+    fun week(start: LocalDate, end: LocalDate, yearOverride: Int? = null): NsWeek {
         val typeNames = assignmentTypes()
-        val body = exec(req("student/diary?studentId=$studentId&yearId=$yearId&weekStart=$start&weekEnd=$end"))
+        val body = exec(req("student/diary?studentId=$studentId&yearId=${yearOverride ?: yearId}&weekStart=$start&weekEnd=$end"))
         val days = JSONObject(body).optJSONArray("weekDays")
             ?: return NsWeek(emptyList(), emptyList(), emptyList(), emptyList(), emptyMap())
         val out = mutableListOf<LessonEntity>()
