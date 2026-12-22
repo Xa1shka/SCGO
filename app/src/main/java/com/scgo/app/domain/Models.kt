@@ -60,8 +60,16 @@ data class AppSettings(
     val vacationStarts: Map<String, java.time.LocalDate> = emptyMap(),
     /** Предложение вступить в Telegram-канал уже показывалось. */
     val tgPrompted: Boolean = false,
-    /** Как школа делит учебный год: 0 — определить по данным дневника, 1 — четверти, 2 — триместры, 3 — семестры. */
-    val periodScheme: Int = 0,
     /** Выбранный экспериментальный дневник из каталога (id), вход в который ещё не готов. */
     val wantedDiary: String = "",
+    // --- свой интерфейс (экспериментально, режим разработчика) ---
+    val customUi: Boolean = false,
+    /** Порядок вкладок: ключи, скрытые — с «!» впереди. Пусто — стандартный порядок. */
+    val tabLayout: List<String> = emptyList(),
+    /** Порядок блоков главной (так же). */
+    val homeLayout: List<String> = emptyList(),
+    /** Вкладка, на которой открывается приложение. */
+    val startTab: String = "HOME",
+    /** Скругление карточек, dp. */
+    val cardCorner: Int = 28,
 )

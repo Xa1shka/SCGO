@@ -114,14 +114,6 @@ fun detectScheme(finals: List<FinalMark>): PeriodScheme {
     }
 }
 
-/** Выбор схемы периодов в настройках: 0 — авто (по данным дневника), 1 — четверти, 2 — триместры, 3 — семестры. */
-fun schemeOf(choice: Int, finals: List<FinalMark>): PeriodScheme = when (choice) {
-    1 -> PeriodScheme.QUARTERS
-    2 -> PeriodScheme.TRIMESTERS
-    3 -> PeriodScheme.SEMESTERS
-    else -> detectScheme(finals)
-}
-
 private val romanPeriod = mapOf("i" to 1, "ii" to 2, "iii" to 3, "iv" to 4)
 
 /**
