@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.scgo.app.domain.visibleTabKeys
 import com.scgo.app.ui.screens.BellsScreen
 import com.scgo.app.ui.screens.ConnectScreen
 import com.scgo.app.ui.screens.CustomSetupScreen
@@ -100,6 +101,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     var overlay by rememberSaveable { mutableStateOf<Screen?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var startApplied by rememberSaveable { mutableStateOf(false) }
     val pinSet by vm.pinSet.collectAsStateWithLifecycle()
     // Переход из виджета AI
     val deepTab = com.scgo.app.DeepLink.tab
@@ -123,6 +125,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
         androidx.compose.runtime.SideEffect {
             if (s != null) {
                 ScgoColors.accent = Color(s.accent)
+                com.scgo.app.ui.theme.ScgoLayout.corner = (if (s.customUi) s.cardCorner else com.scgo.app.domain.UiLayout.DEFAULT_CORNER).dp
                 com.scgo.app.ui.theme.SubjectColors.overrides = s.subjectColors
             }
         }
@@ -130,6 +133,16 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
             com.scgo.app.ui.theme.LocalGlassAlpha provides (s.glassPct / 100f)
         ) {
             BackHandler(enabled = overlay != null) { overlay = null }
+            // Вкладки в нужном порядке (стандартном или своём) и вкладка, на которой открывается приложение.
+            val visibleTabs = s.visibleTabKeys().mapNotNull { k -> Tab.entries.firstOrNull { it.name == k } }
+            val curTab = if (visibleTabs.any { it.ordinal == tab }) tab else visibleTabs.first().ordinal
+            androidx.compose.runtime.LaunchedEffect(s.onboarded) {
+                if (s.onboarded && !startApplied) {
+                    startApplied = true
+                    val st = Tab.entries.firstOrNull { it.name == s.startTab && s.customUi }
+                    if (st != null && visibleTabs.contains(st) && tab == 0) tab = st.ordinal
+                }
+            }
             val target = overlay ?: if (s.onboarded) Screen.MAIN else Screen.WELCOME
             AnimatedContent(
                 targetState = target,
@@ -154,9 +167,9 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                         Screen.MAIN -> Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f).fillMaxWidth()) {
                                 AnimatedContent(
-                                    targetState = tab,
+                                    targetState = curTab,
                                     transitionSpec = {
-                                        val dir = if (targetState > initialState) 1 else -1
+                                        val dir = if (visibleTabs.indexOfFirst { it.ordinal == targetState } > visibleTabs.indexOfFirst { it.ordinal == initialState }) 1 else -1
                                         (fadeIn(tween(260, delayMillis = 50)) + slideInHorizontally(tween(320, easing = ScgoEasing)) { w -> dir * w / 5 }) togetherWith
                                             (fadeOut(tween(140)) + slideOutHorizontally(tween(320, easing = ScgoEasing)) { w -> -dir * w / 6 })
                                     },
@@ -192,7 +205,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                   }
                                 }
                             }
-                            BottomBar(tab) { tab = it }
+                            BottomBar(visibleTabs, curTab) { tab = it }
                         }
                         Screen.CONNECT_NS -> ConnectScreen(vm, initialPage = 1) { overlay = null }
                         Screen.CONNECT_MOSH -> ConnectScreen(vm, initialPage = 0) { overlay = null }
@@ -225,10 +238,11 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
 }
 
 @Composable
-private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
+private fun BottomBar(tabs: List<Tab>, selectedOrdinal: Int, onSelect: (Int) -> Unit) {
+    val selected = tabs.indexOfFirst { it.ordinal == selectedOrdinal }.coerceAtLeast(0)
     val shape = RoundedCornerShape(36.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
-        val itemW = maxWidth / Tab.entries.size
+        val itemW = maxWidth / tabs.size
         val target = itemW * selected
         val x by animateDpAsState(target, tween(320, easing = ScgoEasing), label = "tabx")
         // Чем дальше индикатор от цели, тем сильнее он «смазывается» и вытягивается в движении.
@@ -242,12 +256,12 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     .background(ScgoColors.Surface2)
             )
             Row(Modifier.fillMaxSize()) {
-                Tab.entries.forEachIndexed { i, t ->
+                tabs.forEachIndexed { i, t ->
                     val sel = i == selected
                     val tint by animateColorAsState(if (sel) Color.White else ScgoColors.TextDim, tween(260), label = "tint")
                     val sc by animateFloatAsState(if (sel) 1.12f else 1f, spring(dampingRatio = 0.7f, stiffness = 450f), label = "sc")
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().springClickable { onSelect(i) },
+                        Modifier.weight(1f).fillMaxHeight().springClickable { onSelect(t.ordinal) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {

@@ -251,6 +251,17 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Оценки за прошлый учебный год ([year] — год начала), если дневник их отдаёт. */
+    fun loadPastYear(year: Int) {
+        if (_syncing.value) return
+        _syncing.value = true
+        _syncMessage.value = "Загружаю оценки за ${com.scgo.app.domain.yearLabel(year)}…"
+        viewModelScope.launch {
+            _syncMessage.value = repo.syncPastYear(year).message
+            _syncing.value = false
+        }
+    }
+
     fun setAutoSync(v: Boolean) { viewModelScope.launch { repo.setAutoSync(v) } }
 
     // ----- оформление и уведомления -----
@@ -265,7 +276,12 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
     fun setDigest(v: Boolean) = edit { c.settings.setDigest(v) }
     fun setNewYear(v: Boolean) = edit { c.settings.setNewYear(v) }
     fun setLanguage(v: com.scgo.app.domain.AppLanguage) = edit { if (v.available) c.settings.setLanguage(v.code) }
-    fun setPeriodScheme(v: Int) = edit { c.settings.setPeriodScheme(v) }
+    fun setCustomUi(v: Boolean) = edit { c.settings.setCustomUi(v) }
+    fun setTabLayout(v: List<String>) = edit { c.settings.setTabLayout(v) }
+    fun setHomeLayout(v: List<String>) = edit { c.settings.setHomeLayout(v) }
+    fun setStartTab(v: String) = edit { c.settings.setStartTab(v) }
+    fun setCardCorner(v: Int) = edit { c.settings.setCardCorner(v) }
+    fun resetCustomUi() = edit { c.settings.resetCustomUi() }
     fun setWantedDiary(id: String) = edit { c.settings.setWantedDiary(id) }
     fun markTgPrompted() { viewModelScope.launch { c.settings.setTgPrompted(true) } }
     fun setDevMode(v: Boolean) = edit { c.settings.setDevMode(v) }
