@@ -83,7 +83,7 @@ import androidx.compose.ui.draw.blur
 import kotlin.math.abs
 import com.scgo.app.ui.theme.ScgoColors
 
-enum class Screen { WELCOME, MAIN, CONNECT_NS, CONNECT_MOSH, CONNECT_ELJUR, CONNECT_DNEVNIK, CONNECT_MOSREG, CUSTOM_SETUP, BELLS, PIN_SET, PIN_CHANGE, PIN_OFF }
+enum class Screen { WELCOME, MAIN, CONNECT_NS, CONNECT_MOSH, CONNECT_ELJUR, CONNECT_DNEVNIK, CONNECT_MOSREG, CONNECT_OTHER, CUSTOM_SETUP, BELLS, PIN_SET, PIN_CHANGE, PIN_OFF }
 
 private enum class Tab(val title: String, val icon: ImageVector) {
     HOME("Главная", Icons.Rounded.Home),
@@ -148,6 +148,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                             onMosh = { vm.resetConnect(); overlay = Screen.CONNECT_MOSH },
                             onEljur = { vm.resetConnect(); overlay = Screen.CONNECT_ELJUR },
                             onDnevnik = { vm.resetConnect(); overlay = Screen.CONNECT_DNEVNIK },
+                            onOther = { vm.resetConnect(); overlay = Screen.CONNECT_OTHER },
                             onCustom = { overlay = Screen.CUSTOM_SETUP },
                         )
                         Screen.MAIN -> Column(Modifier.fillMaxSize()) {
@@ -176,6 +177,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                             onEljur = { vm.resetConnect(); overlay = Screen.CONNECT_ELJUR },
                                             onDnevnik = { vm.resetConnect(); overlay = Screen.CONNECT_DNEVNIK },
                                             onMosreg = { vm.resetConnect(); overlay = Screen.CONNECT_MOSREG },
+                                            onOther = { vm.resetConnect(); overlay = Screen.CONNECT_OTHER },
                                             onCustom = { overlay = Screen.CUSTOM_SETUP },
                                             onBells = { overlay = Screen.BELLS },
                                             onPin = { m ->
@@ -196,7 +198,8 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                         Screen.CONNECT_MOSH -> ConnectScreen(vm, initialPage = 0) { overlay = null }
                         Screen.CONNECT_ELJUR -> ConnectScreen(vm, initialPage = 3) { overlay = null }
                         Screen.CONNECT_DNEVNIK -> ConnectScreen(vm, initialPage = 4) { overlay = null }
-                        Screen.CONNECT_MOSREG -> ConnectScreen(vm, initialPage = 6) { overlay = null }
+                        Screen.CONNECT_MOSREG -> ConnectScreen(vm, initialPage = 6, onClose = { overlay = null })
+                        Screen.CONNECT_OTHER -> ConnectScreen(vm, initialPage = 2, onClose = { overlay = null }, onCustom = { overlay = Screen.CUSTOM_SETUP })
                         Screen.CUSTOM_SETUP -> CustomSetupScreen(vm, s, firstRun = !s.onboarded) { overlay = null }
                         Screen.BELLS -> BellsScreen(vm) { overlay = null }
                         Screen.PIN_SET -> com.scgo.app.ui.screens.PinSetupScreen(vm, com.scgo.app.ui.screens.PinMode.SET) { overlay = null }
