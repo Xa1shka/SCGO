@@ -183,11 +183,16 @@ fun Modifier.glass(
     ticks: Boolean = false,
 ): Modifier = this.clip(shape).background(if (bright) ScgoColors.Surface2 else ScgoColors.Surface)
 
+/** Глобальные размеры интерфейса, которые можно менять в «своём интерфейсе». */
+object ScgoLayout {
+    var corner by mutableStateOf(28.dp)
+}
+
 /** Карточка: плоская поверхность, при появлении всплывает снизу из размытия, при нажатии пружинит. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    corner: Dp = 28.dp,
+    corner: Dp = ScgoLayout.corner,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(18.dp),
     highlight: Color? = null,
