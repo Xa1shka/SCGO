@@ -189,7 +189,7 @@ class NetSchoolClient(rawUrl: String) {
                         val value = if (mk != null && mk.has("mark") && !mk.isNull("mark")) mk.get("mark").toString().trim() else ""
                         if (value.isNotEmpty()) {
                             if (isFinalType(typeName)) {
-                                finals.add(FinalMark(subject, "$typeName ${"%02d.%02d".format(date.dayOfMonth, date.monthValue)}", value, com.scgo.app.domain.academicYearOf(date)))
+                                finals.add(FinalMark(subject, com.scgo.app.domain.finalLabelFor(typeName, date.toEpochDay()), value, com.scgo.app.domain.academicYearOf(date)))
                             } else {
                                 marks.add(MarkItem(date.toEpochDay(), subject, value, a.optInt("weight", 1), typeName.ifBlank { name }, name))
                             }
