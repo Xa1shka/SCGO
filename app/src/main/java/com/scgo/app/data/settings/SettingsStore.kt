@@ -39,6 +39,8 @@ class SettingsStore(context: Context) {
         val LANG = stringPreferencesKey("language")
         val VACATIONS = stringPreferencesKey("vacation_starts")
         val TG_PROMPTED = booleanPreferencesKey("tg_prompted")
+        val PERIOD_SCHEME = intPreferencesKey("period_scheme")
+        val WANTED_DIARY = stringPreferencesKey("wanted_diary")
     }
 
     val flow: Flow<AppSettings> = ctx.scgoDataStore.data.map { p ->
@@ -64,6 +66,8 @@ class SettingsStore(context: Context) {
             language = p[K.LANG] ?: "RU",
             vacationStarts = decodeVacations(p[K.VACATIONS]),
             tgPrompted = p[K.TG_PROMPTED] ?: false,
+            periodScheme = p[K.PERIOD_SCHEME] ?: 0,
+            wantedDiary = p[K.WANTED_DIARY] ?: "",
         )
     }
 
@@ -77,6 +81,8 @@ class SettingsStore(context: Context) {
     suspend fun setDigest(v: Boolean) { ctx.scgoDataStore.edit { it[K.DIGEST] = v } }
     suspend fun setNewYear(v: Boolean) { ctx.scgoDataStore.edit { it[K.NEW_YEAR] = v } }
     suspend fun setTgPrompted(v: Boolean) { ctx.scgoDataStore.edit { it[K.TG_PROMPTED] = v } }
+    suspend fun setPeriodScheme(v: Int) { ctx.scgoDataStore.edit { it[K.PERIOD_SCHEME] = v.coerceIn(0, 3) } }
+    suspend fun setWantedDiary(id: String) { ctx.scgoDataStore.edit { it[K.WANTED_DIARY] = id } }
 
     /** date == null — вернуть стандартную дату. */
     suspend fun setVacationStart(id: String, date: java.time.LocalDate?) {
