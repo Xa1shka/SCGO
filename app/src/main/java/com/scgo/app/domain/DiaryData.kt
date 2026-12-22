@@ -114,10 +114,46 @@ fun detectScheme(finals: List<FinalMark>): PeriodScheme {
     }
 }
 
-/** Номер периода в названии итоговой («2 четверть» -> 2); 0 — годовая или итоговая без номера. */
+/** Выбор схемы периодов в настройках: 0 — авто (по данным дневника), 1 — четверти, 2 — триместры, 3 — семестры. */
+fun schemeOf(choice: Int, finals: List<FinalMark>): PeriodScheme = when (choice) {
+    1 -> PeriodScheme.QUARTERS
+    2 -> PeriodScheme.TRIMESTERS
+    3 -> PeriodScheme.SEMESTERS
+    else -> detectScheme(finals)
+}
+
+private val romanPeriod = mapOf("i" to 1, "ii" to 2, "iii" to 3, "iv" to 4)
+
+/**
+ * Номер периода в названии итоговой («2 четверть» -> 2, «II триместр» -> 2); 0 — годовая или итоговая без номера.
+ * Даты («25.12») из названия вырезаются, иначе число месяца принималось за номер периода.
+ */
 fun finalPeriodNumber(period: String): Int {
-    val t = period.lowercase()
-    val annual = (t.contains("год") && !t.contains("полугод")) || (t.contains("итог") && !t.contains("четверт"))
+    val t = period.lowercase().replace(Regex("\\d{1,2}[./]\\d{1,2}([./]\\d{2,4})?"), " ")
+    val hasPeriodWord = listOf("четверт", "триместр", "полугод", "семестр").any { t.contains(it) }
+    val annual = !hasPeriodWord && ((t.contains("год")) || t.contains("итог"))
     if (annual) return 0
-    return Regex("\\d+").find(t)?.value?.toIntOrNull() ?: 0
+    Regex("\\d+").find(t)?.value?.toIntOrNull()?.let { return it }
+    Regex("\\b(iv|iii|ii|i)\\b").find(t)?.value?.let { return romanPeriod[it] ?: 0 }
+    return 0
+}
+
+/**
+ * Читаемое название итоговой по типу работы и дате выставления («Четвертная», 25 декабря -> «2 четверть»).
+ * Если тип не похож на период — возвращается как есть, без даты.
+ */
+fun finalLabelFor(typeName: String, epochDay: Long): String {
+    val t = typeName.lowercase()
+    val scheme = when {
+        t.contains("триместр") -> PeriodScheme.TRIMESTERS
+        t.contains("полугод") || t.contains("семестр") -> PeriodScheme.SEMESTERS
+        t.contains("четверт") -> PeriodScheme.QUARTERS
+        else -> null
+    }
+    if (scheme != null) {
+        val n = Regex("\\d+").find(t)?.value?.toIntOrNull() ?: scheme.periodOfDay(epochDay)
+        return scheme.label(n.coerceIn(1, scheme.count))
+    }
+    if (t.contains("год")) return "Годовая"
+    return typeName.ifBlank { "Итоговая" }
 }
