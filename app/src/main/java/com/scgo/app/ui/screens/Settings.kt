@@ -138,7 +138,7 @@ fun SettingsScreen(
         GlassCard(Modifier.fillMaxWidth()) {
             Text("Язык интерфейса", color = ScgoColors.TextSecondary, fontSize = 13.sp)
             Gap(10.dp)
-            LanguageSelector(com.scgo.app.domain.AppLanguage.fromCode(s.language)) { vm.setLanguage(it) }
+            LanguageSelector(com.scgo.app.domain.AppLanguage.fromCode(s.language), onSelect = { vm.setLanguage(it) })
             Gap(16.dp)
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
