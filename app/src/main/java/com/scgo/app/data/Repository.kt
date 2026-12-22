@@ -342,7 +342,7 @@ class ScheduleRepository(
             diary.save("netschool", DiaryData(
                 homework = hw.distinct().sortedBy { it.epochDay },
                 marks = if (diaryOk) mergeMarks(old.marks, marks.distinct(), fromDay) else (old.marks + marks).distinct().sortedByDescending { it.epochDay },
-                finals = (old.finals + finals).distinctBy { it.subject to it.period }.sortedBy { it.subject },
+                finals = (old.finals + finals).distinctBy { Triple(it.subject, it.period, it.year) }.sortedBy { it.subject },
                 teachers = known.map { TeacherItem(it.key, it.value) }.filter { it.name.isNotBlank() }.sortedBy { it.subject },
                 updatedMs = System.currentTimeMillis(),
             ))
@@ -360,7 +360,7 @@ class ScheduleRepository(
         diary.save(origin, DiaryData(
             homework = (old.homework.filter { it.epochDay < lessonsFrom.minusWeeks(1).toEpochDay() } + b.homework).distinct().sortedBy { it.epochDay },
             marks = mergeMarks(old.marks, b.marks, marksFrom.toEpochDay()),
-            finals = (b.finals + old.finals).distinctBy { it.subject to it.period }.sortedBy { it.subject },
+            finals = (b.finals + old.finals).distinctBy { Triple(it.subject, it.period, it.year) }.sortedBy { it.subject },
             teachers = teachers.map { TeacherItem(it.key, it.value) }.filter { it.name.isNotBlank() }.sortedBy { it.subject },
             updatedMs = System.currentTimeMillis(),
         ))
@@ -481,7 +481,7 @@ class ScheduleRepository(
         diary.save(origin, DiaryData(
             homework = (old.homework + hw).distinct().sortedBy { it.epochDay },
             marks = (old.marks + marks).distinct().sortedByDescending { it.epochDay },
-            finals = (finals + old.finals).distinctBy { it.subject to it.period }.sortedBy { it.subject },
+            finals = (finals + old.finals).distinctBy { Triple(it.subject, it.period, it.year) }.sortedBy { it.subject },
             teachers = t.map { TeacherItem(it.key, it.value) }.sortedBy { it.subject },
             updatedMs = System.currentTimeMillis(),
         ))
