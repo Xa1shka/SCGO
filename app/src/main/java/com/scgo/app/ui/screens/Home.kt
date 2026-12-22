@@ -68,7 +68,7 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
         when (val p = snap.phase) {
             is DayPhase.NoLessons -> InfoCard(
                 "Сегодня уроков нет",
-                if (settings.source == Source.CUSTOM) "Добавьте уроки в разделе «Расписание»." else "Отдыхайте или обновите расписание в настройках.",
+                if (settings.source == Source.CUSTOM) "Добавьте уроки в разделе «Уроки»." else "Отдыхайте или обновите расписание в настройках.",
             )
             is DayPhase.BeforeSchool -> Hero(
                 status = "До начала уроков",

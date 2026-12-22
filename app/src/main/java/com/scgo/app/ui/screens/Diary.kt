@@ -41,7 +41,7 @@ import com.scgo.app.domain.DiaryData
 import com.scgo.app.domain.academicYearOf
 import com.scgo.app.domain.academicYearOfDay
 import com.scgo.app.domain.PeriodScheme
-import com.scgo.app.domain.detectScheme
+import com.scgo.app.domain.schemeOf
 import com.scgo.app.domain.finalPeriodNumber
 import com.scgo.app.domain.yearLabel
 import com.scgo.app.domain.yearOr
@@ -127,7 +127,7 @@ fun DiaryScreen(vm: ScgoViewModel, s: AppSettings) {
 
             when (page) {
                 0 -> HomeworkPage(data, today.toEpochDay(), focus) { vm.clearDiaryFocus() }
-                1 -> MarksPage(data, today)
+                1 -> MarksPage(data, today, s.periodScheme) { vm.setPeriodScheme(it) }
                 else -> TeachersPage(data)
             }
         }
@@ -241,9 +241,9 @@ private fun HomeworkPage(data: DiaryData, todayEpoch: Long, focus: DiaryFocus?, 
 private fun needFives(sum: Double, w: Double): Int = kotlin.math.ceil((4.5 * w - sum) / 0.5).toInt()
 
 @Composable
-private fun MarksPage(data: DiaryData, today: LocalDate) {
+private fun MarksPage(data: DiaryData, today: LocalDate, schemeChoice: Int, onScheme: (Int) -> Unit) {
     val cur = academicYearOf(today)
-    val scheme = androidx.compose.runtime.remember(data.finals) { detectScheme(data.finals) }
+    val scheme = androidx.compose.runtime.remember(data.finals, schemeChoice) { schemeOf(schemeChoice, data.finals) }
     val years = (data.marks.map { academicYearOfDay(it.epochDay) } + data.finals.map { it.yearOr(cur) } + cur)
         .distinct().sortedDescending()
     var yearIdx by rememberSaveable { mutableIntStateOf(0) }
@@ -264,6 +264,10 @@ private fun MarksPage(data: DiaryData, today: LocalDate) {
             Gap(8.dp)
         }
         FilterChips(listOf("Весь год") + (1..scheme.count).map { scheme.label(it) }, period) { period = it }
+        Gap(12.dp)
+        Text("Как школа делит год", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.pixel)
+        Gap(8.dp)
+        FilterChips(listOf("Авто", "Четверти", "Триместры", "Семестры"), schemeChoice) { onScheme(it); period = 0 }
         Gap(8.dp)
         Text(
             "Выбор меняет средний балл, итоговые оценки и оценки по предметам. Прошлые годы — это прошлые классы.",
@@ -279,7 +283,7 @@ private fun MarksPage(data: DiaryData, today: LocalDate) {
     if (data.finals.isEmpty()) {
         EmptyCard(
             "Итоговых оценок пока нет",
-            "Они появятся, когда школа выставит их за четверть, семестр или год. Если оценки за прошлые периоды не видны, на вкладке «Расписание» нажмите «Загрузить прошлые недели».",
+            "Они появятся, когда школа выставит их за четверть, семестр или год. Если оценки за прошлые периоды не видны, на вкладке «Уроки» нажмите «Загрузить прошлые недели». Если у школы триместры или семестры, а здесь четверти, выберите деление года выше.",
         )
     } else {
         FinalsBlock(data.finals, year, period)
@@ -320,9 +324,21 @@ private fun MarksPage(data: DiaryData, today: LocalDate) {
             }
             val last = data.marks.filter { it.epochDay <= t }.sortedByDescending { it.epochDay }.take(3)
             if (last.isNotEmpty()) {
-                Gap(12.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    last.forEach { m -> Pill("${m.value} · ${m.subject.take(12)}", ScgoColors.TextSecondary) }
+                Gap(14.dp)
+                Text("Последние оценки", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.pixel)
+                last.forEach { m ->
+                    Gap(8.dp)
+                    val d = LocalDate.ofEpochDay(m.epochDay)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(ScgoColors.Surface2), contentAlignment = Alignment.Center) {
+                            Text(m.value, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(m.subject, color = ScgoColors.TextPrimary, fontSize = 14.sp)
+                            Text("%02d.%02d".format(d.dayOfMonth, d.monthValue), color = ScgoColors.TextDim, fontSize = 12.sp)
+                        }
+                    }
                 }
             }
             // Предмет, который проще всего подтянуть до «5».

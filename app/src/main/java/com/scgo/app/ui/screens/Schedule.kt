@@ -435,7 +435,7 @@ private fun LessonDialog(
                         else "Укажите время вида 08:30; конец должен быть позже начала.",
                         color = if (timeOk) ScgoColors.TextDim else ScgoColors.Danger, fontSize = 12.sp,
                     )
-                } else Text("Время урока берётся из расписания звонков (Настройки → Звонки).", color = ScgoColors.TextDim, fontSize = 12.sp)
+                } else Text("Время урока берётся из расписания звонков (Опции → Расписание → Звонки и перемены).", color = ScgoColors.TextDim, fontSize = 12.sp)
             }
         },
         confirmButton = {

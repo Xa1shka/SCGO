@@ -28,7 +28,7 @@ import com.scgo.app.ui.theme.GlassCard
 import com.scgo.app.ui.theme.ScgoColors
 
 @Composable
-fun WelcomeScreen(language: com.scgo.app.domain.AppLanguage, onLanguage: (com.scgo.app.domain.AppLanguage) -> Unit, onNetSchool: () -> Unit, onMosh: () -> Unit, onEljur: () -> Unit, onDnevnik: () -> Unit, onCustom: () -> Unit) {
+fun WelcomeScreen(language: com.scgo.app.domain.AppLanguage, onLanguage: (com.scgo.app.domain.AppLanguage) -> Unit, onNetSchool: () -> Unit, onMosh: () -> Unit, onEljur: () -> Unit, onDnevnik: () -> Unit, onOther: () -> Unit, onCustom: () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -54,7 +54,8 @@ fun WelcomeScreen(language: com.scgo.app.domain.AppLanguage, onLanguage: (com.sc
             OptionCard("02", "Моя школа", "Войти через официальный сайт «Моей школы» (все регионы)", onMosh)
             OptionCard("03", "ЭлЖур", "Войти по логину и паролю от eljur.ru", onEljur)
             OptionCard("04", "Дневник.ру", "Войти через официальную страницу dnevnik.ru", onDnevnik)
-            OptionCard("05", "Моё расписание", "Без электронного дневника: создайте расписание вручную", onCustom)
+            OptionCard("05", "Другие", "Региональные и новые дневники: Подмосковье, Петербург, Татарстан и другие (экспериментально)", onOther)
+            OptionCard("06", "Моё расписание", "Без электронного дневника: создайте расписание вручную", onCustom)
         }
         Gap(22.dp)
         Text(

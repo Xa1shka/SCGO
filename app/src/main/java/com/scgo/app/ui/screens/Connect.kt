@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -116,9 +117,32 @@ private fun SegmentedSwitch(options: List<String>, selected: Int, onSelect: (Int
     }
 }
 
+/** Горизонтальная лента вкладок: пять пунктов не помещаются в один ряд, поэтому лента прокручивается. */
+@Composable
+private fun DiaryTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(selected) { scroll.animateScrollTo((selected - 1).coerceAtLeast(0) * 260) }
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEachIndexed { i, title ->
+            val on = i == selected
+            val bg by animateColorAsState(if (on) Color.White else ScgoColors.Surface, tween(220), label = "tabBg")
+            val fg by animateColorAsState(if (on) Color.Black else ScgoColors.TextDim, tween(220), label = "tabFg")
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(bg)
+                    .clickable(shape = RoundedCornerShape(50)) { onSelect(i) }
+                    .padding(horizontal = 18.dp, vertical = 13.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(title, color = fg, fontSize = 13.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, maxLines = 1, softWrap = false) }
+        }
+    }
+}
+
 /** Один экран подключения дневника: «Моя школа» · «NetSchool» · «Другие». */
 @Composable
-fun ConnectScreen(vm: ScgoViewModel, initialPage: Int, onClose: () -> Unit) {
+fun ConnectScreen(vm: ScgoViewModel, initialPage: Int, onCustom: (() -> Unit)? = null, onClose: () -> Unit) {
     var page by rememberSaveable { mutableIntStateOf(initialPage) }
     var expId by rememberSaveable { mutableStateOf<String?>(null) }
     /** Страница подключения дневника из каталога: готовые — на своей вкладке, остальные — страница «экспериментального» дневника. */
@@ -131,8 +155,11 @@ fun ConnectScreen(vm: ScgoViewModel, initialPage: Int, onClose: () -> Unit) {
     }
     Column(Modifier.fillMaxSize()) {
         TopBar("Подключение дневника", onClose)
-        SegmentedSwitch(listOf("Моя школа", "NetSchool", "Другие"), minOf(page, 2)) {
-            if (it != minOf(page, 2)) { vm.resetConnect(); page = it }
+        // Порядок как в начальном меню: 1 NetSchool, 2 Моя школа, 3 ЭлЖур, 4 Дневник.ру, 5 Другие.
+        val tabPages = listOf(1, 0, 3, 4, 2)
+        val tabIdx = when (page) { 1 -> 0; 0 -> 1; 3 -> 2; 4 -> 3; else -> 4 }
+        DiaryTabs(listOf("NetSchool", "Моя школа", "ЭлЖур", "Дневник.ру", "Другие"), tabIdx) {
+            if (it != tabIdx) { vm.resetConnect(); page = tabPages[it] }
         }
         Gap(10.dp)
         AnimatedContent(
@@ -151,8 +178,13 @@ fun ConnectScreen(vm: ScgoViewModel, initialPage: Int, onClose: () -> Unit) {
                 3 -> EljurContent(vm, onClose)
                 4 -> DnevnikContent(vm, onClose)
                 6 -> DnevnikContent(vm, onClose, DnevnikPortal.MOSREG)
-                5 -> ExperimentalDiaryContent(DiaryCatalog.byId(expId)) { vm.resetConnect(); page = 2 }
-                else -> DiariesContent(onOpenPage = { vm.resetConnect(); page = it }, onOpenExp = { vm.resetConnect(); expId = it; page = 5 })
+                5 -> ExperimentalDiaryContent(vm, DiaryCatalog.byId(expId)) { vm.resetConnect(); page = 2 }
+                else -> DiariesContent(
+                    vm,
+                    onOpenPage = { vm.resetConnect(); page = it },
+                    onOpenExp = { vm.resetConnect(); expId = it; page = 5 },
+                    onCustom = onCustom,
+                )
             }
         }
     }
@@ -421,7 +453,7 @@ private fun DnevnikContent(vm: ScgoViewModel, onClose: () -> Unit, portal: Dnevn
     Column(Modifier.fillMaxSize()) {
         GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(
-                "Войдите на официальной странице (${portal.site}) ниже, в том числе через Госуслуги. Это экспериментальное подключение. SCGO не видит ваш пароль: " +
+                "Войдите на официальной странице (${portal.site}) ниже: по логину и паролю от портала или через Госуслуги — на странице есть оба способа. Это экспериментальное подключение. SCGO не видит ваш пароль: " +
                     "после входа приложение получит только токен доступа и закроет экран само.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp,
             )
@@ -461,10 +493,12 @@ private fun DnevnikContent(vm: ScgoViewModel, onClose: () -> Unit, portal: Dnevn
     }
 }
 
-/** Каталог популярных дневников страны: что уже подключается, что в планах. */
+/** Пункт «Другие»: региональные и ещё не активные дневники, а для России ещё и «Моё расписание» (пункт 6). */
 @Composable
-private fun DiariesContent(onOpenPage: (Int) -> Unit, onOpenExp: (String) -> Unit) {
+private fun DiariesContent(vm: ScgoViewModel, onOpenPage: (Int) -> Unit, onOpenExp: (String) -> Unit, onCustom: (() -> Unit)?) {
     val ctx = LocalContext.current
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val wanted = settings?.wantedDiary.orEmpty()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -472,28 +506,42 @@ private fun DiariesContent(onOpenPage: (Int) -> Unit, onOpenExp: (String) -> Uni
         var country by rememberSaveable { mutableStateOf(Countries.default.code) }
         CountrySelector(Countries.byCode(country)) { country = it.code }
         if (!Countries.byCode(country).available) CountrySoon(Countries.byCode(country))
-        DiaryCatalog.forCountry(country).forEach { d ->
+        val list = if (country == Countries.default.code) DiaryCatalog.others(country) else DiaryCatalog.forCountry(country)
+        list.forEach { d ->
+            val experimental = d.tab == null
             GlassCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(d.name, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                // Статус — отдельной строкой над названием, чтобы длинное название не сжималось до 1–2 букв в строке.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill(d.status.label, ScgoColors.TextPrimary)
+                    if (wanted == d.id) Pill("Выбран", ScgoColors.Cyan)
                 }
-                Text(d.desc, color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = if (d.status == DiaryStatus.BETA && d.tab == null) 6.dp else 12.dp))
-                if (d.status == DiaryStatus.BETA && d.tab == null) {
+                Gap(10.dp)
+                Text(d.name, color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
+                Text(d.desc, color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = if (experimental) 6.dp else 12.dp))
+                if (experimental) {
                     Text(
-                        "Экспериментальный дневник: вход пока в разработке. Нажмите «Хочу в SCGO» — тег #правка скопируется, вставьте его в чат и напишите, какой у вас регион и школа.",
+                        "Экспериментальный дневник: вход пока в разработке. Выберите его — SCGO запомнит ваш выбор, а «Хочу в SCGO» поможет ускорить подключение.",
                         color = ScgoColors.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 12.dp),
                     )
-                }
-                if (d.tab != null) {
-                    GradientButton("Подключить", Modifier.fillMaxWidth()) { onOpenPage(d.tab) }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (d.status == DiaryStatus.BETA) GhostButton("Подключение", Modifier.weight(1f)) { onOpenExp(d.id) }
-                        else GhostButton("Хочу в SCGO (#правка)", Modifier.weight(1f)) { SupportLinks.report(ctx, SupportLinks.TAG_FIX) }
+                    GradientButton(if (wanted == d.id) "Выбран · подробности" else "Выбрать", Modifier.fillMaxWidth()) {
+                        vm.setWantedDiary(d.id); onOpenExp(d.id)
                     }
+                } else {
+                    GradientButton("Подключить", Modifier.fillMaxWidth()) { onOpenPage(d.tab!!) }
                 }
             }
+        }
+        if (country == Countries.default.code && onCustom != null) {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text("Моё расписание", color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("Без электронного дневника: создайте расписание вручную", color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                GhostButton("Создать расписание", Modifier.fillMaxWidth(), onClick = onCustom)
+            }
+        }
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text("Нет вашего дневника?", color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text("Напишите в чат SCGO с тегом #правка: регион, школа и название дневника.", color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            GhostButton("Хочу в SCGO (#правка)", Modifier.fillMaxWidth()) { SupportLinks.report(ctx, SupportLinks.TAG_FIX) }
         }
         Gap(20.dp)
     }
@@ -522,8 +570,9 @@ private fun InlineLink(before: String, link: String, after: String, onClick: () 
 
 /** Страница дневника из каталога, у которого вход ещё не реализован: честно говорит об этом и ведёт на сайт и в чат. */
 @Composable
-private fun ExperimentalDiaryContent(d: com.scgo.app.domain.Diary?, onBack: () -> Unit) {
+private fun ExperimentalDiaryContent(vm: ScgoViewModel, d: com.scgo.app.domain.Diary?, onBack: () -> Unit) {
     val ctx = LocalContext.current
+    val settings by vm.settings.collectAsStateWithLifecycle()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -531,13 +580,15 @@ private fun ExperimentalDiaryContent(d: com.scgo.app.domain.Diary?, onBack: () -
         if (d == null) {
             NotFoundCard("Дневник не найден", "Выберите дневник в списке «Другие».")
         } else GlassCard(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(d.name, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill(d.status.label, ScgoColors.TextPrimary)
+                if (settings?.wantedDiary == d.id) Pill("Выбран", ScgoColors.Cyan)
             }
+            Gap(10.dp)
+            Text(d.name, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
             Text(d.desc, color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
             Text(
-                "Вход в этот дневник пока не подключён: приложение не умеет входить в него и загружать расписание, домашку и оценки. " +
+                "Вы выбрали этот дневник. Вход в него пока не подключён: приложение не умеет входить и загружать расписание, домашку и оценки, поэтому пока пользуйтесь «Моим расписанием». " +
                     "Чтобы ускорить подключение, нажмите «Хочу в SCGO» — тег #правка скопируется, вставьте его в чат и напишите регион и школу.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp),
             )
