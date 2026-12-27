@@ -153,6 +153,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                     if (st != null && visibleTabs.contains(st) && tab == 0) tab = st.ordinal
                 }
             }
+            if (s.newYearOn) SnowOverlay(Modifier.fillMaxSize())
             val target = overlay ?: if (s.onboarded) Screen.MAIN else Screen.WELCOME
             AnimatedContent(
                 targetState = target,
@@ -238,7 +239,6 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                     }
                 }
             }
-            if (s.newYearOn) SnowOverlay(Modifier.fillMaxSize())
             if (s.onboarded && !s.tgPrompted && overlay == null && !(locked && pinSet)) {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 com.scgo.app.ui.screens.TelegramDialog(
