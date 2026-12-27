@@ -84,7 +84,7 @@ import androidx.compose.ui.draw.blur
 import kotlin.math.abs
 import com.scgo.app.ui.theme.ScgoColors
 
-enum class Screen { WELCOME, MAIN, CONNECT_NS, CONNECT_MOSH, CONNECT_ELJUR, CONNECT_DNEVNIK, CONNECT_MOSREG, CONNECT_OTHER, CUSTOM_SETUP, BELLS, PIN_SET, PIN_CHANGE, PIN_OFF }
+enum class Screen { WELCOME, MAIN, CONNECT_NS, CONNECT_MOSH, CONNECT_ELJUR, CONNECT_DNEVNIK, CONNECT_MOSREG, CONNECT_OTHER, CUSTOM_SETUP, UI_CUSTOMIZER, BELLS, PIN_SET, PIN_CHANGE, PIN_OFF }
 
 private enum class Tab(val title: String, val icon: ImageVector) {
     HOME("Главная", Icons.Rounded.Home),
@@ -192,6 +192,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                             onMosreg = { vm.resetConnect(); overlay = Screen.CONNECT_MOSREG },
                                             onOther = { vm.resetConnect(); overlay = Screen.CONNECT_OTHER },
                                             onCustom = { overlay = Screen.CUSTOM_SETUP },
+                                            onUiCustomizer = { overlay = Screen.UI_CUSTOMIZER },
                                             onBells = { overlay = Screen.BELLS },
                                             onPin = { m ->
                                                 overlay = when (m) {
@@ -214,6 +215,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                         Screen.CONNECT_MOSREG -> ConnectScreen(vm, initialPage = 6, onClose = { overlay = null })
                         Screen.CONNECT_OTHER -> ConnectScreen(vm, initialPage = 2, onClose = { overlay = null }, onCustom = { overlay = Screen.CUSTOM_SETUP })
                         Screen.CUSTOM_SETUP -> CustomSetupScreen(vm, s, firstRun = !s.onboarded) { overlay = null }
+                        Screen.UI_CUSTOMIZER -> com.scgo.app.ui.screens.UiCustomizerScreen(vm, s) { overlay = null }
                         Screen.BELLS -> BellsScreen(vm) { overlay = null }
                         Screen.PIN_SET -> com.scgo.app.ui.screens.PinSetupScreen(vm, com.scgo.app.ui.screens.PinMode.SET) { overlay = null }
                         Screen.PIN_CHANGE -> com.scgo.app.ui.screens.PinSetupScreen(vm, com.scgo.app.ui.screens.PinMode.CHANGE) { overlay = null }
@@ -248,17 +250,18 @@ private fun BottomBar(tabs: List<Tab>, selectedOrdinal: Int, onSelect: (Int) -> 
         // Чем дальше индикатор от цели, тем сильнее он «смазывается» и вытягивается в движении.
         val travel = (abs((target - x).value) / itemW.value).coerceIn(0f, 2f)
         // Все вкладки одной высоты и с одним кеглем подписи: ничего не «прыгает» и не переносится.
-        Box(Modifier.fillMaxWidth().height(64.dp).clip(shape).background(ScgoColors.Surface)) {
+        Box(Modifier.fillMaxWidth().height(64.dp).clip(shape).background(ScgoColors.Bg1).border(0.8.dp, ScgoColors.Divider, shape)) {
             Box(
                 Modifier.offset(x = x).width(itemW).fillMaxHeight().padding(horizontal = 3.dp, vertical = 5.dp)
                     .graphicsLayer { scaleX = 1f + travel * 0.12f }
                     .clip(RoundedCornerShape(30.dp))
-                    .background(ScgoColors.Surface2)
+                    .background(Brush.linearGradient(listOf(ScgoColors.AccentPurple.copy(alpha = 0.18f), ScgoColors.AccentBlue.copy(alpha = 0.13f))))
+                    .border(0.9.dp, Brush.linearGradient(listOf(ScgoColors.AccentPurple.copy(alpha = 0.68f), ScgoColors.AccentBlue.copy(alpha = 0.68f))), RoundedCornerShape(30.dp))
             )
             Row(Modifier.fillMaxSize()) {
                 tabs.forEachIndexed { i, t ->
                     val sel = i == selected
-                    val tint by animateColorAsState(if (sel) Color.White else ScgoColors.TextDim, tween(260), label = "tint")
+                    val tint by animateColorAsState(if (sel) ScgoColors.AccentBlue else ScgoColors.TextDim, tween(260), label = "tint")
                     val sc by animateFloatAsState(if (sel) 1.12f else 1f, spring(dampingRatio = 0.7f, stiffness = 450f), label = "sc")
                     Column(
                         Modifier.weight(1f).fillMaxHeight().springClickable { onSelect(t.ordinal) },

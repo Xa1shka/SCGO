@@ -518,9 +518,19 @@ private fun DiariesContent(vm: ScgoViewModel, onOpenPage: (Int) -> Unit, onOpenE
                 Gap(10.dp)
                 Text(d.name, color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
                 Text(d.desc, color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = if (experimental) 6.dp else 12.dp))
-                if (experimental) {
+                if (experimental && d.status == DiaryStatus.SOON) {
                     Text(
-                        "Экспериментальный дневник: вход пока в разработке. Выберите его — SCGO запомнит ваш выбор, а «Хочу в SCGO» поможет ускорить подключение.",
+                        "Автоматический вход и загрузка расписания, домашки и оценок для этой платформы ещё не реализованы. Не вводите здесь пароль: используйте только официальный сайт до появления интеграции в SCGO.",
+                        color = ScgoColors.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                    if (d.site.isNotBlank()) {
+                        GhostButton("Открыть официальный сайт", Modifier.fillMaxWidth()) { SupportLinks.openUrl(ctx, d.site) }
+                    } else {
+                        GradientButton("Запросить подключение", Modifier.fillMaxWidth()) { SupportLinks.report(ctx, SupportLinks.TAG_FIX) }
+                    }
+                } else if (experimental) {
+                    Text(
+                        "Экспериментальный дневник: вход пока в разработке. Его нельзя считать подключённым, пока SCGO не проверит загрузку данных.",
                         color = ScgoColors.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 12.dp),
                     )
                     GradientButton(if (wanted == d.id) "Выбран · подробности" else "Выбрать", Modifier.fillMaxWidth()) {
@@ -588,8 +598,8 @@ private fun ExperimentalDiaryContent(vm: ScgoViewModel, d: com.scgo.app.domain.D
             Text(d.name, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
             Text(d.desc, color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
             Text(
-                "Вы выбрали этот дневник. Вход в него пока не подключён: приложение не умеет входить и загружать расписание, домашку и оценки, поэтому пока пользуйтесь «Моим расписанием». " +
-                    "Чтобы ускорить подключение, нажмите «Хочу в SCGO» — тег #правка скопируется, вставьте его в чат и напишите регион и школу.",
+                "Для этой платформы пока нет проверенного способа входа и загрузки расписания, домашки и оценок. Не вводите пароль в сторонние формы; до появления интеграции используйте официальный сайт или «Моё расписание». " +
+                    "Можно отправить запрос на подключение в чат SCGO.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp),
             )
             if (d.site.isNotBlank()) {

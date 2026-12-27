@@ -118,10 +118,12 @@ private fun PhaseBlock(settings: AppSettings, snap: DaySnapshot, todayList: List
 
 @Composable
 private fun Header(today: LocalDate) {
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 7.dp)) {
+        Text("SCGO", color = ScgoColors.AccentPurple, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+        Gap(5.dp)
         Text(
             weekdayName(today).replaceFirstChar { it.uppercase() }, color = ScgoColors.TextPrimary,
-            fontSize = 26.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel,
+            fontSize = 32.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp,
         )
         Text(dateLong(today), color = ScgoColors.TextDim, fontSize = 14.sp)
     }
