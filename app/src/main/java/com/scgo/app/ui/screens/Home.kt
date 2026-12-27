@@ -67,8 +67,8 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
         val now by vm.now.collectAsStateWithLifecycle()
         // Порядок и набор блоков: стандартный или свой (Опции → режим разработчика → Свой интерфейс).
         val editing by vm.editing.collectAsStateWithLifecycle()
-        settings.visibleHomeBlocks().forEach { block ->
-          EditableBlock(vm, settings, block, editing) {
+        if (editing) EditBlocks(vm, settings)
+        else settings.visibleHomeBlocks().forEach { block ->
             when (block) {
                 "HEADER" -> Header(today)
                 "CHIMES" -> if (festive) ChimesCard(now)
@@ -76,7 +76,6 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
                 "DAY" -> if (snap.total > 0) DayCard(snap)
                 "EXTRAS" -> if (settings.source != Source.NONE) HomeExtras(vm, snap, today)
             }
-          }
         }
         Gap(8.dp)
     }
@@ -124,7 +123,7 @@ private fun Header(today: LocalDate) {
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Text(
             weekdayName(today).replaceFirstChar { it.uppercase() }, color = ScgoColors.TextPrimary,
-            fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp,
+            fontSize = 34.sp, fontFamily = ScgoFonts.pixel,
         )
         Text(dateLong(today), color = ScgoColors.TextDim, fontSize = 14.sp)
     }
@@ -145,7 +144,7 @@ private fun Hero(
 ) {
     GlassCard(Modifier.fillMaxWidth(), corner = ScgoLayout.corner + 4.dp, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Pill(status, ScgoColors.TextPrimary)
+            Text(status, color = ScgoColors.TextPrimary, fontSize = 14.sp)
             Box(Modifier.weight(1f))
             Text(range, color = ScgoColors.TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = Tnum)
         }
@@ -169,8 +168,6 @@ private fun Hero(
                 }
             }
         }
-        Gap(12.dp)
-        Text(footer, color = ScgoColors.TextSecondary, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
     }
 }
 
@@ -219,19 +216,13 @@ private fun FinishedCard(snap: DaySnapshot) {
 
 @Composable
 private fun DayCard(snap: DaySnapshot) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Прогресс дня")
-        GlassCard(Modifier.fillMaxWidth()) {
-            ProgressBar(snap.dayProgress)
-            Gap(16.dp)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Stat("Пройдено", "${snap.done}", Modifier.weight(1f))
-                Box(Modifier.width(1.dp).height(34.dp).background(ScgoColors.Divider))
-                Stat("Осталось", "${snap.remaining}", Modifier.weight(1f))
-                Box(Modifier.width(1.dp).height(34.dp).background(ScgoColors.Divider))
-                Stat("До конца дня", fmtSec(snap.secToDayEnd), Modifier.weight(1.7f))
-            }
+    GlassCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            Text("${snap.done} из ${snap.total}", Modifier.weight(1f), color = ScgoColors.TextPrimary, fontFamily = ScgoFonts.pixel, fontSize = 16.sp)
+            Text(fmtSec(snap.secToDayEnd), color = ScgoColors.TextSecondary, fontFamily = ScgoFonts.pixel, fontSize = 16.sp)
         }
+        Gap(12.dp)
+        ProgressBar(snap.dayProgress)
     }
 }
 

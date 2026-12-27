@@ -60,7 +60,7 @@ fun SettingsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Настройки", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
+        Text("Настройки", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.text)
 
         SectionTitle("Дневник и аккаунт")
         GlassCard(Modifier.fillMaxWidth()) {
@@ -345,7 +345,7 @@ private fun PickRow(number: String, title: String, desc: String, pill: String, a
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
-        if (!nested) Text(number, color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, modifier = Modifier.width(30.dp))
+        if (!nested) Text(number, color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.text, modifier = Modifier.width(30.dp))
         Column(Modifier.weight(1f).padding(end = 10.dp)) {
             Text(title, color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(desc, color = ScgoColors.TextDim, fontSize = 12.sp)

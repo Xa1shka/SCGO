@@ -186,7 +186,9 @@ fun Modifier.glass(
     bright: Boolean = false,
     sheen: Boolean = true,
     ticks: Boolean = false,
-): Modifier = this.clip(shape).background(if (bright) ScgoColors.Surface2 else ScgoColors.Surface)
+): Modifier = this.clip(shape)
+    .background(Brush.linearGradient(listOf(Color.White.copy(alpha = if (bright) 0.18f else 0.11f), Color.White.copy(alpha = 0.035f))))
+    .border(1.2.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.05f), Color(0xFF8F7BFF).copy(alpha = 0.45f))), shape)
 
 /** Глобальные размеры интерфейса, которые можно менять в «своём интерфейсе». */
 object ScgoLayout {
@@ -262,11 +264,11 @@ fun FitText(
 /** Главная кнопка: плоская белая таблетка с чёрным текстом. */
 @Composable
 fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
-    TintPill(text, modifier, Color(0xFF9B6CFF), ScgoColors.TextPrimary, enabled, onClick)
+    TintPill(text, modifier, Color(0xFF8F7BFF), ScgoColors.TextPrimary, enabled, onClick)
 
 @Composable
 fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = ScgoColors.TextPrimary, onClick: () -> Unit) =
-    TintPill(text, modifier, Color(0xFF4C8DFF), color, true, onClick)
+    TintPill(text, modifier, Color(0xFF5EEAD4), color, true, onClick)
 
 /** Кнопка-таблетка: тёмный перелив оттенка, тонкий контур и значок из трёх «уроков». */
 @Composable
@@ -282,13 +284,6 @@ private fun TintPill(text: String, modifier: Modifier, tint: Color, color: Color
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Canvas(Modifier.size(width = 14.dp, height = 12.dp)) {
-            val h = 2.dp.toPx()
-            listOf(1f, 0.65f, 0.85f).forEachIndexed { i, w ->
-                drawRoundRect(tint, Offset(0f, i * (size.height - h) / 2f), Size(size.width * w, h), CornerRadius(h, h))
-            }
-        }
-        Spacer(Modifier.width(10.dp))
         FitText(text, color = color, fontSize = 14.sp, minSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, wrap = true)
     }
 }

@@ -29,8 +29,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.remember
 import com.scgo.app.domain.UiLayout
 import com.scgo.app.ui.screens.EditBar
-import com.scgo.app.ui.screens.EditMenu
-import com.scgo.app.ui.screens.moved
+import com.scgo.app.ui.screens.DragList
 import com.scgo.app.ui.screens.shown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -128,11 +127,12 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
     }
 
     Box(Modifier.fillMaxSize().background(ScgoColors.Bg0)) {
+        com.scgo.app.ui.theme.Aurora()
         val s = settings
         androidx.compose.runtime.SideEffect {
             if (s != null) {
                 ScgoColors.accent = Color(s.accent)
-                com.scgo.app.ui.theme.ScgoLayout.corner = (if (s.customUi) s.cardCorner else com.scgo.app.domain.UiLayout.DEFAULT_CORNER).dp
+                com.scgo.app.ui.theme.ScgoLayout.corner = 32.dp
                 com.scgo.app.ui.theme.SubjectColors.overrides = s.subjectColors
             }
         }
@@ -219,7 +219,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                             if (editing) EditBar(vm, s) else if (Tab.entries[curTab] != Tab.HOME) NowBar(vm) { tab = Tab.HOME.ordinal }
                             BottomBar(
                                 visibleTabs, curTab, editing,
-                                onMove = { k, d -> vm.setTabLayout(moved(s.tabLayout, UiLayout.tabKeys, k, d, UiLayout.lockedTabs)) },
+                                onOrder = { keys -> vm.setTabLayout(keys + s.tabLayout.filter { it.startsWith("!") }) },
                                 onHide = { k -> vm.setTabLayout(shown(s.tabLayout, UiLayout.tabKeys, k, false, UiLayout.lockedTabs)) },
                             ) { tab = it }
                         }
@@ -254,47 +254,35 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
     }
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun BottomBar(
     tabs: List<Tab>, selectedOrdinal: Int, editing: Boolean,
-    onMove: (String, Int) -> Unit, onHide: (String) -> Unit, onSelect: (Int) -> Unit,
+    onOrder: (List<String>) -> Unit, onHide: (String) -> Unit, onSelect: (Int) -> Unit,
 ) {
     val selected = tabs.indexOfFirst { it.ordinal == selectedOrdinal }.coerceAtLeast(0)
-    BoxWithConstraints(Modifier.fillMaxWidth().background(ScgoColors.Bg1)) {
-        val itemW = maxWidth / tabs.size
-        val x by animateDpAsState(itemW * selected, tween(320, easing = ScgoEasing), label = "tabx")
-        Box(Modifier.fillMaxWidth().height(64.dp)) {
-            Box(Modifier.offset(x = x).width(itemW), contentAlignment = Alignment.TopCenter) {
-                Box(Modifier.width(22.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
-            }
-            Row(Modifier.fillMaxSize()) {
-                tabs.forEachIndexed { i, t ->
-                    val sel = i == selected
-                    val tint by animateColorAsState(if (sel) Color.White else ScgoColors.TextDim, tween(260), label = "tint")
-                    val sc by animateFloatAsState(if (sel) 1.12f else 1f, spring(dampingRatio = 0.7f, stiffness = 450f), label = "sc")
-                    var menu by remember(t) { mutableStateOf(false) }
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight().then(
-                            if (editing) Modifier.combinedClickable(onClick = { onSelect(t.ordinal) }, onLongClick = { menu = true })
-                            else Modifier.springClickable { onSelect(t.ordinal) }
-                        ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        EditMenu(
-                            menu, "Левее", "Правее", removable = t.name !in UiLayout.lockedTabs,
-                            onDismiss = { menu = false }, onMove = { onMove(t.name, it) }, onHide = { onHide(t.name) },
-                        )
-                        Icon(
-                            t.icon, contentDescription = t.title, tint = tint,
-                            modifier = Modifier.size(22.dp).graphicsLayer { scaleX = sc; scaleY = sc },
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        FitText(
-                            t.title, color = tint, fontSize = 10.sp, minSize = 6.sp, wrap = false,
-                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                        )
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+        val itemW = (maxWidth - 12.dp) / tabs.size
+        val x by animateDpAsState(itemW * selected, spring(dampingRatio = 0.65f, stiffness = 300f), label = "tabx")
+        Box(Modifier.fillMaxWidth().glass(RoundedCornerShape(50)).padding(6.dp)) {
+            if (editing) DragList(
+                keys = tabs.map { it.name }, horizontal = true, step = itemW, locked = UiLayout.lockedTabs,
+                onCommit = onOrder, onDelete = onHide,
+            ) { k ->
+                val t = Tab.valueOf(k)
+                Box(Modifier.width(itemW).height(52.dp), contentAlignment = Alignment.Center) {
+                    Icon(t.icon, t.title, tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+            } else {
+                Box(Modifier.offset(x = x).width(itemW).height(52.dp).glass(RoundedCornerShape(50), bright = true))
+                Row(Modifier.fillMaxWidth().height(52.dp)) {
+                    tabs.forEachIndexed { i, t ->
+                        val sc by animateFloatAsState(if (i == selected) 1.2f else 1f, spring(dampingRatio = 0.4f), label = "sc")
+                        Box(Modifier.weight(1f).fillMaxHeight().springClickable { onSelect(t.ordinal) }, contentAlignment = Alignment.Center) {
+                            Icon(
+                                t.icon, t.title, tint = if (i == selected) Color.White else ScgoColors.TextDim,
+                                modifier = Modifier.size(22.dp).graphicsLayer { scaleX = sc; scaleY = sc },
+                            )
+                        }
                     }
                 }
             }
@@ -311,7 +299,7 @@ private fun NowBar(vm: ScgoViewModel, onClick: () -> Unit) {
         is com.scgo.app.domain.DayPhase.Break -> Triple("Перемена, далее ${p.next.subject}", p.secLeft, p.progress)
         else -> return
     }
-    Column(Modifier.fillMaxWidth().background(ScgoColors.Bg1).clickable(onClick = onClick)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).glass(RoundedCornerShape(24.dp)).clickable(onClick = onClick)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
             Text(title, Modifier.weight(1f), color = ScgoColors.TextPrimary, fontSize = 14.sp, maxLines = 1)
             Text(com.scgo.app.domain.fmtSec(left), color = ScgoColors.TextSecondary, fontSize = 14.sp)

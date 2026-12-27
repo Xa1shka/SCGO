@@ -135,7 +135,7 @@ private fun TimeBlock(value: Long, label: String, modifier: Modifier = Modifier)
             },
             label = "digit",
         ) { v ->
-            Text("%02d".format(v), color = ScgoColors.TextPrimary, fontSize = 26.sp, fontFamily = ScgoFonts.pixel)
+            Text("%02d".format(v), color = ScgoColors.TextPrimary, fontSize = 26.sp, fontFamily = ScgoFonts.text)
         }
         Text(label, color = ScgoColors.TextDim, fontSize = 11.sp)
     }
@@ -165,7 +165,7 @@ fun ChimesCard(now: LocalDateTime, modifier: Modifier = Modifier) {
         AnimatedVisibility(total <= 60) {
             Text(
                 if (total <= 10) "$total" else "Последняя минута года!",
-                color = ScgoColors.TextPrimary, fontFamily = ScgoFonts.pixel,
+                color = ScgoColors.TextPrimary, fontFamily = ScgoFonts.text,
                 fontSize = if (total <= 10) 40.sp else 15.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )

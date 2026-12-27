@@ -19,7 +19,7 @@ object ScgoColors {
     val Surface2 = Color(0xFF19191C)
     val Selected = Color(0xFF242428)
     val Divider = Color(0xFF1F1F22)
-    val Violet = Color(0xFF8A8A92)
+    val Violet = Color(0xFF8F7BFF)
     val Blue = Color(0xFF3E3E44)
     /** Раньше настраивался; теперь акцент всегда белый. Поле оставлено для совместимости. */
     var accent by mutableStateOf(Color.White)

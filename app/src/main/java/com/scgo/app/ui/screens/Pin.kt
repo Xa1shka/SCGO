@@ -79,7 +79,7 @@ fun PinPad(
         if (n.length == PIN_LEN) { code = ""; onComplete(n) } else code = n
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, color = ScgoColors.TextPrimary, fontSize = 22.sp, fontFamily = ScgoFonts.pixel, textAlign = TextAlign.Center)
+        Text(title, color = ScgoColors.TextPrimary, fontSize = 22.sp, fontFamily = ScgoFonts.text, textAlign = TextAlign.Center)
         Gap(6.dp)
         Text(hint, color = ScgoColors.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center)
         Gap(26.dp)
@@ -113,7 +113,7 @@ fun PinPad(
                         ) {
                             Text(
                                 if (k == "<") "⌫" else k, color = ScgoColors.TextPrimary,
-                                fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.pixel,
+                                fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.text,
                             )
                         }
                     }
@@ -270,7 +270,7 @@ private fun BiometricOffer(kind: BiometricGate.Kind, error: String?, onEnable: (
             Gap(20.dp)
             Text(
                 BiometricUi.title(kind) + "?", color = ScgoColors.TextPrimary, fontSize = 22.sp,
-                fontFamily = ScgoFonts.pixel, textAlign = TextAlign.Center,
+                fontFamily = ScgoFonts.text, textAlign = TextAlign.Center,
             )
             Gap(8.dp)
             Text(BiometricUi.offerText(kind), color = ScgoColors.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center)

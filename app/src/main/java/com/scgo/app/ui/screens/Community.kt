@@ -75,7 +75,7 @@ fun TelegramDialog(onJoin: () -> Unit, onLater: () -> Unit) {
         ) {
             TelegramIcon(72.dp, Modifier.scale(pulse))
             Gap(14.dp)
-            Text("Наш Telegram-канал", color = ScgoColors.TextPrimary, fontSize = 20.sp, fontFamily = ScgoFonts.pixel, textAlign = TextAlign.Center)
+            Text("Наш Telegram-канал", color = ScgoColors.TextPrimary, fontSize = 20.sp, fontFamily = ScgoFonts.text, textAlign = TextAlign.Center)
             Gap(8.dp)
             Text(
                 "Новости SCGO, обновления и общение с командой. В чате можно сообщать об ошибках и предлагать улучшения — " +
@@ -117,7 +117,7 @@ fun CommunitySection() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("#баг", "#правка").forEach { tag ->
                 Text(
-                    "$tag  ⧉", color = ScgoColors.TextPrimary, fontSize = 13.sp, fontFamily = ScgoFonts.pixel,
+                    "$tag  ⧉", color = ScgoColors.TextPrimary, fontSize = 13.sp, fontFamily = ScgoFonts.text,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(ScgoColors.Surface2)
                         .clickable(shape = RoundedCornerShape(50)) { SupportLinks.copyTag(ctx, tag) }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
