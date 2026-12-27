@@ -265,7 +265,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
 @Composable
 private fun BottomBar(
     tabs: List<Tab>, selectedOrdinal: Int, editing: Boolean,
-    onOrder: (List<String>) -> Unit, onHide: (String) -> Unit, onSelect: (Int) -> Unit, onPick: (Int) -> Unit = onSelect,
+    onOrder: (List<String>) -> Unit, onHide: (String) -> Unit, onPick: (Int) -> Unit, onSelect: (Int) -> Unit,
 ) {
     val selected = tabs.indexOfFirst { it.ordinal == selectedOrdinal }.coerceAtLeast(0)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
