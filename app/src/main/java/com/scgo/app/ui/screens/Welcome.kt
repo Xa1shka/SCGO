@@ -1,6 +1,5 @@
 package com.scgo.app.ui.screens
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,14 +14,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material3.Icon
+import com.scgo.app.ui.theme.glass
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.scgo.app.R
 import com.scgo.app.ui.theme.Gap
 import com.scgo.app.ui.theme.GlassCard
 import com.scgo.app.ui.theme.ScgoColors
@@ -34,14 +34,21 @@ fun WelcomeScreen(language: com.scgo.app.domain.AppLanguage, onLanguage: (com.sc
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Gap(20.dp)
-        Image(
-            painterResource(R.drawable.scgo_logo), "SCGO",
-            Modifier.size(150.dp),
-        )
-        Gap(10.dp)
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(116.dp).glass(RoundedCornerShape(34.dp), strength = 1.05f),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.CalendarMonth,
+                contentDescription = null,
+                tint = ScgoColors.TextPrimary,
+                modifier = Modifier.size(62.dp),
+            )
+        }
+        Gap(15.dp)
         Text(
-            "РАСПИСАНИЕ · ЗВОНКИ · ПЕРЕМЕНЫ",
-            color = ScgoColors.TextDim, fontSize = 10.sp, letterSpacing = 2.6.sp,
+            "ТВОЙ УЧЕБНЫЙ РИТМ",
+            color = ScgoColors.TextDim, fontSize = 10.sp, letterSpacing = 2.2.sp,
             fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, textAlign = TextAlign.Center,
         )
         Gap(26.dp)

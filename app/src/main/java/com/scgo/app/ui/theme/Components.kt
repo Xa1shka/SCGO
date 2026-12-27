@@ -80,10 +80,16 @@ import kotlinx.coroutines.delay
 /** Единая мягкая кривая: быстрый старт и очень плавная остановка. */
 val ScgoEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
-/** Фон приложения: просто ровный тёмный цвет. Параметр variant оставлен для совместимости. */
+/** Монохромный фон с едва заметным светом, чтобы стеклянные поверхности читались объёмнее. */
 @Composable
 fun GalaxyBackground(modifier: Modifier = Modifier, variant: Int = 0) {
-    Box(modifier.fillMaxSize().background(ScgoColors.Bg0))
+    Box(
+        modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                listOf(Color(0xFF141414), ScgoColors.Bg0, Color.Black),
+            ),
+        ),
+    )
 }
 
 /**
@@ -175,15 +181,59 @@ fun Modifier.pressFx(
 fun Modifier.clickable(enabled: Boolean = true, shape: Shape? = null, onClick: () -> Unit): Modifier =
     pressFx(enabled = enabled, shape = shape ?: RoundedCornerShape(12.dp), blurRadius = 3.dp, pressedScale = 0.97f, onClick = onClick)
 
-/** Тёмная поверхность с едва заметным холодным оттенком. */
+/** Полупрозрачное жидкое стекло: дымчатая заливка, тонкий световой край и верхний блик. */
 @Composable
 fun Modifier.glass(
-    shape: Shape = RoundedCornerShape(22.dp),
+    shape: Shape = RoundedCornerShape(26.dp),
     strength: Float = 1f,
     bright: Boolean = false,
     sheen: Boolean = true,
     ticks: Boolean = false,
-): Modifier = this.clip(shape).background(if (bright) ScgoColors.Surface2 else ScgoColors.Surface)
+): Modifier {
+    val alpha = (LocalGlassAlpha.current * strength).coerceIn(0.25f, 1f)
+    val base = if (bright) Color.White.copy(alpha = 0.12f * alpha) else Color(0xFF202020).copy(alpha = 0.62f * alpha)
+    val fill = Brush.linearGradient(
+        listOf(
+            Color.White.copy(alpha = (if (bright) 0.15f else 0.095f) * alpha),
+            Color.White.copy(alpha = 0.012f * alpha),
+            Color.White.copy(alpha = 0.058f * alpha),
+        ),
+    )
+    val edge = Brush.linearGradient(
+        listOf(Color.White.copy(alpha = 0.46f * alpha), Color.White.copy(alpha = 0.07f * alpha), Color.White.copy(alpha = 0.24f * alpha)),
+    )
+    return this
+        .clip(shape)
+        .background(base, shape)
+        .background(fill, shape)
+        .drawWithContent {
+            // Световой рефлекс внутри поверхности создаёт ощущение толщины стекла.
+            drawRect(
+                Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.085f * alpha), Color.Transparent),
+                    center = Offset(size.width * 0.16f, size.height * 0.08f),
+                    radius = maxOf(size.width, size.height) * 0.9f,
+                ),
+            )
+            drawContent()
+            if (sheen) {
+                val inset = 18.dp.toPx()
+                drawLine(
+                    Color.White.copy(alpha = 0.17f * alpha),
+                    Offset(inset, 1.dp.toPx()),
+                    Offset((size.width - inset).coerceAtLeast(inset), 1.dp.toPx()),
+                    strokeWidth = 0.9.dp.toPx(),
+                )
+                drawLine(
+                    Color.White.copy(alpha = 0.045f * alpha),
+                    Offset(inset * 1.7f, size.height - 1.dp.toPx()),
+                    Offset((size.width - inset * 1.7f).coerceAtLeast(inset), size.height - 1.dp.toPx()),
+                    strokeWidth = 0.7.dp.toPx(),
+                )
+            }
+        }
+        .border(0.9.dp, edge, shape)
+}
 
 /** Глобальные размеры интерфейса, которые можно менять в «своём интерфейсе». */
 object ScgoLayout {
@@ -218,10 +268,7 @@ fun GlassCard(
             translationY = (1f - p) * 22f
         }
     if (onClick != null) m = m.pressFx(shape = shape, blurRadius = 3.dp, pressedScale = 0.98f, onClick = onClick)
-    val edge = Brush.linearGradient(
-        listOf(ScgoColors.AccentPurple.copy(alpha = 0.26f), Color.White.copy(alpha = 0.035f), ScgoColors.AccentBlue.copy(alpha = 0.22f)),
-    )
-    Column(m.glass(shape, bright = highlight != null).border(0.8.dp, edge, shape).padding(contentPadding), content = content)
+    Column(m.glass(shape, strength = 1f, bright = highlight != null).padding(contentPadding), content = content)
 }
 
 /**
@@ -263,16 +310,14 @@ fun FitText(
 @Composable
 fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
-    val edge = Brush.linearGradient(listOf(ScgoColors.AccentPurple, ScgoColors.AccentBlue))
-    val fill = Brush.linearGradient(
-        listOf(ScgoColors.AccentPurple.copy(alpha = 0.23f), ScgoColors.AccentBlue.copy(alpha = 0.17f)),
-    )
+    val edge = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.52f)))
+    val fill = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.055f), Color.White.copy(alpha = 0.11f)))
     Box(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
             .pressFx(enabled = enabled, shape = shape, onClick = onClick)
             .background(fill, shape)
-            .border(1.2.dp, edge, shape)
+            .border(1.dp, edge, shape)
             .padding(horizontal = 24.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -284,13 +329,11 @@ fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean
 @Composable
 fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = ScgoColors.TextPrimary, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
-    val fill = Brush.linearGradient(
-        listOf(Color.White.copy(alpha = 0.045f), ScgoColors.AccentPurple.copy(alpha = 0.045f), ScgoColors.AccentBlue.copy(alpha = 0.035f)),
-    )
+    val fill = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.095f), Color.White.copy(alpha = 0.025f), Color.White.copy(alpha = 0.06f)))
     Box(
         modifier.pressFx(shape = shape, onClick = onClick)
             .background(fill, shape)
-            .border(0.9.dp, Brush.linearGradient(listOf(ScgoColors.AccentPurple.copy(alpha = 0.72f), ScgoColors.AccentBlue.copy(alpha = 0.72f))), shape)
+            .border(0.9.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.10f))), shape)
             .padding(horizontal = 22.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center,
     ) { FitText(text, color = color, fontSize = 14.sp, minSize = 10.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel, wrap = true) }
@@ -354,8 +397,7 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(50)
     FitText(
         text, color = color, fontSize = 12.sp, minSize = 9.sp, fontFamily = ScgoFonts.pixel, wrap = true, maxLines = 2,
-        modifier = modifier.clip(shape).background(Color(0xFF111017), shape)
-            .border(0.8.dp, Brush.linearGradient(listOf(ScgoColors.AccentPurple.copy(alpha = 0.78f), ScgoColors.AccentBlue.copy(alpha = 0.72f))), shape)
+        modifier = modifier.glass(shape, strength = 0.72f, sheen = true)
             .padding(horizontal = 11.dp, vertical = 5.dp),
     )
 }

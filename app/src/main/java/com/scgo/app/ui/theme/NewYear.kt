@@ -85,14 +85,14 @@ private fun daysWord(n: Long): String {
 fun NewYearCard(now: LocalDateTime, modifier: Modifier = Modifier) {
     GlassCard(modifier.fillMaxWidth(), corner = 24.dp) {
         if (now.month == Month.JANUARY) {
-            Text("🎄 С Новым ${now.year} годом!", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.pixel)
+            Text("С Новым ${now.year} годом!", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.pixel)
             Gap(4.dp)
             Text("Лёгкой учёбы и долгих каникул.", color = ScgoColors.TextDim, fontSize = 14.sp)
         } else {
             val target = LocalDateTime.of(now.year + 1, 1, 1, 0, 0)
             val total = Duration.between(now, target).seconds.coerceAtLeast(0)
             val days = total / 86400
-            Text("🎄 До Нового ${now.year + 1} года", color = ScgoColors.TextDim, fontSize = 13.sp)
+            Text("До Нового ${now.year + 1} года", color = ScgoColors.TextDim, fontSize = 13.sp)
             Gap(4.dp)
             Text(
                 "$days ${daysWord(days)}  ${fmtSec((total % 86400).toInt())}",

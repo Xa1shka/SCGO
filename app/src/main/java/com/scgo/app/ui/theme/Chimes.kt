@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -56,12 +57,9 @@ import kotlin.math.sin
 
 private val ROMAN = listOf("XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI")
 
-/**
- * Куранты: циферблат с римскими цифрами, ходом реальных часов и «тикающей» секундной стрелкой
- * (с лёгкой пружиной, как у механизма), плюс мягкая пульсация.
- */
+/** Детализированный циферблат курантов: металлический обод, метки минут, римские цифры и три стрелки. */
 @Composable
-fun ChimesClock(now: LocalDateTime, modifier: Modifier = Modifier, diameter: Dp = 190.dp) {
+fun ChimesClock(now: LocalDateTime, modifier: Modifier = Modifier, diameter: Dp = 214.dp) {
     val sec = now.second
     var acc by remember { mutableFloatStateOf(sec.toFloat()) }
     var lastSec by remember { mutableIntStateOf(sec) }
@@ -69,54 +67,90 @@ fun ChimesClock(now: LocalDateTime, modifier: Modifier = Modifier, diameter: Dp 
         acc += ((sec - lastSec + 60) % 60).toFloat()
         lastSec = sec
     }
-    val secAngle by animateFloatAsState(acc * 6f, spring(dampingRatio = 0.4f, stiffness = 320f), label = "sec-hand")
+    val secAngle by animateFloatAsState(acc * 6f, spring(dampingRatio = 0.62f, stiffness = 250f), label = "chimes-second")
     val minAngle = (now.minute + sec / 60f) * 6f
     val hourAngle = ((now.hour % 12) + now.minute / 60f) * 30f
-
-    val pulse by rememberInfiniteTransition(label = "chimes-pulse").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "pulse",
-    )
     val paint = remember {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
+            color = android.graphics.Color.rgb(236, 236, 236)
             textAlign = android.graphics.Paint.Align.CENTER
-            typeface = android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD)
+            typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
         }
     }
 
     Canvas(modifier.size(diameter)) {
         val c = center
         val r = size.minDimension / 2f
-        fun pt(deg: Float, len: Float) = Offset(
-            c.x + cos(Math.toRadians(deg - 90.0).toFloat()) * len,
-            c.y + sin(Math.toRadians(deg - 90.0).toFloat()) * len,
+        fun pt(deg: Float, len: Float): Offset {
+            val a = Math.toRadians(deg - 90.0)
+            return Offset(c.x + cos(a).toFloat() * len, c.y + sin(a).toFloat() * len)
+        }
+        fun shifted(p: Offset, x: Float, y: Float) = Offset(p.x + x, p.y + y)
+
+        // Внешний корпус и световой фасет обода.
+        drawCircle(Color.Black.copy(alpha = 0.9f), r * 0.99f, shifted(c, 0f, 2.dp.toPx()))
+        drawCircle(
+            Brush.radialGradient(
+                colors = listOf(Color(0xFF3A3A3A), Color(0xFF171717), Color(0xFF070707)),
+                center = c,
+                radius = r * 1.02f,
+            ), r * 0.985f, c,
         )
-        // расходящееся кольцо
-        drawCircle(Color.White.copy(alpha = (1f - pulse) * 0.22f), r * (0.93f + 0.07f * pulse), c, style = Stroke(1.5.dp.toPx()))
-        // циферблат
-        drawCircle(ScgoColors.Surface2, r * 0.92f, c)
-        drawCircle(Color.White.copy(alpha = 0.9f), r * 0.92f, c, style = Stroke(2.dp.toPx()))
+        drawCircle(Color.White.copy(alpha = 0.48f), r * 0.965f, c, style = Stroke(1.35.dp.toPx()))
+        drawCircle(Color.Black.copy(alpha = 0.9f), r * 0.925f, c, style = Stroke(1.1.dp.toPx()))
+
+        // Стеклянный циферблат с внутренним ободом.
+        drawCircle(
+            Brush.radialGradient(
+                colors = listOf(Color(0xFF242424), Color(0xFF111111), Color(0xFF0A0A0A)),
+                center = Offset(c.x - r * 0.22f, c.y - r * 0.30f),
+                radius = r * 1.35f,
+            ), r * 0.91f, c,
+        )
+        drawCircle(Color.White.copy(alpha = 0.20f), r * 0.895f, c, style = Stroke(0.9.dp.toPx()))
+        drawCircle(Color.White.copy(alpha = 0.11f), r * 0.69f, c, style = Stroke(0.8.dp.toPx()))
+
+        // 60 минутных делений, основные метки чуть длиннее и ярче.
         for (i in 0 until 60) {
             val major = i % 5 == 0
+            val start = if (major) r * 0.855f else r * 0.865f
+            val end = if (major) r * 0.765f else r * 0.825f
             drawLine(
-                Color.White.copy(alpha = if (major) 0.9f else 0.35f),
-                pt(i * 6f, r * 0.87f), pt(i * 6f, r * if (major) 0.79f else 0.83f),
-                strokeWidth = (if (major) 2f else 1f).dp.toPx(), cap = StrokeCap.Round,
+                Color.White.copy(alpha = if (major) 0.82f else 0.30f),
+                pt(i * 6f, start), pt(i * 6f, end),
+                strokeWidth = (if (major) 1.8f else 0.85f).dp.toPx(), cap = StrokeCap.Round,
             )
         }
-        paint.textSize = r * 0.14f
+
+        // Четыре едва заметных крепёжных точки корпуса.
+        for (a in listOf(45f, 135f, 225f, 315f)) {
+            val p = pt(a, r * 0.935f)
+            drawCircle(Color.Black.copy(alpha = 0.7f), r * 0.022f, shifted(p, 0f, 0.6.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.48f), r * 0.012f, p)
+        }
+
+        paint.textSize = r * 0.135f
         drawIntoCanvas { cv ->
-            ROMAN.forEachIndexed { i, t ->
-                val p = pt(i * 30f, r * 0.64f)
-                cv.nativeCanvas.drawText(t, p.x, p.y + paint.textSize * 0.35f, paint)
+            ROMAN.forEachIndexed { i, roman ->
+                val p = pt(i * 30f, r * 0.625f)
+                paint.alpha = 230
+                cv.nativeCanvas.drawText(roman, p.x, p.y + paint.textSize * 0.34f, paint)
             }
         }
-        // стрелки
-        drawLine(Color.White, pt(hourAngle + 180f, r * 0.08f), pt(hourAngle, r * 0.42f), 5.dp.toPx(), StrokeCap.Round)
-        drawLine(Color.White, pt(minAngle + 180f, r * 0.1f), pt(minAngle, r * 0.62f), 3.5.dp.toPx(), StrokeCap.Round)
-        drawLine(ScgoColors.TextSecondary, pt(secAngle + 180f, r * 0.18f), pt(secAngle, r * 0.74f), 1.5.dp.toPx(), StrokeCap.Round)
-        drawCircle(Color.White, r * 0.045f, c)
-        drawCircle(ScgoColors.Surface2, r * 0.02f, c)
+
+        // Стрелки с тонкой тенью, чтобы они ощущались металлическими, а не плоскими линиями.
+        drawLine(Color.Black.copy(alpha = 0.7f), shifted(pt(hourAngle + 180f, r * 0.08f), 1.dp.toPx(), 1.dp.toPx()), shifted(pt(hourAngle, r * 0.39f), 1.dp.toPx(), 1.dp.toPx()), 6.dp.toPx(), StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.96f), pt(hourAngle + 180f, r * 0.08f), pt(hourAngle, r * 0.39f), 5.dp.toPx(), StrokeCap.Round)
+        drawLine(Color.Black.copy(alpha = 0.65f), shifted(pt(minAngle + 180f, r * 0.10f), 1.dp.toPx(), 1.dp.toPx()), shifted(pt(minAngle, r * 0.60f), 1.dp.toPx(), 1.dp.toPx()), 4.dp.toPx(), StrokeCap.Round)
+        drawLine(Color(0xFFE7E7E7), pt(minAngle + 180f, r * 0.10f), pt(minAngle, r * 0.60f), 3.dp.toPx(), StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.78f), pt(secAngle + 180f, r * 0.18f), pt(secAngle, r * 0.755f), 1.15.dp.toPx(), StrokeCap.Round)
+        drawCircle(Color.White.copy(alpha = 0.9f), r * 0.034f, pt(secAngle + 180f, r * 0.18f))
+
+        // Центральная ось с несколькими металлическими слоями.
+        drawCircle(Color.Black, r * 0.075f, shifted(c, 0f, 1.dp.toPx()))
+        drawCircle(Color(0xFFBDBDBD), r * 0.061f, c)
+        drawCircle(Color(0xFF242424), r * 0.028f, c)
+        drawCircle(Color.White.copy(alpha = 0.8f), r * 0.012f, c)
     }
 }
 
@@ -124,7 +158,7 @@ fun ChimesClock(now: LocalDateTime, modifier: Modifier = Modifier, diameter: Dp 
 @Composable
 private fun TimeBlock(value: Long, label: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(ScgoColors.Surface2).padding(vertical = 10.dp),
+        modifier.glass(RoundedCornerShape(19.dp), strength = 0.82f).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AnimatedContent(
@@ -148,13 +182,13 @@ fun ChimesCard(now: LocalDateTime, modifier: Modifier = Modifier) {
     val target = LocalDateTime.of(now.year + 1, 1, 1, 0, 0)
     val total = Duration.between(now, target).seconds.coerceAtLeast(0)
     val days = total / 86400
-    GlassCard(modifier.fillMaxWidth().animateContentSize(), corner = 28.dp) {
+    GlassCard(modifier.fillMaxWidth().animateContentSize(), corner = 32.dp, contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp)) {
         Text(
-            "До Нового ${now.year + 1} года", color = ScgoColors.TextSecondary, fontSize = 14.sp,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            "КУРАНТЫ · ДО НОВОГО ${now.year + 1} ГОДА", color = ScgoColors.TextSecondary, fontSize = 11.sp,
+            letterSpacing = 1.2.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
-        Gap(12.dp)
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ChimesClock(now) }
+        Gap(14.dp)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ChimesClock(now, diameter = 224.dp) }
         Gap(14.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TimeBlock(days, Vacations.plural(days, "день", "дня", "дней"), Modifier.weight(1f))

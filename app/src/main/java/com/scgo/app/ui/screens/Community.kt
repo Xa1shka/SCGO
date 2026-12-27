@@ -50,7 +50,7 @@ import com.scgo.app.ui.theme.clickable
 fun TelegramIcon(size: Dp = 40.dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(size)) {
         val w = this.size.width
-        drawCircle(Color(0xFF29A9EB), w / 2f)
+        drawCircle(Color.White, w / 2f)
         fun p(x: Float, y: Float) = Offset(x * w, y * w)
         val plane = Path().apply {
             moveTo(p(.78f, .27f).x, p(.78f, .27f).y)
@@ -58,7 +58,7 @@ fun TelegramIcon(size: Dp = 40.dp, modifier: Modifier = Modifier) {
             close()
         }
         drawPath(plane, Color.White)
-        drawLine(Color(0xFF29A9EB), p(.38f, .57f), p(.66f, .37f), strokeWidth = w * 0.025f)
+        drawLine(Color.White, p(.38f, .57f), p(.66f, .37f), strokeWidth = w * 0.025f)
     }
 }
 

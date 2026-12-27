@@ -16,11 +16,13 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import com.scgo.app.ui.theme.glass
 import com.scgo.app.ui.theme.springClickable
 import androidx.compose.foundation.background
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.text.style.TextAlign
 import com.scgo.app.ui.theme.FitText
+import com.scgo.app.ui.theme.Gap
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,13 +45,17 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scgo.app.domain.visibleTabKeys
+import com.scgo.app.domain.UiLayout
 import com.scgo.app.ui.screens.BellsScreen
 import com.scgo.app.ui.screens.ConnectScreen
 import com.scgo.app.ui.screens.CustomSetupScreen
@@ -120,7 +128,15 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
 
-    Box(Modifier.fillMaxSize().background(ScgoColors.Bg0)) {
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.radialGradient(
+                colors = listOf(Color(0xFF252525).copy(alpha = 0.42f), Color(0xFF101010), ScgoColors.Bg0),
+                center = Offset(0f, 0f),
+                radius = 1450f,
+            ),
+        ),
+    ) {
         val s = settings
         androidx.compose.runtime.SideEffect {
             if (s != null) {
@@ -206,7 +222,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                   }
                                 }
                             }
-                            BottomBar(visibleTabs, curTab) { tab = it }
+                            BottomBar(visibleTabs, curTab, s, vm) { tab = it }
                         }
                         Screen.CONNECT_NS -> ConnectScreen(vm, initialPage = 1) { overlay = null }
                         Screen.CONNECT_MOSH -> ConnectScreen(vm, initialPage = 0) { overlay = null }
@@ -239,47 +255,127 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun BottomBar(tabs: List<Tab>, selectedOrdinal: Int, onSelect: (Int) -> Unit) {
+private fun BottomBar(
+    tabs: List<Tab>,
+    selectedOrdinal: Int,
+    settings: com.scgo.app.domain.AppSettings,
+    vm: ScgoViewModel,
+    onSelect: (Int) -> Unit,
+) {
+    var editingTab by rememberSaveable { mutableStateOf("") }
+    var showRestore by rememberSaveable { mutableStateOf(false) }
+    val tabItems = UiLayout.resolve(settings.tabLayout, UiLayout.tabKeys, UiLayout.lockedTabs)
+    val homeItems = UiLayout.resolve(settings.homeLayout, UiLayout.homeKeys)
     val selected = tabs.indexOfFirst { it.ordinal == selectedOrdinal }.coerceAtLeast(0)
-    val shape = RoundedCornerShape(36.dp)
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
-        val itemW = maxWidth / tabs.size
-        val target = itemW * selected
-        val x by animateDpAsState(target, tween(320, easing = ScgoEasing), label = "tabx")
-        // Чем дальше индикатор от цели, тем сильнее он «смазывается» и вытягивается в движении.
-        val travel = (abs((target - x).value) / itemW.value).coerceIn(0f, 2f)
-        // Все вкладки одной высоты и с одним кеглем подписи: ничего не «прыгает» и не переносится.
-        Box(Modifier.fillMaxWidth().height(64.dp).clip(shape).background(ScgoColors.Bg1).border(0.8.dp, ScgoColors.Divider, shape)) {
-            Box(
-                Modifier.offset(x = x).width(itemW).fillMaxHeight().padding(horizontal = 3.dp, vertical = 5.dp)
-                    .graphicsLayer { scaleX = 1f + travel * 0.12f }
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(Brush.linearGradient(listOf(ScgoColors.AccentPurple.copy(alpha = 0.18f), ScgoColors.AccentBlue.copy(alpha = 0.13f))))
-                    .border(0.9.dp, Brush.linearGradient(listOf(ScgoColors.AccentPurple.copy(alpha = 0.68f), ScgoColors.AccentBlue.copy(alpha = 0.68f))), RoundedCornerShape(30.dp))
-            )
-            Row(Modifier.fillMaxSize()) {
-                tabs.forEachIndexed { i, t ->
-                    val sel = i == selected
-                    val tint by animateColorAsState(if (sel) ScgoColors.AccentBlue else ScgoColors.TextDim, tween(260), label = "tint")
-                    val sc by animateFloatAsState(if (sel) 1.12f else 1f, spring(dampingRatio = 0.7f, stiffness = 450f), label = "sc")
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight().springClickable { onSelect(t.ordinal) },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            t.icon, contentDescription = t.title, tint = tint,
-                            modifier = Modifier.size(22.dp).graphicsLayer { scaleX = sc; scaleY = sc },
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        FitText(
-                            t.title, color = tint, fontSize = 10.sp, minSize = 6.sp, wrap = false,
-                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                        )
+    val shape = RoundedCornerShape(34.dp)
+
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        BoxWithConstraints(
+            Modifier.weight(1f).height(64.dp).clip(shape).glass(shape, strength = 0.96f)
+        ) {
+            val itemW = maxWidth / tabs.size
+            val target = itemW * selected
+            val x by animateDpAsState(target, tween(320, easing = ScgoEasing), label = "tabx")
+            val travel = (abs((target - x).value) / itemW.value.coerceAtLeast(1f)).coerceIn(0f, 2f)
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier.offset(x = x).width(itemW).fillMaxHeight().padding(horizontal = 3.dp, vertical = 5.dp)
+                        .graphicsLayer { scaleX = 1f + travel * 0.08f }
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Color.White.copy(alpha = 0.11f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(28.dp)),
+                )
+                Row(Modifier.fillMaxSize()) {
+                    tabs.forEachIndexed { i, t ->
+                        val sel = i == selected
+                        val tint by animateColorAsState(if (sel) ScgoColors.TextPrimary else ScgoColors.TextDim, tween(260), label = "tint")
+                        val scale by animateFloatAsState(if (sel) 1.08f else 1f, spring(dampingRatio = 0.72f, stiffness = 430f), label = "tabScale")
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().combinedClickable(
+                                onClick = { onSelect(t.ordinal) },
+                                onLongClick = { if (settings.customUi) editingTab = t.name },
+                            ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(t.icon, contentDescription = t.title, tint = tint, modifier = Modifier.size(21.dp).graphicsLayer { scaleX = scale; scaleY = scale })
+                            Spacer(Modifier.height(4.dp))
+                            FitText(t.title, color = tint, fontSize = 10.sp, minSize = 6.sp, wrap = false, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp))
+                        }
                     }
                 }
             }
         }
+        if (settings.customUi) {
+            IconButton(onClick = { showRestore = true }, modifier = Modifier.size(42.dp)) {
+                Box(Modifier.size(40.dp).glass(RoundedCornerShape(50), strength = 0.92f), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Вернуть удалённый элемент", tint = ScgoColors.TextPrimary)
+                }
+            }
+        }
+    }
+
+    if (editingTab.isNotEmpty()) {
+        val index = tabItems.indexOfFirst { it.first == editingTab }
+        val locked = editingTab in UiLayout.lockedTabs
+        AlertDialog(
+            onDismissRequest = { editingTab = "" },
+            title = { Text(UiLayout.tabTitles[editingTab] ?: editingTab, color = ScgoColors.TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Удержание вкладки открыло её настройки.", color = ScgoColors.TextDim, fontSize = 13.sp)
+                    if (index > 0) TextButton(onClick = {
+                        val list = tabItems.toMutableList(); list.add(index - 1, list.removeAt(index))
+                        vm.setTabLayout(UiLayout.encode(list)); editingTab = ""
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Переместить выше", color = ScgoColors.TextPrimary) }
+                    if (index >= 0 && index < tabItems.lastIndex) TextButton(onClick = {
+                        val list = tabItems.toMutableList(); list.add(index + 1, list.removeAt(index))
+                        vm.setTabLayout(UiLayout.encode(list)); editingTab = ""
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Переместить ниже", color = ScgoColors.TextPrimary) }
+                    if (!locked && index >= 0) TextButton(onClick = {
+                        val list = tabItems.toMutableList(); list[index] = list[index].first to false
+                        vm.setTabLayout(UiLayout.encode(list)); editingTab = ""
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Удалить", color = ScgoColors.TextPrimary) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { editingTab = "" }) { Text("Отмена", color = ScgoColors.TextSecondary) } },
+            containerColor = ScgoColors.Surface2,
+        )
+    }
+
+    if (showRestore) {
+        val hiddenTabs = tabItems.filterNot { it.second }
+        val hiddenHome = homeItems.filterNot { it.second }
+        AlertDialog(
+            onDismissRequest = { showRestore = false },
+            title = { Text("Вернуть элемент", color = ScgoColors.TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Вкладки", color = ScgoColors.TextSecondary, fontSize = 12.sp)
+                    if (hiddenTabs.isEmpty()) Text("Нет скрытых вкладок", color = ScgoColors.TextDim, fontSize = 12.sp)
+                    hiddenTabs.forEach { (key, _) -> TextButton(onClick = {
+                        val list = tabItems.toMutableList(); val i = list.indexOfFirst { it.first == key }
+                        if (i >= 0) list[i] = key to true
+                        vm.setTabLayout(UiLayout.encode(list)); showRestore = false
+                    }, modifier = Modifier.fillMaxWidth()) { Text(UiLayout.tabTitles[key] ?: key, color = ScgoColors.TextPrimary) } }
+                    Gap(6.dp)
+                    Text("Блоки главной", color = ScgoColors.TextSecondary, fontSize = 12.sp)
+                    if (hiddenHome.isEmpty()) Text("Нет скрытых блоков", color = ScgoColors.TextDim, fontSize = 12.sp)
+                    hiddenHome.forEach { (key, _) -> TextButton(onClick = {
+                        val list = homeItems.toMutableList(); val i = list.indexOfFirst { it.first == key }
+                        if (i >= 0) list[i] = key to true
+                        vm.setHomeLayout(UiLayout.encode(list)); showRestore = false
+                    }, modifier = Modifier.fillMaxWidth()) { Text(UiLayout.homeTitles[key] ?: key, color = ScgoColors.TextPrimary) } }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showRestore = false }) { Text("Закрыть", color = ScgoColors.TextSecondary) } },
+            containerColor = ScgoColors.Surface2,
+        )
     }
 }
