@@ -525,7 +525,7 @@ class ScheduleRepository(
         }
         val client = NetSchoolClient(url)
         client.login(user, pass, school)
-        val yid = client.yearIdBack(back)
+        val yid = client.yearIdFor(from.year) ?: client.yearIdBack(back)
         val marks = mutableListOf<MarkItem>(); val finals = mutableListOf<FinalMark>()
         var failed = 0; var weeks = 0; var lastErr: Exception? = null
         var ws = from.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
