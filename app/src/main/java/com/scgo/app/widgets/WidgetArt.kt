@@ -35,10 +35,10 @@ object WidgetArt {
         typeface = typeface(ctx); textSize = sizePx; this.color = color
     }
 
+    /** Ничего не обрезает: если строка шире места, уменьшает кегль. */
     private fun fit(p: Paint, text: String, maxPx: Float): String {
-        if (p.measureText(text) <= maxPx) return text
-        val n = p.breakText(text, true, (maxPx - p.measureText("…")).coerceAtLeast(0f), null)
-        return text.take(n).trimEnd() + "…"
+        while (p.measureText(text) > maxPx && p.textSize > 4f) p.textSize -= 0.5f
+        return text
     }
 
     /** Разбивает текст по словам на строки не шире [maxPx]; слишком длинные слова режет по буквам. */
@@ -60,30 +60,22 @@ object WidgetArt {
     }
 
     /**
-     * Текст целиком: сначала переносится по словам, при нехватке места шрифт уменьшается до [minSizeSp],
-     * и только если и так не помещается, последняя строка получает «…».
+     * Блок текста без «…»: кегль уменьшается, а если и так не влезает, строки переносятся.
+     * Крупное рисуется пиксельным шрифтом, мелкое — обычным.
      */
-    private fun layout(ctx: Context, text: String, sizeSp: Float, minSizeSp: Float, color: Int, maxPx: Float, maxLines: Int): Pair<Paint, List<String>> {
-        val d = ctx.resources.displayMetrics.density
-        var s = sizeSp
-        while (true) {
-            val p = paint(ctx, s * d, color)
-            val lines = wrap(p, text, maxPx)
-            if (lines.size <= maxLines) return p to lines
-            if (s <= minSizeSp) {
-                val cut = lines.take(maxLines).toMutableList()
-                cut[maxLines - 1] = fit(p, cut[maxLines - 1] + "…", maxPx).let { if (it.endsWith("…")) it else "$it…" }
-                return p to cut
-            }
-            s = (s - 1f).coerceAtLeast(minSizeSp)
-        }
-    }
-
-    /** Блок пиксельного текста с переносом строк (до [maxLines]), по ширине не больше [maxWidthDp]. */
     fun line(ctx: Context, text: String, sizeSp: Float, color: Color, maxWidthDp: Float, maxLines: Int = 2): Bitmap {
         val d = ctx.resources.displayMetrics.density
-        val minSp = if (maxLines == 1) (sizeSp * 0.5f).coerceAtLeast(7f) else (sizeSp * 0.72f).coerceAtLeast(9f)
-        val (p, lines) = layout(ctx, text, sizeSp, minSp, color.toArgb(), maxWidthDp * d, maxLines)
+        val maxPx = maxWidthDp.coerceAtLeast(20f) * d
+        val face = if (sizeSp >= 15f) typeface(ctx) else Typeface.SANS_SERIF
+        var s = sizeSp
+        var p: Paint
+        var lines: List<String>
+        while (true) {
+            p = paint(ctx, s * d, color.toArgb()).apply { typeface = face }
+            lines = wrap(p, text, maxPx)
+            if (lines.size <= maxLines || s <= 9f) break
+            s -= 0.5f
+        }
         val fm = p.fontMetrics
         val lh = (fm.descent - fm.ascent) * 1.12f
         val w = lines.maxOf { p.measureText(it) }.toInt().coerceAtLeast(1) + 2
@@ -157,7 +149,7 @@ object WidgetArt {
             val subjW = (w - noW - timeW - gap).coerceAtLeast(30f * dens)
             val fm = subjP.fontMetrics
             lh = (fm.descent - fm.ascent) * 1.08f
-            lines = d.lessons.map { wrap(subjP, it.subject, subjW).take(3) }
+            lines = d.lessons.map { wrap(subjP, it.subject, subjW) }
             val pad = 6f * dens
             heights = lines.map { maxOf(oneRow, it.size * lh + pad) }
             val wordsFit = d.lessons.all { l -> l.subject.split(' ').all { subjP.measureText(it) <= subjW } }
@@ -181,7 +173,7 @@ object WidgetArt {
             fun withA(col: Int) = (col and 0x00FFFFFF) or (alpha shl 24)
             if (cur) cv.drawRoundRect(
                 RectF(-4f * dens, top, w + 4f * dens, top + rowH),
-                8f * dens, 8f * dens, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2E2E33.toInt() },
+                8f * dens, 8f * dens, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x24FFFFFF },
             )
             // номер и время стоят по центру строки, название (цветное) — блоком из 1–3 строк
             val centerBase = top + (rowH - textH) / 2f - fm.ascent

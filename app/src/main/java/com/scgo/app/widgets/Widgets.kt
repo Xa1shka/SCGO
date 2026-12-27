@@ -8,7 +8,6 @@ import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -58,8 +57,7 @@ import java.time.LocalDateTime
 private val Ink = Color(0xFFFFFFFF)
 private val Dim = Color(0xFFC9C9CE)
 private val Violet = Color(0xFF8E8E96)
-private val Panel = Color(0xF2131315) // плоская тёмная панель
-private val Mark = Color(0xFF2E2E33)
+private val Mark = Color(0xFF1C1C20)
 
 /** Данные для виджета на момент обновления. Виджеты не тикают каждую секунду — это экономит батарею. */
 class WidgetData(
@@ -81,12 +79,11 @@ private fun room(l: Lesson) = if (l.room.isBlank()) "" else "каб. ${l.room}"
 private fun txt(c: Color, size: Int, bold: Boolean = false) =
     TextStyle(color = ColorProvider(c), fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
 
-private val sizes = setOf(DpSize(110.dp, 110.dp), DpSize(180.dp, 110.dp), DpSize(250.dp, 160.dp), DpSize(250.dp, 250.dp))
 
 @Composable
 private fun Frame(content: @Composable () -> Unit) {
     Box(
-        GlanceModifier.fillMaxSize().background(ColorProvider(Panel)).cornerRadius(24.dp)
+        GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).cornerRadius(32.dp)
             .padding(14.dp).clickable(actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))),
         contentAlignment = Alignment.CenterStart,
     ) { Column(GlanceModifier.fillMaxWidth()) { content() } }
@@ -95,10 +92,13 @@ private fun Frame(content: @Composable () -> Unit) {
 @Composable
 private fun FrameFull(content: @Composable () -> Unit) {
     Box(
-        GlanceModifier.fillMaxSize().background(ColorProvider(Panel)).cornerRadius(24.dp)
+        GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).cornerRadius(32.dp)
             .padding(14.dp).clickable(actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))),
     ) { Column(GlanceModifier.fillMaxSize()) { content() } }
 }
+
+@Composable
+private fun scale(): Float = LocalSize.current.let { minOf(it.width.value / 165f, it.height.value / 140f) }.coerceIn(0.85f, 1.35f)
 
 /**
  * Живой отсчёт в часах, минутах и секундах. Это системный Chronometer внутри RemoteViews:
@@ -110,10 +110,9 @@ private fun LiveTimer(secLeft: Int, sizeSp: Int, color: Color = Ink) {
     val ctx = LocalContext.current
     val sec = secLeft.coerceAtLeast(0)
     // подгоняем кегль под ширину виджета, чтобы цифры никогда не обрезались до «8:04:…»
-    val digits = if (sec < 3600) 6 else 5
-    val em = digits * 0.64f + 2 * 0.34f
-    val fitSp = ((LocalSize.current.width.value - 30f) / em).toInt().coerceAtLeast(12)
-    val size = minOf(sizeSp, fitSp)
+    val em = (if (sec < 3600) 8 else if (sec < 36000) 7 else 8) * 0.76f
+    val fitSp = ((LocalSize.current.width.value - 30f) / em).toInt().coerceAtLeast(9)
+    val size = minOf((sizeSp * scale()).toInt(), fitSp)
     val rv = RemoteViews(ctx.packageName, R.layout.widget_timer).apply {
         setChronometerCountDown(R.id.timer, true)
         setChronometer(R.id.timer, SystemClock.elapsedRealtime() + sec * 1000L, if (sec < 3600) "00:%s" else null, true)
@@ -130,7 +129,7 @@ private fun span(l: Lesson) = "${fmtHm(l.startMin)} – ${fmtHm(l.endMin)}"
 private fun Pixel(t: String, sizeSp: Int, c: Color, maxLines: Int = 1) {
     val ctx = LocalContext.current
     val maxW = LocalSize.current.width.value - 30f
-    Image(ImageProvider(WidgetArt.line(ctx, t, sizeSp.toFloat(), c, maxW, maxLines)), null)
+    Image(ImageProvider(WidgetArt.line(ctx, t, sizeSp * scale(), c, maxW, maxLines)), null)
 }
 
 @Composable
@@ -152,7 +151,7 @@ private fun Empty(text: String, sub: String? = null) {
 
 // ------------------------------------------------------------ 1. SCGO Live
 class LiveWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(sizes)
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = load(context)
         provideContent { Frame { LiveContent(d) } }
@@ -194,7 +193,7 @@ private fun LiveContent(d: WidgetData) {
 
 // ------------------------------------------------------------ 2. Next Lesson
 class NextLessonWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(sizes)
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = load(context)
         provideContent { Frame { NextContent(d) } }
@@ -236,7 +235,7 @@ private fun ScheduleContent(d: WidgetData) {
 
 // ------------------------------------------------------------ 4. Countdown
 class CountdownWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(sizes)
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = load(context)
         provideContent { Frame { CountdownContent(d) } }
@@ -261,7 +260,7 @@ private fun CountdownContent(d: WidgetData) {
 
 // ------------------------------------------------------------ 5. Daily Progress
 class ProgressWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(sizes)
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = load(context)
         provideContent { Frame { ProgressContent(d) } }
@@ -282,7 +281,7 @@ private fun ProgressContent(d: WidgetData) {
 
 // ------------------------------------------------------------ 6. AI
 class AiWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(sizes)
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val c = (context.applicationContext as ScgoApp).container
         val q = c.ai.lastQuestion
