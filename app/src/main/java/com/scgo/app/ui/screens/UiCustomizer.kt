@@ -34,6 +34,7 @@ import com.scgo.app.domain.UiLayout
 import com.scgo.app.ui.ScgoViewModel
 import com.scgo.app.ui.theme.ScgoColors
 import com.scgo.app.ui.theme.glass
+import com.scgo.app.ui.theme.subjectColor
 import com.scgo.app.domain.DayPhase
 import com.scgo.app.domain.dateLong
 import com.scgo.app.domain.fmtSec
@@ -115,10 +116,34 @@ fun DragList(
     }
 }
 
-/** Режим правки главной: настоящие блоки разной высоты. Зажать и перенести; «✕» убирает блок. */
+/** Что красим сейчас и включён ли режим правки (нужно расписанию). */
+object ColorPick {
+    var subject by mutableStateOf<String?>(null)
+    var editing by mutableStateOf(false)
+}
+
 @Composable
 fun EditBlocks(vm: ScgoViewModel, s: AppSettings, block: @Composable (String) -> Unit) {
-    val keys = UiLayout.visible(s.homeLayout, UiLayout.homeKeys)
+    val snap by vm.snapshot.collectAsStateWithLifecycle()
+    val lesson = when (val p = snap.phase) {
+        is DayPhase.BeforeSchool -> p.first.subject
+        is DayPhase.InLesson -> p.current.subject
+        is DayPhase.Break -> p.next.subject
+        else -> null
+    }
+    EditableBlocks(s.homeLayout, UiLayout.homeKeys, UiLayout.homeTitles, { vm.setHomeLayout(it) },
+        { if (it == "PHASE") listOfNotNull(lesson) else emptyList() }, block)
+}
+
+/** Режим правки: настоящие блоки. Зажать и перенести — порядок; зажать и отпустить — меню. */
+@Composable
+fun EditableBlocks(
+    saved: List<String>, defaults: List<String>, titles: Map<String, String>,
+    onSave: (List<String>) -> Unit, subjects: (String) -> List<String>, block: @Composable (String) -> Unit,
+) {
+    val keys = UiLayout.visible(saved, defaults)
+    var menu by remember { mutableStateOf<String?>(null) }
+    val slop = with(LocalDensity.current) { 12.dp.toPx() }
     var order by remember(keys) { mutableStateOf(keys) }
     var drag by remember(keys) { mutableStateOf<String?>(null) }
     var off by remember(keys) { mutableStateOf(0f) }
@@ -166,7 +191,7 @@ fun EditBlocks(vm: ScgoViewModel, s: AppSettings, block: @Composable (String) ->
                     if (empty) Box(
                         Modifier.fillMaxWidth().height(64.dp).glass(RoundedCornerShape(28.dp)),
                         contentAlignment = Alignment.Center,
-                    ) { Text(UiLayout.homeTitles[k].orEmpty(), color = ScgoColors.TextDim, fontSize = 14.sp) }
+                    ) { Text(titles[k].orEmpty(), color = ScgoColors.TextDim, fontSize = 14.sp) }
                     // Прозрачный слой сверху: ловит перетаскивание и не даёт нажимать кнопки внутри блока.
                     Box(
                         Modifier.matchParentSize().pointerInput(k, keys) {
@@ -175,16 +200,23 @@ fun EditBlocks(vm: ScgoViewModel, s: AppSettings, block: @Composable (String) ->
                                 onDrag = { change, d -> change.consume(); off += d.y },
                                 onDragCancel = { drag = null; off = 0f },
                                 onDragEnd = {
-                                    val next = order.toMutableList()
-                                    next.remove(k); next.add(target(), k)
-                                    drag = null; off = 0f; order = next
-                                    vm.setHomeLayout(next + s.homeLayout.filter { it.startsWith("!") })
+                                    // Зажал и отпустил на месте — меню; перенёс — новый порядок.
+                                    if (kotlin.math.abs(off) < slop) { menu = k; drag = null; off = 0f }
+                                    else {
+                                        val next = order.toMutableList()
+                                        next.remove(k); next.add(target(), k)
+                                        drag = null; off = 0f; order = next
+                                        onSave(next + saved.filter { it.startsWith("!") })
+                                    }
                                 },
                             )
                         },
                     )
-                    RoundButton("✕", Modifier.align(Alignment.TopEnd).padding(8.dp), 30.dp) {
-                        vm.setHomeLayout(shown(s.homeLayout, UiLayout.homeKeys, k, false))
+                    DropdownMenu(expanded = menu == k, onDismissRequest = { menu = null }) {
+                        subjects(k).forEach { name ->
+                            DropdownMenuItem(text = { Text("Цвет: $name", color = subjectColor(name)) }, onClick = { menu = null; ColorPick.subject = name })
+                        }
+                        DropdownMenuItem(text = { Text("Удалить") }, onClick = { menu = null; onSave(shown(saved, defaults, k, false)) })
                     }
                 }
             }
@@ -216,10 +248,15 @@ fun EditBar(vm: ScgoViewModel, s: AppSettings) {
         Box {
             RoundButton("+") { add = true }
             DropdownMenu(expanded = add, onDismissRequest = { add = false }) {
-                if (blocks.isEmpty() && tabs.isEmpty()) DropdownMenuItem(text = { Text("Всё уже на экране") }, onClick = { add = false })
+                if (blocks.isEmpty() && tabs.isEmpty() && s.statsLayout.none { it.startsWith("!") }) DropdownMenuItem(text = { Text("Всё уже на экране") }, onClick = { add = false })
                 blocks.forEach { k ->
                     DropdownMenuItem(text = { Text(UiLayout.homeTitles[k].orEmpty()) }, onClick = {
                         add = false; vm.setHomeLayout(shown(s.homeLayout, UiLayout.homeKeys, k, true))
+                    })
+                }
+                UiLayout.resolve(s.statsLayout, UiLayout.statsKeys).filter { !it.second }.forEach { (k, _) ->
+                    DropdownMenuItem(text = { Text("Итоги: ${UiLayout.statsTitles[k]}") }, onClick = {
+                        add = false; vm.setStatsLayout(shown(s.statsLayout, UiLayout.statsKeys, k, true))
                     })
                 }
                 tabs.forEach { k ->

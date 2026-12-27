@@ -132,7 +132,7 @@ fun NotificationsSection(vm: ScgoViewModel, s: AppSettings) {
 }
 
 @Composable
-private fun ColorPickerDialog(title: String, initial: Color, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+fun ColorPickerDialog(title: String, initial: Color, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
     val start = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(initial.toArgb(), it) } }
     var h by remember { mutableFloatStateOf(start[0]) }
     var sat by remember { mutableFloatStateOf(if (start[1] < 0.05f) 0.6f else start[1]) }

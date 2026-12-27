@@ -308,7 +308,15 @@ private fun DayContent(
                         )
                     }
                     val isNow = date == today && nowMin >= l.startMin && nowMin < l.endMin
-                    LessonRow(l, lessons, isNow, if (custom || l.manual) ({ onEdit(l) }) else ({ onOpen(l) }))
+                    androidx.compose.foundation.layout.Box {
+                        LessonRow(l, lessons, isNow, if (custom || l.manual) ({ onEdit(l) }) else ({ onOpen(l) }))
+                        // В режиме правки: зажать урок — выбрать цвет предмета.
+                        if (ColorPick.editing) androidx.compose.foundation.layout.Box(
+                            Modifier.matchParentSize().pointerInput(l.subject) {
+                                androidx.compose.foundation.gestures.detectTapGestures(onLongPress = { ColorPick.subject = l.subject })
+                            },
+                        )
+                    }
                 }
             }
         }

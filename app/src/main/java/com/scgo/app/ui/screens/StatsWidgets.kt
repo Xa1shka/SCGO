@@ -1,5 +1,6 @@
 package com.scgo.app.ui.screens
 
+import com.scgo.app.domain.UiLayout
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -37,7 +38,7 @@ import com.scgo.app.ui.theme.ScgoColors
 import com.scgo.app.ui.theme.SectionTitle
 
 @Composable
-fun StatsScreen(vm: ScgoViewModel) {
+fun StatsScreen(vm: ScgoViewModel, settings: com.scgo.app.domain.AppSettings) {
     val snap by vm.snapshot.collectAsStateWithLifecycle()
     val week by vm.weekLessons.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
@@ -56,11 +57,9 @@ fun StatsScreen(vm: ScgoViewModel) {
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text("Статистика", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
+    val block: @Composable (String) -> Unit = { key ->
+        when (key) {
+            "TODAY" -> {
         SectionTitle("Сегодня")
         GlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -69,6 +68,8 @@ fun StatsScreen(vm: ScgoViewModel) {
             Gap(12.dp)
             ProgressBar(snap.dayProgress)
         }
+            }
+            "WEEK" -> {
         SectionTitle("Неделя")
         GlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -77,6 +78,8 @@ fun StatsScreen(vm: ScgoViewModel) {
             Gap(12.dp)
             ProgressBar(if (weekTotal == 0) 0f else weekDone.toFloat() / weekTotal)
         }
+            }
+            "LOAD" -> {
         // ---- SCGO Statistics: нагрузка по дням, предметы, «окна», шеринг ----
         SectionTitle("Нагрузка по дням")
         GlassCard(Modifier.fillMaxWidth()) {
@@ -105,7 +108,8 @@ fun StatsScreen(vm: ScgoViewModel) {
                 )
             }
         }
-
+            }
+            "SUBJECTS" -> {
         val bySubject = week.flatten().groupBy { it.subject.trim() }
             .map { (k, v) -> Triple(k, v.size, v.sumOf { it.endMin - it.startMin }) }
             .sortedByDescending { it.third }
@@ -124,7 +128,8 @@ fun StatsScreen(vm: ScgoViewModel) {
                 }
             }
         }
-
+            }
+            "WINDOWS" -> {
         // «Окно» — редкая, нетипичная перемена. Длительность, которая повторяется чаще двух раз за день
         // (обычные 10-минутные перемены), окном не считается. Из оставшихся берём три самые большие;
         // если третья равна второй, показываем две.
@@ -145,7 +150,8 @@ fun StatsScreen(vm: ScgoViewModel) {
                 )
             }
         }
-
+            }
+            "SHARE" -> {
         val ctx = LocalContext.current
         GradientButton("Поделиться расписанием на сегодня", Modifier.fillMaxWidth(), enabled = todayList.isNotEmpty()) {
             val text = buildString {
@@ -161,6 +167,20 @@ fun StatsScreen(vm: ScgoViewModel) {
                 Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Поделиться")
             )
         }
+            }
+        }
+    }
+    val editing by vm.editing.collectAsStateWithLifecycle()
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text("Статистика", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
+        if (editing) EditableBlocks(
+            settings.statsLayout, UiLayout.statsKeys, UiLayout.statsTitles, { vm.setStatsLayout(it) },
+            { if (it == "SUBJECTS") week.flatten().map { l -> l.subject.trim() }.distinct() else emptyList() }, block,
+        ) else (if (settings.customUi) UiLayout.visible(settings.statsLayout, UiLayout.statsKeys) else UiLayout.statsKeys).forEach { block(it) }
     }
 }
 

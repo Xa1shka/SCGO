@@ -153,8 +153,6 @@ fun SettingsScreen(
             }
         }
 
-        SubjectColorsSection(vm, s)
-
         SectionTitle("Безопасность")
         GlassCard(Modifier.fillMaxWidth()) {
             val pinSet by vm.pinSet.collectAsStateWithLifecycle()
