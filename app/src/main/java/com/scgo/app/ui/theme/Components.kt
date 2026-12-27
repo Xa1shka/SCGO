@@ -112,7 +112,7 @@ fun Modifier.springClickable(onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.94f else 1f,
+        targetValue = if (pressed) 0.985f else 1f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f), label = "press",
     )
     return this
@@ -131,7 +131,7 @@ fun Modifier.pressFx(
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(50),
     blurRadius: Dp = 0.dp,
-    pressedScale: Float = 0.96f,
+    pressedScale: Float = 0.985f,
     onClick: () -> Unit,
 ): Modifier {
     var pressed by remember { mutableStateOf(false) }
@@ -171,7 +171,7 @@ fun Modifier.pressFx(
             drawContent()
             if (fade.value > 0.01f) {
                 val maxR = kotlin.math.hypot(size.width, size.height)
-                drawCircle(Color.White.copy(alpha = 0.14f * fade.value), maxR * grow.value, touch)
+                drawCircle(Color.White.copy(alpha = 0.055f * fade.value), maxR * grow.value, touch)
             }
         }
 }
