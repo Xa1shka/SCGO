@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.scgo.app.ui.theme.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -313,7 +314,7 @@ private fun DayContent(
                         // В режиме правки: зажать урок — выбрать цвет предмета.
                         if (ColorPick.editing) androidx.compose.foundation.layout.Box(
                             Modifier.matchParentSize().pointerInput(l.subject) {
-                                androidx.compose.foundation.gestures.detectTapGestures(onLongPress = { ColorPick.subject = l.subject })
+                                detectTapGestures(onLongPress = { ColorPick.subject = l.subject })
                             },
                         )
                     }
