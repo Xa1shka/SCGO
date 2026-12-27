@@ -3,6 +3,8 @@ package com.scgo.app.ui.screens
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
@@ -113,48 +115,90 @@ fun DragList(
     }
 }
 
-/** Блоки главной в режиме кастомизации: компактные стеклянные плитки. */
+/** Режим правки главной: настоящие блоки разной высоты. Зажать и перенести; «✕» убирает блок. */
 @Composable
-fun EditBlocks(vm: ScgoViewModel, s: AppSettings) {
+fun EditBlocks(vm: ScgoViewModel, s: AppSettings, block: @Composable (String) -> Unit) {
     val keys = UiLayout.visible(s.homeLayout, UiLayout.homeKeys)
-    val snap by vm.snapshot.collectAsStateWithLifecycle()
-    val today by vm.today.collectAsStateWithLifecycle()
-    val (lesson, left) = when (val p = snap.phase) {
-        is DayPhase.BeforeSchool -> p.first.subject to fmtSec(p.secLeft)
-        is DayPhase.InLesson -> p.current.subject to fmtSec(p.secLeft)
-        is DayPhase.Break -> p.next.subject to fmtSec(p.secLeft)
-        else -> "Сейчас уроков нет" to ""
+    var order by remember(keys) { mutableStateOf(keys) }
+    var drag by remember(keys) { mutableStateOf<String?>(null) }
+    var off by remember(keys) { mutableStateOf(0f) }
+    val heights = remember { mutableStateMapOf<String, Int>() }
+    val gap = with(LocalDensity.current) { 14.dp.toPx() }
+    val haptic = LocalHapticFeedback.current
+
+    fun height(k: String) = (heights[k] ?: 0).toFloat()
+    fun top(k: String) = order.take(order.indexOf(k)).sumOf { (height(it) + gap).toDouble() }.toFloat()
+    fun target(): Int {
+        val d = drag ?: return 0
+        val center = top(d) + height(d) / 2 + off
+        return order.count { it != d && top(it) + height(it) / 2 < center }
     }
-    DragList(
-        keys = keys, horizontal = false, step = 108.dp, locked = emptySet(),
-        onCommit = { next -> vm.setHomeLayout(next + s.homeLayout.filter { it.startsWith("!") }) },
-        onDelete = { vm.setHomeLayout(shown(s.homeLayout, UiLayout.homeKeys, it, false)) },
-    ) { k ->
-        Column(
-            Modifier.fillMaxWidth().height(98.dp).glass(RoundedCornerShape(28.dp)).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            when (k) {
-                "HEADER" -> {
-                    Text(weekdayName(today).replaceFirstChar { it.uppercase() }, color = ScgoColors.TextPrimary, fontSize = 26.sp, fontFamily = ScgoFonts.pixel, maxLines = 1)
-                    Text(dateLong(today), color = ScgoColors.TextDim, fontSize = 13.sp)
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        order.forEach { k ->
+            key(k) {
+                val held = drag == k
+                val i = order.indexOf(k)
+                val from = order.indexOf(drag)
+                val to = target()
+                val shift = when {
+                    drag == null || held -> 0f
+                    i > from && i <= to -> -(height(drag!!) + gap)
+                    i < from && i >= to -> height(drag!!) + gap
+                    else -> 0f
                 }
-                "PHASE" -> {
-                    Text(lesson, color = ScgoColors.TextSecondary, fontSize = 14.sp, maxLines = 1)
-                    Text(left, color = ScgoColors.TextPrimary, fontSize = 30.sp, fontFamily = ScgoFonts.pixel)
-                }
-                "DAY" -> {
-                    Text("${snap.done} из ${snap.total}", color = ScgoColors.TextPrimary, fontSize = 16.sp)
-                    Spacer(Modifier.height(12.dp))
-                    ProgressBar(snap.dayProgress)
-                }
-                else -> {
-                    Text(UiLayout.homeTitles[k].orEmpty(), color = ScgoColors.TextPrimary, fontSize = 18.sp)
-                    Text(if (k == "NOTES") "Ваши записи" else "Расписание недели и задания", color = ScgoColors.TextDim, fontSize = 13.sp)
+                val moved by animateFloatAsState(shift, if (drag == null) snap() else spring(stiffness = 400f), label = "shift")
+                Box(
+                    Modifier.fillMaxWidth().zIndex(if (held) 1f else 0f)
+                        .onSizeChanged { heights[k] = it.height }
+                        .graphicsLayer {
+                            translationY = if (held) off else moved
+                            val lift = if (held) 1.03f else 1f
+                            scaleX = lift; scaleY = lift
+                        },
+                ) {
+                    var empty by remember { mutableStateOf(false) }
+                    Column(
+                        Modifier.fillMaxWidth().onSizeChanged { empty = it.height == 0 },
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) { block(k) }
+                    // Пустой блок (например, дневник не подключён) всё равно можно двигать.
+                    if (empty) Box(
+                        Modifier.fillMaxWidth().height(64.dp).glass(RoundedCornerShape(28.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(UiLayout.homeTitles[k].orEmpty(), color = ScgoColors.TextDim, fontSize = 14.sp) }
+                    // Прозрачный слой сверху: ловит перетаскивание и не даёт нажимать кнопки внутри блока.
+                    Box(
+                        Modifier.matchParentSize().pointerInput(k, keys) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { drag = k; off = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                onDrag = { change, d -> change.consume(); off += d.y },
+                                onDragCancel = { drag = null; off = 0f },
+                                onDragEnd = {
+                                    val next = order.toMutableList()
+                                    next.remove(k); next.add(target(), k)
+                                    drag = null; off = 0f; order = next
+                                    vm.setHomeLayout(next + s.homeLayout.filter { it.startsWith("!") })
+                                },
+                            )
+                        },
+                    )
+                    RoundButton("✕", Modifier.align(Alignment.TopEnd).padding(8.dp), 30.dp) {
+                        vm.setHomeLayout(shown(s.homeLayout, UiLayout.homeKeys, k, false))
+                    }
                 }
             }
         }
     }
+}
+
+/** Ровный круг: ширина и высота заданы явно и не зависят от текста. */
+@Composable
+private fun RoundButton(label: String, modifier: Modifier = Modifier, size: Dp = 40.dp, onClick: () -> Unit) {
+    Box(
+        modifier.size(size).clip(CircleShape).background(Color.Black).glass(CircleShape, bright = true).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, color = ScgoColors.TextPrimary, fontSize = 14.sp) }
 }
 
 /** Маленькая панель режима: «+» возвращает удалённое, «Сброс» и «Готово». */
@@ -170,7 +214,7 @@ fun EditBar(vm: ScgoViewModel, s: AppSettings) {
         Chip("Сброс") { vm.resetCustomUi(); vm.stopEditing() }
         Chip("Готово") { vm.stopEditing() }
         Box {
-            Chip("+") { add = true }
+            RoundButton("+") { add = true }
             DropdownMenu(expanded = add, onDismissRequest = { add = false }) {
                 if (blocks.isEmpty() && tabs.isEmpty()) DropdownMenuItem(text = { Text("Всё уже на экране") }, onClick = { add = false })
                 blocks.forEach { k ->

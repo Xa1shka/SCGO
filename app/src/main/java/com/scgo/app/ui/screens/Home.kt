@@ -47,6 +47,7 @@ import com.scgo.app.domain.weekdayName
 import com.scgo.app.domain.visibleHomeBlocks
 import com.scgo.app.ui.ScgoViewModel
 import com.scgo.app.ui.theme.CountdownRing
+import com.scgo.app.ui.theme.FitText
 import com.scgo.app.ui.theme.Gap
 import com.scgo.app.ui.theme.GlassCard
 import com.scgo.app.ui.theme.Pill
@@ -74,9 +75,8 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
     ) {
         // Порядок и набор блоков: стандартный или свой (Опции → режим разработчика → Свой интерфейс).
         val editing by vm.editing.collectAsStateWithLifecycle()
-        if (editing) EditBlocks(vm, settings)
-        else settings.visibleHomeBlocks().forEach { block ->
-            when (block) {
+        val block: @Composable (String) -> Unit = { key ->
+            when (key) {
                 "HEADER" -> Header(today)
                 "NOTES" -> NotesCard()
                 "PHASE" -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -87,6 +87,9 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
                 "EXTRAS" -> if (settings.source != Source.NONE) HomeExtras(vm, snap, today)
             }
         }
+        // В режиме правки перетаскиваются сами блоки страницы, а не заглушки.
+        if (editing) EditBlocks(vm, settings, block)
+        else settings.visibleHomeBlocks().forEach { block(it) }
         Gap(8.dp)
     }
 }
@@ -174,7 +177,7 @@ private fun Hero(
             Text(range, color = ScgoColors.TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = Tnum)
         }
         Gap(18.dp)
-        Text(title, modifier = Modifier.popOnTap(), color = ScgoColors.TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, lineHeight = 34.sp)
+        FitText(title, modifier = Modifier.popOnTap(), color = ScgoColors.TextPrimary, fontSize = 28.sp, minSize = 18.sp, fontFamily = ScgoFonts.pixel, wrap = true, maxLines = 3)
         if (subtitle.isNotBlank()) {
             Gap(4.dp)
             Text(subtitle, color = ScgoColors.TextDim, fontSize = 14.sp)
@@ -208,7 +211,7 @@ private fun NextCard(label: String, l: Lesson, secTo: Int) {
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text("через", color = ScgoColors.TextDim, fontSize = 11.sp)
-                    Text(fmtSec(secTo), color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Medium, style = Tnum)
+                    Text(fmtSec(secTo), color = ScgoColors.TextPrimary, fontSize = 18.sp, fontFamily = ScgoFonts.pixel)
                 }
             }
         }
@@ -218,7 +221,7 @@ private fun NextCard(label: String, l: Lesson, secTo: Int) {
 @Composable
 private fun InfoCard(title: String, text: String) {
     GlassCard(Modifier.fillMaxWidth(), corner = ScgoLayout.corner + 4.dp) {
-        Text(title, color = ScgoColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        FitText(title, color = ScgoColors.TextPrimary, fontSize = 20.sp, minSize = 14.sp, fontFamily = ScgoFonts.pixel, wrap = true, maxLines = 3)
         Gap(4.dp)
         Text(text, color = ScgoColors.TextDim, fontSize = 14.sp)
     }
@@ -229,7 +232,7 @@ private fun FinishedCard(snap: DaySnapshot) {
     GlassCard(Modifier.fillMaxWidth(), corner = ScgoLayout.corner + 4.dp, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp)) {
         Pill("День завершён", ScgoColors.TextPrimary)
         Gap(16.dp)
-        Text("Уроки закончились", color = ScgoColors.TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, lineHeight = 34.sp)
+        FitText("Уроки закончились", color = ScgoColors.TextPrimary, fontSize = 28.sp, minSize = 18.sp, fontFamily = ScgoFonts.pixel, wrap = true, maxLines = 2)
         Gap(6.dp)
         Text("Уроков сегодня: ${snap.total}. Хорошего отдыха.", color = ScgoColors.TextDim, fontSize = 14.sp)
     }
@@ -239,7 +242,7 @@ private fun FinishedCard(snap: DaySnapshot) {
 private fun DayCard(snap: DaySnapshot) {
     GlassCard(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
-            Text("${snap.done} из ${snap.total}", Modifier.weight(1f), color = ScgoColors.TextPrimary, fontFamily = ScgoFonts.text, fontSize = 16.sp)
+            Text("${snap.done} из ${snap.total}", Modifier.weight(1f), color = ScgoColors.TextPrimary, fontFamily = ScgoFonts.pixel, fontSize = 16.sp)
             Text(fmtSec(snap.secToDayEnd), color = ScgoColors.TextSecondary, fontFamily = ScgoFonts.text, fontSize = 16.sp)
         }
         Gap(12.dp)
