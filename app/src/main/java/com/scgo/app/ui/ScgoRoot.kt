@@ -263,7 +263,7 @@ private fun BottomBar(
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
         val itemW = (maxWidth - 12.dp) / tabs.size
         val x by animateDpAsState(itemW * selected, spring(dampingRatio = 0.65f, stiffness = 300f), label = "tabx")
-        Box(Modifier.fillMaxWidth().glass(RoundedCornerShape(50)).padding(6.dp)) {
+        Box(Modifier.fillMaxWidth().glass(RoundedCornerShape(32.dp)).padding(6.dp)) {
             if (editing) DragList(
                 keys = tabs.map { it.name }, horizontal = true, step = itemW, locked = UiLayout.lockedTabs,
                 onCommit = onOrder, onDelete = onHide,
