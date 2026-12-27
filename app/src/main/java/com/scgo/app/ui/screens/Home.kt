@@ -1,5 +1,11 @@
 package com.scgo.app.ui.screens
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import com.scgo.app.ui.theme.popOnTap
 import com.scgo.app.ui.theme.RollingText
 import androidx.compose.foundation.background
@@ -41,8 +47,6 @@ import com.scgo.app.domain.weekdayName
 import com.scgo.app.domain.visibleHomeBlocks
 import com.scgo.app.ui.ScgoViewModel
 import com.scgo.app.ui.theme.CountdownRing
-import com.scgo.app.ui.theme.ChimesCard
-import com.scgo.app.ui.theme.isNewYearSeason
 import com.scgo.app.ui.theme.Gap
 import com.scgo.app.ui.theme.GlassCard
 import com.scgo.app.ui.theme.Pill
@@ -65,15 +69,13 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        val festive = settings.newYearOn && isNewYearSeason(today)
-        val now by vm.now.collectAsStateWithLifecycle()
         // Порядок и набор блоков: стандартный или свой (Опции → режим разработчика → Свой интерфейс).
         val editing by vm.editing.collectAsStateWithLifecycle()
         if (editing) EditBlocks(vm, settings)
         else settings.visibleHomeBlocks().forEach { block ->
             when (block) {
                 "HEADER" -> Header(today)
-                "CHIMES" -> if (festive) ChimesCard(now)
+                "NOTES" -> NotesCard()
                 "PHASE" -> PhaseBlock(settings, snap, todayList)
                 "DAY" -> if (snap.total > 0) DayCard(snap)
                 "EXTRAS" -> if (settings.source != Source.NONE) HomeExtras(vm, snap, today)
@@ -123,8 +125,14 @@ private fun PhaseBlock(settings: AppSettings, snap: DaySnapshot, todayList: List
 @Composable
 private fun Header(today: LocalDate) {
     Column(Modifier.fillMaxWidth().popOnTap().padding(top = 4.dp)) {
+        // Название дня «печатается» по буквам с пиксельным курсором.
+        val day = weekdayName(today).replaceFirstChar { it.uppercase() }
+        var typed by remember(day) { mutableIntStateOf(0) }
+        var cursor by remember { mutableStateOf(true) }
+        LaunchedEffect(day) { while (typed < day.length) { delay(70); typed++ } }
+        LaunchedEffect(Unit) { while (true) { delay(500); cursor = !cursor } }
         Text(
-            weekdayName(today).replaceFirstChar { it.uppercase() }, color = ScgoColors.TextPrimary,
+            day.take(typed) + if (cursor) "_" else " ", color = ScgoColors.TextPrimary,
             fontSize = 34.sp, fontFamily = ScgoFonts.pixel,
         )
         Text(dateLong(today), color = ScgoColors.TextDim, fontSize = 14.sp)

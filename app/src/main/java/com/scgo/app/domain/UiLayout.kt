@@ -13,10 +13,10 @@ object UiLayout {
     /** Вкладку «Опции» скрыть нельзя: иначе пользователь не сможет вернуть настройки. */
     val lockedTabs = setOf("SETTINGS")
 
-    val homeKeys = listOf("HEADER", "CHIMES", "PHASE", "DAY", "EXTRAS")
+    val homeKeys = listOf("HEADER", "PHASE", "DAY", "NOTES", "EXTRAS")
     val homeTitles = mapOf(
         "HEADER" to "Заголовок с датой",
-        "CHIMES" to "Новогодние куранты",
+        "NOTES" to "Заметки",
         "PHASE" to "Текущий урок и таймер",
         "DAY" to "Прогресс дня",
         "EXTRAS" to "Неделя и домашка",

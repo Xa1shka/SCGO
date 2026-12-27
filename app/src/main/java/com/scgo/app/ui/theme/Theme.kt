@@ -64,7 +64,19 @@ fun ScgoTheme(content: @Composable () -> Unit) {
             onBackground = ScgoColors.TextPrimary,
             onSurface = ScgoColors.TextPrimary,
         ),
-        typography = Typography(),
+        typography = pixelTypography(),
         content = content,
+    )
+}
+
+private fun pixelTypography(): Typography {
+    val t = Typography()
+    fun androidx.compose.ui.text.TextStyle.px() = copy(fontFamily = ScgoFonts.pixel)
+    return Typography(
+        displayLarge = t.displayLarge.px(), displayMedium = t.displayMedium.px(), displaySmall = t.displaySmall.px(),
+        headlineLarge = t.headlineLarge.px(), headlineMedium = t.headlineMedium.px(), headlineSmall = t.headlineSmall.px(),
+        titleLarge = t.titleLarge.px(), titleMedium = t.titleMedium.px(), titleSmall = t.titleSmall.px(),
+        bodyLarge = t.bodyLarge.px(), bodyMedium = t.bodyMedium.px(), bodySmall = t.bodySmall.px(),
+        labelLarge = t.labelLarge.px(), labelMedium = t.labelMedium.px(), labelSmall = t.labelSmall.px(),
     )
 }
