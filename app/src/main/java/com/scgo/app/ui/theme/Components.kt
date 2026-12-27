@@ -306,7 +306,7 @@ private fun TintPill(text: String, modifier: Modifier, filled: Boolean, color: C
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     FitText(
         text, modifier = modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp),
-        color = ScgoColors.TextPrimary, fontSize = 18.sp, minSize = 12.sp, fontFamily = ScgoFonts.text, wrap = true, maxLines = 2,
+        color = ScgoColors.TextPrimary, fontSize = 17.sp, minSize = 12.sp, fontFamily = ScgoFonts.pixel, wrap = true, maxLines = 2,
     )
 }
 
