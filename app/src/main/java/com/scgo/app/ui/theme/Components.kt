@@ -1,5 +1,6 @@
 package com.scgo.app.ui.theme
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
@@ -109,8 +110,8 @@ fun Modifier.springClickable(onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f), label = "press",
+        targetValue = if (pressed) 1.25f else 1f,
+        animationSpec = spring(dampingRatio = 0.35f, stiffness = 500f), label = "press",
     )
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -136,10 +137,13 @@ fun Modifier.pressFx(
     var touch by remember { mutableStateOf(Offset.Zero) }
     val grow = remember { Animatable(0f) }
     val fade = remember { Animatable(0f) }
-    val scale by animateFloatAsState(
-        if (pressed) pressedScale else 1f,
-        spring(dampingRatio = 0.5f, stiffness = 520f), label = "fxScale",
-    )
+    val pop = remember { Animatable(0f) }
+    // Каждое касание: элемент вырастает и пружиной возвращается, даже если тап очень короткий.
+    LaunchedEffect(tapId) {
+        if (tapId == 0) return@LaunchedEffect
+        pop.animateTo(1f, tween(110))
+        pop.animateTo(0f, spring(dampingRatio = 0.3f, stiffness = 380f))
+    }
     // Круглая волна расходится от места касания и тает: всегда доигрывается до конца.
     LaunchedEffect(tapId) {
         if (tapId == 0) return@LaunchedEffect
@@ -150,7 +154,11 @@ fun Modifier.pressFx(
     }
     val latest by rememberUpdatedState(onClick)
     return this
-        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .graphicsLayer {
+            // Узкое растёт заметнее, широкие карточки — чуть-чуть, чтобы не вылезать за экран.
+            val k = 1f + pop.value * (20.dp.toPx() / size.width.coerceAtLeast(1f)).coerceAtMost(0.18f)
+            scaleX = k; scaleY = k
+        }
         .semantics { role = Role.Button; semanticsOnClick(action = { latest(); true }) }
         .pointerInput(enabled) {
             if (enabled) {
@@ -376,3 +384,24 @@ fun ScgoField(
 fun Gap(h: Dp) = androidx.compose.foundation.layout.Spacer(Modifier.height(h))
 
 val screenArrangement = Arrangement.spacedBy(14.dp)
+
+/** Фишка: по тапу текст вырастает и пружинит обратно. */
+@Composable
+fun Modifier.popOnTap(): Modifier = pressFx(shape = RoundedCornerShape(16.dp)) {}
+
+/** Цифры таймера «перекатываются», когда меняются. */
+@Composable
+fun RollingText(text: String, color: Color, fontSize: TextUnit) {
+    androidx.compose.foundation.layout.Row {
+        text.forEach { ch ->
+            androidx.compose.animation.AnimatedContent(
+                targetState = ch,
+                transitionSpec = {
+                    (androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn()) togetherWith
+                        (androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut())
+                },
+                label = "digit",
+            ) { c -> Text(c.toString(), color = color, fontSize = fontSize, fontFamily = ScgoFonts.pixel) }
+        }
+    }
+}

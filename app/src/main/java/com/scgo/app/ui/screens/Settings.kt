@@ -171,14 +171,9 @@ fun SettingsScreen(
         CommunitySection()
 
         SectionTitle("О приложении")
-        var taps by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
         GlassCard(Modifier.fillMaxWidth()) {
             Text(
                 "SCGO ${BuildConfig.VERSION_NAME} (бета)", color = ScgoColors.TextPrimary, fontSize = 15.sp,
-                modifier = Modifier.clickable {
-                    taps++
-                    if (taps >= 7) { taps = 0; vm.setDevMode(!s.devMode) }
-                },
             )
             Gap(4.dp)
             Text(
@@ -187,21 +182,21 @@ fun SettingsScreen(
             )
         }
 
-        // Скрыто: включается семью нажатиями на версию.
-        if (s.devMode) {
-        SectionTitle("Своя кастомизация")
-        GhostButton("Своя кастомизация", Modifier.fillMaxWidth()) { vm.startEditing() }
         SectionTitle("Для разработчиков")
         GlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Режим разработчика", color = ScgoColors.TextPrimary, fontSize = 15.sp)
-                    Text("Диагностика и служебные действия. Выключить — семь нажатий на версию", color = ScgoColors.TextDim, fontSize = 12.sp)
+                    Text("Своя кастомизация и диагностика", color = ScgoColors.TextDim, fontSize = 12.sp)
                 }
                 Switch(
                     checked = s.devMode, onCheckedChange = { vm.setDevMode(it) },
                     colors = SwitchDefaults.colors(checkedTrackColor = ScgoColors.Violet, checkedThumbColor = Color.White),
                 )
+            }
+            if (s.devMode) {
+                Gap(12.dp)
+                GradientButton("Своя кастомизация", Modifier.fillMaxWidth()) { vm.startEditing() }
             }
             if (s.devMode) {
                 val diary by vm.diaryData.collectAsStateWithLifecycle()
@@ -233,7 +228,6 @@ fun SettingsScreen(
                     }
                 }
             }
-        }
         }
         Gap(8.dp)
     }

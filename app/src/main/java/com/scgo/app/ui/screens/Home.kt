@@ -1,5 +1,7 @@
 package com.scgo.app.ui.screens
 
+import com.scgo.app.ui.theme.popOnTap
+import com.scgo.app.ui.theme.RollingText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,7 +122,7 @@ private fun PhaseBlock(settings: AppSettings, snap: DaySnapshot, todayList: List
 
 @Composable
 private fun Header(today: LocalDate) {
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+    Column(Modifier.fillMaxWidth().popOnTap().padding(top = 4.dp)) {
         Text(
             weekdayName(today).replaceFirstChar { it.uppercase() }, color = ScgoColors.TextPrimary,
             fontSize = 34.sp, fontFamily = ScgoFonts.pixel,
@@ -149,7 +151,7 @@ private fun Hero(
             Text(range, color = ScgoColors.TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = Tnum)
         }
         Gap(18.dp)
-        Text(title, color = ScgoColors.TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, lineHeight = 34.sp)
+        Text(title, modifier = Modifier.popOnTap(), color = ScgoColors.TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, lineHeight = 34.sp)
         if (subtitle.isNotBlank()) {
             Gap(4.dp)
             Text(subtitle, color = ScgoColors.TextDim, fontSize = 14.sp)
@@ -160,11 +162,7 @@ private fun Hero(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(caption, color = ScgoColors.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center)
                     Gap(4.dp)
-                    Text(
-                        fmtSec(secLeft), color = ScgoColors.TextPrimary,
-                        fontFamily = ScgoFonts.pixel,
-                        style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Normal),
-                    )
+                    RollingText(fmtSec(secLeft), ScgoColors.TextPrimary, 40.sp)
                 }
             }
         }
