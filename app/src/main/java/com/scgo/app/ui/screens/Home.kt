@@ -1,6 +1,12 @@
 package com.scgo.app.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,9 +27,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.size
@@ -67,20 +81,134 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
     val snap by vm.snapshot.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
     val todayList by vm.todayLessons.collectAsStateWithLifecycle()
-    var editingBlock by remember { mutableStateOf("") }
-    val editableBlocks = UiLayout.resolve(settings.homeLayout, UiLayout.homeKeys)
     val now by vm.now.collectAsStateWithLifecycle()
     val festive = settings.newYearOn && isNewYearSeason(today)
 
+    val defaultLayout = if (settings.customUi) {
+        UiLayout.resolve(settings.homeLayout, UiLayout.homeKeys)
+    } else {
+        UiLayout.homeKeys.map { it to true }
+    }
+    var layoutItems by remember(settings.customUi, settings.homeLayout) { mutableStateOf(defaultLayout) }
+    var editMode by remember { mutableStateOf(false) }
+    var draggingBlock by remember { mutableStateOf<String?>(null) }
+    var dragPointerY by remember { mutableFloatStateOf(0f) }
+    val itemBounds = remember { mutableStateMapOf<String, Pair<Float, Float>>() }
+    val latestItems by rememberUpdatedState(layoutItems)
+    val latestEditMode by rememberUpdatedState(editMode)
+
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        settings.visibleHomeBlocks().forEach { block ->
-            val editModifier = if (settings.customUi) {
-                Modifier.combinedClickable(onClick = {}, onLongClick = { editingBlock = block })
+        if (settings.customUi && editMode) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(ScgoColors.Surface.copy(alpha = 0.9f))
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Перетаскивай блоки. Удержи ещё раз без движения, чтобы удалить.",
+                    color = ScgoColors.TextSecondary, fontSize = 11.sp,
+                    lineHeight = 15.sp, modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { editMode = false }) {
+                    Text("Готово", color = ScgoColors.TextPrimary, fontSize = 12.sp)
+                }
+            }
+        }
+
+        layoutItems.filter { it.second }.forEach { (block, _) ->
+            val isDragging = draggingBlock == block
+            val transition = rememberInfiniteTransition(label = "home-reorder-$block")
+            val wiggle by transition.animateFloat(
+                initialValue = -0.55f,
+                targetValue = 0.55f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(115),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "home-wiggle-$block",
+            )
+
+            val reorderGesture = if (settings.customUi) {
+                Modifier.pointerInput(block) {
+                    var wasEditing = false
+                    var moved = false
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { start ->
+                            wasEditing = latestEditMode
+                            moved = false
+                            if (!wasEditing) editMode = true
+                            draggingBlock = block
+                            dragPointerY = (itemBounds[block]?.first ?: 0f) + start.y
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            if (kotlin.math.abs(amount.y) > 0.5f) moved = true
+                            dragPointerY += amount.y
+
+                            val currentVisible = latestItems.filter { it.second }
+                            val from = currentVisible.indexOfFirst { it.first == block }
+                            if (from >= 0 && currentVisible.size > 1) {
+                                val target = currentVisible.filterNot { it.first == block }
+                                    .firstOrNull { (key, _) ->
+                                        val bounds = itemBounds[key]
+                                        bounds != null && dragPointerY < bounds.first + bounds.second / 2f
+                                    }
+                                val to = if (target == null) currentVisible.lastIndex
+                                else currentVisible.indexOfFirst { it.first == target.first }
+                                if (to >= 0 && to != from) {
+                                    val visible = currentVisible.toMutableList()
+                                    val item = visible.removeAt(from)
+                                    visible.add(to, item)
+                                    layoutItems = visible + latestItems.filterNot { it.second }
+                                }
+                            }
+                        },
+                        onDragEnd = {
+                            val current = latestItems
+                            if (wasEditing && !moved) {
+                                val hidden = current.map { if (it.first == block) it.first to false else it }
+                                layoutItems = hidden
+                                vm.setHomeLayout(UiLayout.encode(hidden))
+                                editMode = true
+                            } else if (moved) {
+                                vm.setHomeLayout(UiLayout.encode(current))
+                            }
+                            draggingBlock = null
+                        },
+                        onDragCancel = {
+                            draggingBlock = null
+                        },
+                    )
+                }
             } else Modifier
-            Box(Modifier.fillMaxWidth().then(editModifier)) {
+
+            Box(
+                Modifier.fillMaxWidth()
+                    .onGloballyPositioned {
+                        itemBounds[block] = it.positionInRoot().y to it.size.height.toFloat()
+                    }
+                    .graphicsLayer {
+                        val bounds = itemBounds[block]
+                        if (isDragging && bounds != null) {
+                            translationY = dragPointerY - bounds.first - bounds.second / 2f
+                            scaleX = 1.025f
+                            scaleY = 1.025f
+                            shadowElevation = 12.dp.toPx()
+                            rotationZ = wiggle * 1.8f
+                        } else {
+                            translationY = 0f
+                            scaleX = 1f
+                            scaleY = 1f
+                            shadowElevation = 0f
+                            rotationZ = if (settings.customUi && editMode) wiggle else 0f
+                        }
+                    }
+                    .then(reorderGesture),
+            ) {
                 when (block) {
                     "HEADER" -> Header(today)
                     "CHIMES" -> if (festive) ChimesCard(now)
@@ -91,37 +219,6 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
             }
         }
         Gap(8.dp)
-    }
-
-    if (editingBlock.isNotEmpty()) {
-        val index = editableBlocks.indexOfFirst { it.first == editingBlock }
-        val title = UiLayout.homeTitles[editingBlock] ?: editingBlock
-        AlertDialog(
-            onDismissRequest = { editingBlock = "" },
-            title = { Text(title, color = ScgoColors.TextPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Элемент главной страницы", color = ScgoColors.TextDim, fontSize = 13.sp)
-                    if (index > 0) TextButton(onClick = {
-                        val list = editableBlocks.toMutableList()
-                        list.add(index - 1, list.removeAt(index))
-                        vm.setHomeLayout(UiLayout.encode(list)); editingBlock = ""
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Переместить выше", color = ScgoColors.TextPrimary) }
-                    if (index in 0 until editableBlocks.lastIndex) TextButton(onClick = {
-                        val list = editableBlocks.toMutableList()
-                        list.add(index + 1, list.removeAt(index))
-                        vm.setHomeLayout(UiLayout.encode(list)); editingBlock = ""
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Переместить ниже", color = ScgoColors.TextPrimary) }
-                    TextButton(onClick = {
-                        val list = editableBlocks.toMutableList()
-                        if (index >= 0) list[index] = list[index].first to false
-                        vm.setHomeLayout(UiLayout.encode(list)); editingBlock = ""
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Удалить", color = ScgoColors.TextPrimary) }
-                }
-            },
-            confirmButton = { TextButton(onClick = { editingBlock = "" }) { Text("Отмена", color = ScgoColors.TextSecondary) } },
-            containerColor = ScgoColors.Surface2,
-        )
     }
 }
 
