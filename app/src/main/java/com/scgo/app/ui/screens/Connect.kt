@@ -520,7 +520,6 @@ private fun DiariesContent(vm: ScgoViewModel, onOpenPage: (Int) -> Unit, onOpenE
                 Text(d.name, color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
                 Text(d.desc, color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = if (experimental) 6.dp else 12.dp))
                 if (!experimental) GradientButton("Подключить", Modifier.fillMaxWidth()) { onOpenPage(d.tab!!) }
-                }
             }
         }
         if (country == Countries.default.code && onCustom != null) {
