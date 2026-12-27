@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   build:
+    name: Build signed Release APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,44 +18,56 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Accept Android SDK licenses (SDK уже предустановлен на раннере)
+      - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build Debug + Release APK
+      - name: Build Release only
+        shell: bash
         run: |
-          chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleDebug assembleRelease --console=plain 2>&1 | tee build.log
-      - name: Verify APK signatures (fail if unsigned)
+          chmod +x gradlew
+          ./gradlew clean assembleRelease --console=plain 2>&1 | tee build.log
+      - name: Verify Release signature
+        shell: bash
         run: |
           set -euo pipefail
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)"
-          test -n "$APKSIGNER" || { echo "apksigner not found in Android SDK"; exit 1; }
-          for APK in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk; do
-            test -s "$APK" || { echo "APK not found or empty: $APK"; exit 1; }
-            echo "## Signature check: $APK" >> "$GITHUB_STEP_SUMMARY"
-            "$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
-          done
-          echo "Both APKs passed apksigner verification." >> "$GITHUB_STEP_SUMMARY"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          test -s "$APK"
+          RESULT="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"
+          echo "$RESULT"
+          grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$RESULT"
+          grep -Fq 'Number of signers: 1' <<< "$RESULT"
+          mkdir -p dist
+          cp "$APK" dist/SCGO-release.apk
+          sha256sum dist/SCGO-release.apk > dist/SHA256SUMS.txt
+          {
+            echo '## Release APK signature'
+            echo "$RESULT"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Show compile errors
         if: failure()
+        shell: bash
         run: |
           echo "## Ошибки сборки" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          grep -E "^e: |error:|What went wrong|Execution failed|Could not" build.log | sed 's#file:///home/runner/work/[^/]*/[^/]*/##' | head -60 | tee -a "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f build.log ]]; then
+            grep -E '^e: |error:|What went wrong|Execution failed|Could not' build.log | head -80 | tee -a "$GITHUB_STEP_SUMMARY" || true
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: SCGO-apk
-          path: app/build/outputs/apk/**/*.apk
-      - name: Rename APKs
-        run: |
-          mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/SCGO-debug.apk
-          cp app/build/outputs/apk/release/app-release.apk dist/SCGO-release.apk
-      - name: Publish GitHub Release (прямая ссылка на APK)
+          name: SCGO-release
+          path: |
+            dist/SCGO-release.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish GitHub Release (Release APK only)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: SCGO build ${{ github.run_number }}
-          files: dist/*.apk
+          body: "Скачивай SCGO-release.apk. Debug APK не публикуется."
+          files: |
+            dist/SCGO-release.apk
+            dist/SHA256SUMS.txt
