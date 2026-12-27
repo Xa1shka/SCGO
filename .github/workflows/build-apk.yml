@@ -25,6 +25,17 @@ jobs:
           chmod +x gradlew
           set -o pipefail
           ./gradlew assembleDebug assembleRelease --console=plain 2>&1 | tee build.log
+      - name: Verify APK signatures (fail if unsigned)
+        run: |
+          set -euo pipefail
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER" || { echo "apksigner not found in Android SDK"; exit 1; }
+          for APK in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk; do
+            test -s "$APK" || { echo "APK not found or empty: $APK"; exit 1; }
+            echo "## Signature check: $APK" >> "$GITHUB_STEP_SUMMARY"
+            "$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          echo "Both APKs passed apksigner verification." >> "$GITHUB_STEP_SUMMARY"
       - name: Show compile errors
         if: failure()
         run: |
