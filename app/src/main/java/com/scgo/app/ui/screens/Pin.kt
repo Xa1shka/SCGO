@@ -1,5 +1,11 @@
 package com.scgo.app.ui.screens
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.RepeatMode
@@ -73,22 +79,41 @@ fun PinPad(
     onComplete: (String) -> Unit,
 ) {
     var code by remember { mutableStateOf("") }
+    var attempts by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val shake = remember { Animatable(0f) }
+    // Неверный PIN: точки трясутся.
+    androidx.compose.runtime.LaunchedEffect(attempts, error) {
+        if (!error.isNullOrEmpty()) {
+            for (x in listOf(28f, -24f, 18f, -12f, 6f, 0f)) { shake.animateTo(x, tween(55)) }
+        }
+    }
     fun press(d: String) {
         if (!enabled || code.length >= PIN_LEN) return
         val n = code + d
-        if (n.length == PIN_LEN) { code = ""; onComplete(n) } else code = n
+        code = n
+        // Даём последней точке доиграть анимацию и только потом проверяем.
+        if (n.length == PIN_LEN) scope.launch { delay(320); code = ""; attempts++; onComplete(n) }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, color = ScgoColors.TextPrimary, fontSize = 22.sp, fontFamily = ScgoFonts.pixel, textAlign = TextAlign.Center)
         Gap(6.dp)
         Text(hint, color = ScgoColors.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center)
         Gap(26.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.graphicsLayer { translationX = shake.value }, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             repeat(PIN_LEN) { i ->
-                Box(
-                    Modifier.size(14.dp).clip(CircleShape)
-                        .background(if (i < code.length) Color.White else ScgoColors.Surface2),
-                )
+                val on = i < code.length
+                // Точка «прилетает»: из большой размытой собирается в чёткую.
+                val k by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = 350f), label = "dot")
+                Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(16.dp).clip(CircleShape).background(ScgoColors.Surface2))
+                    if (on) Box(
+                        Modifier.size(16.dp)
+                            .graphicsLayer { scaleX = 3f - 2f * k; scaleY = 3f - 2f * k; alpha = k.coerceIn(0f, 1f) }
+                            .blur((8f * (1f - k)).coerceAtLeast(0f).dp, BlurredEdgeTreatment.Unbounded)
+                            .clip(CircleShape).background(Color.White),
+                    )
+                }
             }
         }
         Gap(14.dp)

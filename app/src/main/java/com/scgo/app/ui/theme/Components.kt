@@ -100,8 +100,11 @@ fun AnimatedContentScope.BlurBox(
     radius: Dp = 0.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    // Размытие убрано: оно смазывало картинку и грузило GPU. Плавность даёт сам AnimatedContent.
-    Box(modifier, content = content)
+    // Размытие только на время перехода (Android 12+): в покое картинка чёткая.
+    val r by transition.animateDp(transitionSpec = { tween(300, easing = ScgoEasing) }, label = "blur") {
+        if (it == EnterExitState.Visible) 0.dp else 24.dp
+    }
+    Box(if (r > 0.5.dp) modifier.blur(r, BlurredEdgeTreatment.Unbounded) else modifier, content = content)
 }
 
 /** Нажатие с пружинным «проседанием» без стандартной волны. */
