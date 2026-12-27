@@ -32,6 +32,13 @@ import com.scgo.app.domain.UiLayout
 import com.scgo.app.ui.ScgoViewModel
 import com.scgo.app.ui.theme.ScgoColors
 import com.scgo.app.ui.theme.glass
+import com.scgo.app.domain.DayPhase
+import com.scgo.app.domain.dateLong
+import com.scgo.app.domain.fmtSec
+import com.scgo.app.domain.weekdayName
+import com.scgo.app.ui.theme.ProgressBar
+import com.scgo.app.ui.theme.ScgoFonts
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 
 /** Убирает элемент с экрана или возвращает его. */
@@ -60,7 +67,7 @@ fun DragList(
     )
     Column {
         val zone by animateFloatAsState(if (drag != null && drag !in locked) 1f else 0f, label = "zone")
-        Box(
+        if (!horizontal || drag != null) Box(
             Modifier.fillMaxWidth().height(44.dp).graphicsLayer { alpha = zone }.clip(CircleShape)
                 .background(Color.White.copy(alpha = if (armed()) 0.95f else 0.16f)),
             contentAlignment = Alignment.Center,
@@ -110,13 +117,42 @@ fun DragList(
 @Composable
 fun EditBlocks(vm: ScgoViewModel, s: AppSettings) {
     val keys = UiLayout.visible(s.homeLayout, UiLayout.homeKeys)
+    val snap by vm.snapshot.collectAsStateWithLifecycle()
+    val today by vm.today.collectAsStateWithLifecycle()
+    val (lesson, left) = when (val p = snap.phase) {
+        is DayPhase.BeforeSchool -> p.first.subject to fmtSec(p.secLeft)
+        is DayPhase.InLesson -> p.current.subject to fmtSec(p.secLeft)
+        is DayPhase.Break -> p.next.subject to fmtSec(p.secLeft)
+        else -> "Сейчас уроков нет" to ""
+    }
     DragList(
-        keys = keys, horizontal = false, step = 76.dp, locked = emptySet(),
+        keys = keys, horizontal = false, step = 108.dp, locked = emptySet(),
         onCommit = { next -> vm.setHomeLayout(next + s.homeLayout.filter { it.startsWith("!") }) },
         onDelete = { vm.setHomeLayout(shown(s.homeLayout, UiLayout.homeKeys, it, false)) },
     ) { k ->
-        Box(Modifier.fillMaxWidth().height(66.dp).glass(RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-            Text(UiLayout.homeTitles[k].orEmpty(), color = ScgoColors.TextPrimary, fontSize = 16.sp)
+        Column(
+            Modifier.fillMaxWidth().height(98.dp).glass(RoundedCornerShape(28.dp)).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            when (k) {
+                "HEADER" -> {
+                    Text(weekdayName(today).replaceFirstChar { it.uppercase() }, color = ScgoColors.TextPrimary, fontSize = 26.sp, fontFamily = ScgoFonts.pixel, maxLines = 1)
+                    Text(dateLong(today), color = ScgoColors.TextDim, fontSize = 13.sp)
+                }
+                "PHASE" -> {
+                    Text(lesson, color = ScgoColors.TextSecondary, fontSize = 14.sp, maxLines = 1)
+                    Text(left, color = ScgoColors.TextPrimary, fontSize = 30.sp, fontFamily = ScgoFonts.pixel)
+                }
+                "DAY" -> {
+                    Text("${snap.done} из ${snap.total}", color = ScgoColors.TextPrimary, fontSize = 16.sp)
+                    Spacer(Modifier.height(12.dp))
+                    ProgressBar(snap.dayProgress)
+                }
+                else -> {
+                    Text(UiLayout.homeTitles[k].orEmpty(), color = ScgoColors.TextPrimary, fontSize = 18.sp)
+                    Text(if (k == "NOTES") "Ваши записи" else "Расписание недели и задания", color = ScgoColors.TextDim, fontSize = 13.sp)
+                }
+            }
         }
     }
 }

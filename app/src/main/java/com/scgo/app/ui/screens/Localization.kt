@@ -56,7 +56,7 @@ fun ChipRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                     .clickable(shape = RoundedCornerShape(50)) { onSelect(i) }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(label, color = fg, fontSize = 13.sp, fontFamily = ScgoFonts.pixel, maxLines = 1) }
+            ) { Text(label, color = fg, fontSize = 13.sp, fontFamily = ScgoFonts.text, maxLines = 1) }
         }
     }
 }

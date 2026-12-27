@@ -117,7 +117,7 @@ fun CommunitySection() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("#баг", "#правка").forEach { tag ->
                 Text(
-                    "$tag  ⧉", color = ScgoColors.TextPrimary, fontSize = 13.sp, fontFamily = ScgoFonts.pixel,
+                    "$tag  ⧉", color = ScgoColors.TextPrimary, fontSize = 13.sp, fontFamily = ScgoFonts.text,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(ScgoColors.Surface2)
                         .clickable(shape = RoundedCornerShape(50)) { SupportLinks.copyTag(ctx, tag) }
                         .padding(horizontal = 14.dp, vertical = 8.dp),

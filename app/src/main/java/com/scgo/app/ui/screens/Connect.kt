@@ -111,7 +111,7 @@ private fun SegmentedSwitch(options: List<String>, selected: Int, onSelect: (Int
                 Box(
                     Modifier.weight(1f).fillMaxHeight().clickable(shape = shape) { onSelect(i) },
                     contentAlignment = Alignment.Center,
-                ) { Text(title, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, maxLines = 1) }
+                ) { Text(title, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.text, maxLines = 1) }
             }
         }
     }
@@ -135,7 +135,7 @@ private fun DiaryTabs(options: List<String>, selected: Int, onSelect: (Int) -> U
                     .clickable(shape = RoundedCornerShape(50)) { onSelect(i) }
                     .padding(horizontal = 18.dp, vertical = 13.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(title, color = fg, fontSize = 13.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, maxLines = 1, softWrap = false) }
+            ) { Text(title, color = fg, fontSize = 13.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.text, maxLines = 1, softWrap = false) }
         }
     }
 }

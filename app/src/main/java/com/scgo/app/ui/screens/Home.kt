@@ -56,6 +56,9 @@ import com.scgo.app.ui.theme.ScgoLayout
 import com.scgo.app.ui.theme.ScgoFonts
 import com.scgo.app.ui.theme.SectionTitle
 import java.time.LocalDate
+import java.time.LocalDateTime
+import com.scgo.app.ui.theme.NewYearCard
+import com.scgo.app.ui.theme.isNewYearSeason
 
 private val Tnum = TextStyle(fontFeatureSettings = "tnum")
 
@@ -72,9 +75,11 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
         // Порядок и набор блоков: стандартный или свой (Опции → режим разработчика → Свой интерфейс).
         val editing by vm.editing.collectAsStateWithLifecycle()
         if (editing) EditBlocks(vm, settings)
-        else settings.visibleHomeBlocks().forEach { block ->
+        else settings.visibleHomeBlocks().also { blocks ->
+            if ("HEADER" !in blocks) NewYearBlock(settings)
+        }.forEach { block ->
             when (block) {
-                "HEADER" -> Header(today)
+                "HEADER" -> { Header(today); NewYearBlock(settings) }
                 "NOTES" -> NotesCard()
                 "PHASE" -> PhaseBlock(settings, snap, todayList)
                 "DAY" -> if (snap.total > 0) DayCard(snap)
@@ -83,6 +88,13 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
         }
         Gap(8.dp)
     }
+}
+
+@Composable
+private fun NewYearBlock(settings: AppSettings) {
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); now = LocalDateTime.now() } }
+    if (settings.newYearOn && isNewYearSeason(now.toLocalDate())) NewYearCard(now)
 }
 
 @Composable
@@ -224,8 +236,8 @@ private fun FinishedCard(snap: DaySnapshot) {
 private fun DayCard(snap: DaySnapshot) {
     GlassCard(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
-            Text("${snap.done} из ${snap.total}", Modifier.weight(1f), color = ScgoColors.TextPrimary, fontFamily = ScgoFonts.pixel, fontSize = 16.sp)
-            Text(fmtSec(snap.secToDayEnd), color = ScgoColors.TextSecondary, fontFamily = ScgoFonts.pixel, fontSize = 16.sp)
+            Text("${snap.done} из ${snap.total}", Modifier.weight(1f), color = ScgoColors.TextPrimary, fontFamily = ScgoFonts.text, fontSize = 16.sp)
+            Text(fmtSec(snap.secToDayEnd), color = ScgoColors.TextSecondary, fontFamily = ScgoFonts.text, fontSize = 16.sp)
         }
         Gap(12.dp)
         ProgressBar(snap.dayProgress)

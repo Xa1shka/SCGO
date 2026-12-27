@@ -568,7 +568,7 @@ private fun AiChat(ai: AiManager) {
             Spacer(Modifier.width(8.dp))
             val canSend = generating || input.isNotBlank() || pending != null
             Box(
-                Modifier.size(44.dp).clip(CircleShape).background(if (canSend) Color.White else ScgoColors.Surface2)
+                Modifier.size(44.dp).clip(CircleShape).background(if (canSend) Color(0xFFD6D6DC) else ScgoColors.Surface2)
                     .clickable(enabled = canSend, shape = CircleShape) { if (generating) ai.stop() else send() },
                 contentAlignment = Alignment.Center,
             ) {
@@ -622,7 +622,7 @@ private fun Bubble(m: ChatMsg) {
                 .background(if (mine) ScgoColors.Surface2 else ScgoColors.Surface)
                 .padding(horizontal = 14.dp, vertical = 11.dp),
         ) {
-            if (!mine) Text("AI", color = ScgoColors.TextDim, fontSize = 11.sp, fontFamily = ScgoFonts.pixel)
+            if (!mine) Text("AI", color = ScgoColors.TextDim, fontSize = 11.sp, fontFamily = ScgoFonts.text)
             photo?.let {
                 Image(
                     it.asImageBitmap(), "Фото", contentScale = ContentScale.Fit,

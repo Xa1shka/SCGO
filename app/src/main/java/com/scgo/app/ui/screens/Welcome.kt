@@ -45,7 +45,7 @@ fun WelcomeScreen(language: com.scgo.app.domain.AppLanguage, onLanguage: (com.sc
             fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, textAlign = TextAlign.Center,
         )
         Gap(26.dp)
-        Text("ЯЗЫК", color = ScgoColors.TextDim, fontSize = 10.sp, letterSpacing = 2.6.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
+        Text("ЯЗЫК", color = ScgoColors.TextDim, fontSize = 10.sp, letterSpacing = 2.6.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.text)
         Gap(8.dp)
         LanguageSelector(language, onLanguage)
         Gap(26.dp)
@@ -69,7 +69,7 @@ fun WelcomeScreen(language: com.scgo.app.domain.AppLanguage, onLanguage: (com.sc
 private fun OptionCard(index: String, title: String, desc: String, onClick: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(index, color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, letterSpacing = 1.6.sp, modifier = Modifier.width(34.dp))
+            Text(index, color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.text, letterSpacing = 1.6.sp, modifier = Modifier.width(34.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = ScgoColors.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
                 Gap(2.dp)

@@ -139,11 +139,11 @@ fun DiaryScreen(vm: ScgoViewModel, s: AppSettings) {
 private fun SegTab(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Box(
-        modifier.clip(shape).background(if (selected) Color.White else ScgoColors.Surface2)
+        modifier.clip(shape).background(if (selected) Color(0xFFD6D6DC) else ScgoColors.Surface2)
             .clickable(shape = shape, onClick = onClick).padding(vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (selected) Color.Black else ScgoColors.TextPrimary, fontSize = 13.sp, fontFamily = ScgoFonts.pixel, maxLines = 1)
+        Text(text, color = if (selected) Color.Black else ScgoColors.TextPrimary, fontSize = 13.sp, fontFamily = ScgoFonts.text, maxLines = 1)
     }
 }
 
@@ -190,13 +190,13 @@ private fun HomeworkPage(data: DiaryData, todayEpoch: Long, focus: DiaryFocus?, 
     focus?.let { f ->
         val items = data.homeworkFor(f.epochDay, f.subject)
         GlassCard(Modifier.fillMaxWidth(), highlight = subjectColor(f.subject)) {
-            Text("Задание на урок · " + dayLabel(f.epochDay, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.pixel)
+            Text("Задание на урок · " + dayLabel(f.epochDay, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.text)
             Gap(10.dp)
             SubjectRow(f.subject, tm[f.subject.trim().lowercase()])
             if (items.isEmpty()) {
                 Text("На данный урок задание не задано.", color = ScgoColors.TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
             } else items.forEach { h ->
-                Text(h.text, color = ScgoColors.TextPrimary, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp))
+                Text(h.text.noOrphans(), color = ScgoColors.TextPrimary, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp))
             }
             Gap(10.dp)
             GhostButton("Скрыть", Modifier.fillMaxWidth(), onClick = onClearFocus)
@@ -213,11 +213,11 @@ private fun HomeworkPage(data: DiaryData, todayEpoch: Long, focus: DiaryFocus?, 
     if (upcoming.isEmpty()) EmptyCard("На ближайшие дни ничего не задано", "Ниже — задания за прошлую неделю.")
     upcoming.forEach { (day, items) ->
         GlassCard(Modifier.fillMaxWidth()) {
-            Text(dayLabel(day, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.pixel)
+            Text(dayLabel(day, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.text)
             items.forEach { h ->
                 Gap(12.dp)
                 SubjectRow(h.subject, tm[h.subject.trim().lowercase()])
-                Text(h.text, color = ScgoColors.TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
+                Text(h.text.noOrphans(), color = ScgoColors.TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
             }
         }
     }
@@ -225,11 +225,11 @@ private fun HomeworkPage(data: DiaryData, todayEpoch: Long, focus: DiaryFocus?, 
         SectionTitle("Прошедшие (7 дней)")
         past.forEach { (day, items) ->
             GlassCard(Modifier.fillMaxWidth()) {
-                Text(dayLabel(day, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.pixel)
+                Text(dayLabel(day, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.text)
                 items.forEach { h ->
                     Gap(12.dp)
                     SubjectRow(h.subject, tm[h.subject.trim().lowercase()])
-                    Text(h.text, color = ScgoColors.TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
+                    Text(h.text.noOrphans(), color = ScgoColors.TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
                 }
             }
         }
@@ -255,7 +255,7 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
 
     // Общий переключатель: меняет средний балл, итоговые и оценки по предметам.
     GlassCard(Modifier.fillMaxWidth()) {
-        Text("Период", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.pixel)
+        Text("Период", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.text)
         Gap(10.dp)
         if (years.size > 1) {
             FilterChips(years.map { yearLabel(it) }, yearIdx) { yearIdx = it; period = 0 }
@@ -324,7 +324,7 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
             val last = data.marks.filter { it.epochDay <= t }.sortedByDescending { it.epochDay }.take(3)
             if (last.isNotEmpty()) {
                 Gap(14.dp)
-                Text("Последние оценки", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.pixel)
+                Text("Последние оценки", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.text)
                 last.forEach { m ->
                     Gap(8.dp)
                     val d = LocalDate.ofEpochDay(m.epochDay)
@@ -433,7 +433,7 @@ private fun FilterChips(labels: List<String>, selected: Int, onSelect: (Int) -> 
         labels.forEachIndexed { i, t ->
             val on = i == selected
             Box(
-                Modifier.clip(RoundedCornerShape(50)).background(if (on) Color.White else ScgoColors.Surface2)
+                Modifier.clip(RoundedCornerShape(50)).background(if (on) Color(0xFFD6D6DC) else ScgoColors.Surface2)
                     .clickable(shape = RoundedCornerShape(50)) { onSelect(i) }.padding(horizontal = 16.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(t, color = if (on) Color.Black else ScgoColors.TextPrimary, fontSize = 13.sp, maxLines = 1) }
@@ -486,7 +486,7 @@ private fun SubjectMarksDialog(subject: String, data: DiaryData, initYear: Int, 
                     Gap(8.dp)
                 }
                 if (finalsYear.isNotEmpty()) {
-                    Text("Итоговые", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.pixel)
+                    Text("Итоговые", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.text)
                     finalsYear.sortedWith(compareBy(periodOrder) { it.period.trim() }).forEach { f ->
                         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(f.period, color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -502,7 +502,7 @@ private fun SubjectMarksDialog(subject: String, data: DiaryData, initYear: Int, 
                         color = ScgoColors.TextSecondary, fontSize = 13.sp,
                     )
                 } else {
-                    Text("Оценки (${shown.size})", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.pixel)
+                    Text("Оценки (${shown.size})", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.text)
                     shown.forEach { m ->
                         Gap(10.dp)
                         val d = LocalDate.ofEpochDay(m.epochDay)
@@ -614,3 +614,8 @@ private fun FinalsBlock(allFinals: List<com.scgo.app.domain.FinalMark>, year: In
         }
     }
 }
+
+/** Инициалы и слова из 1–2 букв не отрываются от следующего слова. */
+private fun String.noOrphans(): String =
+    replace(Regex("(?<![\\p{L}\\p{N}])(\\p{L}{1,2}\\.?|№) +"), "$1\u00A0")
+        .replace(Regex("(\\p{Lu}\\.)\\s*(\\p{Lu}\\.)\\s*(?=\\p{Lu})"), "$1\u00A0$2\u00A0")
