@@ -137,6 +137,13 @@ class NetSchoolClient(rawUrl: String) {
     /** Номер учебного года на сервере для года, отстоящего на [back] лет назад. Предположение: номера идут подряд. */
     fun yearIdBack(back: Int): Int = yearId - back
 
+    /** Номер года из списка самого сервера по году начала (2025 = 2025/26); null, если список не отдан. */
+    fun yearIdFor(start: Int): Int? = runCatching {
+        val arr = JSONArray(exec(req("mysettings/yearlist")))
+        (0 until arr.length()).map { arr.getJSONObject(it) }
+            .firstOrNull { it.optString("name").trim().startsWith(start.toString()) }?.getInt("id")
+    }.getOrNull()
+
     private var types: Map<Int, String>? = null
 
     /** Типы работ: id → название («Домашнее задание», «Контрольная работа», «Итоговая» ...). */
