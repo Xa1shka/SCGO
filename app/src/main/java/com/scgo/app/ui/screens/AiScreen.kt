@@ -133,7 +133,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private val Red = Color(0xFFFF6B6B)
+private val Red = Color(0xFFB8B8B8)
 
 private fun fmtSize(b: Long): String =
     if (b >= 1_000_000_000L) "%.1f ГБ".format(b / 1_000_000_000.0) else "%d МБ".format(b / 1_000_000L)

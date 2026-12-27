@@ -1,6 +1,8 @@
 package com.scgo.app.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,9 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +38,7 @@ import com.scgo.app.domain.DayPhase
 import com.scgo.app.domain.DaySnapshot
 import com.scgo.app.domain.Lesson
 import com.scgo.app.domain.Source
+import com.scgo.app.domain.UiLayout
 import com.scgo.app.domain.dateLong
 import com.scgo.app.domain.fmtHm
 import com.scgo.app.domain.lessonNo
@@ -53,29 +61,67 @@ import java.time.LocalDate
 
 private val Tnum = TextStyle(fontFeatureSettings = "tnum")
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
     val snap by vm.snapshot.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
     val todayList by vm.todayLessons.collectAsStateWithLifecycle()
+    var editingBlock by remember { mutableStateOf("") }
+    val editableBlocks = UiLayout.resolve(settings.homeLayout, UiLayout.homeKeys)
+    val now by vm.now.collectAsStateWithLifecycle()
+    val festive = settings.newYearOn && isNewYearSeason(today)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        val festive = settings.newYearOn && isNewYearSeason(today)
-        val now by vm.now.collectAsStateWithLifecycle()
-        // Порядок и набор блоков: стандартный или свой (Опции → режим разработчика → Свой интерфейс).
         settings.visibleHomeBlocks().forEach { block ->
-            when (block) {
-                "HEADER" -> Header(today)
-                "CHIMES" -> if (festive) ChimesCard(now)
-                "PHASE" -> PhaseBlock(settings, snap, todayList)
-                "DAY" -> if (snap.total > 0) DayCard(snap)
-                "EXTRAS" -> if (settings.source != Source.NONE) HomeExtras(vm, snap, today)
+            val editModifier = if (settings.customUi) {
+                Modifier.combinedClickable(onClick = {}, onLongClick = { editingBlock = block })
+            } else Modifier
+            Box(Modifier.fillMaxWidth().then(editModifier)) {
+                when (block) {
+                    "HEADER" -> Header(today)
+                    "CHIMES" -> if (festive) ChimesCard(now)
+                    "PHASE" -> PhaseBlock(settings, snap, todayList)
+                    "DAY" -> if (snap.total > 0) DayCard(snap)
+                    "EXTRAS" -> if (settings.source != Source.NONE) HomeExtras(vm, snap, today)
+                }
             }
         }
         Gap(8.dp)
+    }
+
+    if (editingBlock.isNotEmpty()) {
+        val index = editableBlocks.indexOfFirst { it.first == editingBlock }
+        val title = UiLayout.homeTitles[editingBlock] ?: editingBlock
+        AlertDialog(
+            onDismissRequest = { editingBlock = "" },
+            title = { Text(title, color = ScgoColors.TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Элемент главной страницы", color = ScgoColors.TextDim, fontSize = 13.sp)
+                    if (index > 0) TextButton(onClick = {
+                        val list = editableBlocks.toMutableList()
+                        list.add(index - 1, list.removeAt(index))
+                        vm.setHomeLayout(UiLayout.encode(list)); editingBlock = ""
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Переместить выше", color = ScgoColors.TextPrimary) }
+                    if (index in 0 until editableBlocks.lastIndex) TextButton(onClick = {
+                        val list = editableBlocks.toMutableList()
+                        list.add(index + 1, list.removeAt(index))
+                        vm.setHomeLayout(UiLayout.encode(list)); editingBlock = ""
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Переместить ниже", color = ScgoColors.TextPrimary) }
+                    TextButton(onClick = {
+                        val list = editableBlocks.toMutableList()
+                        if (index >= 0) list[index] = list[index].first to false
+                        vm.setHomeLayout(UiLayout.encode(list)); editingBlock = ""
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Удалить", color = ScgoColors.TextPrimary) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { editingBlock = "" }) { Text("Отмена", color = ScgoColors.TextSecondary) } },
+            containerColor = ScgoColors.Surface2,
+        )
     }
 }
 
@@ -118,14 +164,12 @@ private fun PhaseBlock(settings: AppSettings, snap: DaySnapshot, todayList: List
 
 @Composable
 private fun Header(today: LocalDate) {
-    Column(Modifier.fillMaxWidth().padding(top = 7.dp)) {
-        Text("SCGO", color = ScgoColors.AccentPurple, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-        Gap(5.dp)
+    Column(Modifier.fillMaxWidth().padding(top = 9.dp)) {
         Text(
             weekdayName(today).replaceFirstChar { it.uppercase() }, color = ScgoColors.TextPrimary,
-            fontSize = 32.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp,
+            fontSize = 31.sp, fontWeight = FontWeight.SemiBold, lineHeight = 36.sp,
         )
-        Text(dateLong(today), color = ScgoColors.TextDim, fontSize = 14.sp)
+        Text(dateLong(today), color = ScgoColors.TextSecondary, fontSize = 14.sp)
     }
 }
 
