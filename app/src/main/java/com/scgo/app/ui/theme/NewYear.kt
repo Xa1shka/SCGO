@@ -40,17 +40,17 @@ private class Flake(
 
 /** Падающий снег поверх интерфейса. Касания не перехватывает; кадр рисуется без перекомпозиции. */
 @Composable
-fun SnowOverlay(modifier: Modifier = Modifier, count: Int = 55) {
+fun SnowOverlay(modifier: Modifier = Modifier, count: Int = 26) {
     val flakes = remember {
         List(count) {
-            val r = 1.2f + Random.nextFloat() * 2.6f
+            val r = 0.8f + Random.nextFloat() * 1.4f
             Flake(
                 x = Random.nextFloat(), y = Random.nextFloat(), r = r,
                 speed = 0.025f + r * 0.012f + Random.nextFloat() * 0.02f,
                 amp = 0.01f + Random.nextFloat() * 0.03f,
                 freq = 0.4f + Random.nextFloat() * 0.8f,
                 phase = Random.nextFloat() * 6.28f,
-                alpha = 0.35f + Random.nextFloat() * 0.5f,
+                alpha = 0.12f + Random.nextFloat() * 0.20f,
             )
         }
     }
