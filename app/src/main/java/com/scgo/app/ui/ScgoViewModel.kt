@@ -284,6 +284,7 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setTabLayout(v: List<String>) = edit { c.settings.setTabLayout(v) }
     fun setHomeLayout(v: List<String>) = edit { c.settings.setHomeLayout(v) }
+    fun setStatsLayout(v: List<String>) = edit { c.settings.setStatsLayout(v) }
     fun setStartTab(v: String) = edit { c.settings.setStartTab(v) }
     fun setCardCorner(v: Int) = edit { c.settings.setCardCorner(v) }
     fun resetCustomUi() = edit { c.settings.resetCustomUi() }

@@ -142,6 +142,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
             BackHandler(enabled = overlay != null) { overlay = null }
             val editing by vm.editing.collectAsStateWithLifecycle()
             androidx.compose.runtime.LaunchedEffect(editing) { if (editing) tab = Tab.HOME.ordinal }
+            androidx.compose.runtime.SideEffect { com.scgo.app.ui.screens.ColorPick.editing = editing }
             BackHandler(enabled = editing && overlay == null) { vm.stopEditing() }
             // Вкладки в нужном порядке (стандартном или своём) и вкладка, на которой открывается приложение.
             val visibleTabs = s.visibleTabKeys().mapNotNull { k -> Tab.entries.firstOrNull { it.name == k } }
@@ -193,7 +194,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                         Tab.DIARY -> DiaryScreen(vm, s)
                                         Tab.AI -> com.scgo.app.ui.screens.AiScreen()
                                         Tab.WIDGETS -> WidgetsScreen(s)
-                                        Tab.STATS -> StatsScreen(vm)
+                                        Tab.STATS -> StatsScreen(vm, s)
                                         Tab.SETTINGS -> SettingsScreen(
                                             vm, s,
                                             onNetSchool = { vm.resetConnect(); overlay = Screen.CONNECT_NS },
@@ -221,6 +222,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                             BottomBar(
                                 visibleTabs, curTab, editing,
                                 onOrder = { keys -> vm.setTabLayout(keys + s.tabLayout.filter { it.startsWith("!") }) },
+                                onPick = { tab = it },
                                 onHide = { k -> vm.setTabLayout(shown(s.tabLayout, UiLayout.tabKeys, k, false, UiLayout.lockedTabs)) },
                             ) { tab = it }
                         }
@@ -246,6 +248,12 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                     onLater = { vm.markTgPrompted() },
                 )
             }
+            com.scgo.app.ui.screens.ColorPick.subject?.let { name ->
+                com.scgo.app.ui.screens.ColorPickerDialog(name, com.scgo.app.ui.theme.subjectColor(name, s.subjectColors),
+                    onDismiss = { com.scgo.app.ui.screens.ColorPick.subject = null }) { argb ->
+                    vm.setSubjectColor(name, argb); com.scgo.app.ui.screens.ColorPick.subject = null
+                }
+            }
             if (locked && pinSet) {
                 BackHandler { /* пока приложение заблокировано, «Назад» ничего не делает */ }
                 com.scgo.app.ui.screens.LockScreen(vm) { locked = false }
@@ -257,7 +265,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
 @Composable
 private fun BottomBar(
     tabs: List<Tab>, selectedOrdinal: Int, editing: Boolean,
-    onOrder: (List<String>) -> Unit, onHide: (String) -> Unit, onSelect: (Int) -> Unit,
+    onOrder: (List<String>) -> Unit, onHide: (String) -> Unit, onSelect: (Int) -> Unit, onPick: (Int) -> Unit = onSelect,
 ) {
     val selected = tabs.indexOfFirst { it.ordinal == selectedOrdinal }.coerceAtLeast(0)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -269,7 +277,7 @@ private fun BottomBar(
                 onCommit = onOrder, onDelete = onHide,
             ) { k ->
                 val t = Tab.valueOf(k)
-                Box(Modifier.width(itemW).height(52.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.width(itemW).height(52.dp).clickable { onPick(t.ordinal) }, contentAlignment = Alignment.Center) {
                     Icon(t.icon, t.title, tint = Color.White, modifier = Modifier.size(24.dp))
                 }
             } else {
