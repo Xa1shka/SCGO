@@ -88,7 +88,7 @@ fun WeekTable(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        weekdayShort(d.dayOfWeek.value), fontSize = 12.sp, fontFamily = ScgoFonts.text,
+                        weekdayShort(d.dayOfWeek.value), fontSize = 12.sp, fontFamily = ScgoFonts.pixel,
                         color = if (isToday) Color.Black else ScgoColors.TextSecondary,
                     )
                 }
@@ -98,7 +98,7 @@ fun WeekTable(
             val time = days.firstNotNullOfOrNull { d -> forDay(d).firstOrNull { it.number == n } }
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 Column(Modifier.width(36.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text("$n", color = ScgoColors.TextPrimary, fontSize = 15.sp, fontFamily = ScgoFonts.text)
+                    Text("$n", color = ScgoColors.TextPrimary, fontSize = 15.sp, fontFamily = ScgoFonts.pixel)
                     if (time != null) Text(fmtHm(time.startMin), color = ScgoColors.TextDim, fontSize = 8.sp)
                 }
                 days.forEach { d ->

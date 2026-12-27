@@ -133,7 +133,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private val Red = Color(0xFFFF6B6B)
+private val Red = Color(0xFFD0D0D5)
 
 private fun fmtSize(b: Long): String =
     if (b >= 1_000_000_000L) "%.1f ГБ".format(b / 1_000_000_000.0) else "%d МБ".format(b / 1_000_000L)
@@ -176,7 +176,7 @@ private fun ModelPickerDialog(ai: AiManager, slots: Map<String, ModelSlot>, acti
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (forced) "Скачайте модель" else "Модели ИИ", color = ScgoColors.TextPrimary, fontSize = 22.sp,
-                    fontFamily = ScgoFonts.text, modifier = Modifier.weight(1f),
+                    fontFamily = ScgoFonts.pixel, modifier = Modifier.weight(1f),
                 )
                 RoundIcon(Icons.Rounded.Close, "Закрыть") { onDismiss() }
             }
@@ -592,7 +592,7 @@ private fun EmptyChat(vision: Boolean, onAction: (String) -> Unit) {
             Icon(Icons.Rounded.AutoAwesome, null, tint = Color.Black, modifier = Modifier.size(38.dp))
         }
         Gap(16.dp)
-        Text("Чем помочь?", color = ScgoColors.TextPrimary, fontSize = 22.sp, fontFamily = ScgoFonts.text)
+        Text("Чем помочь?", color = ScgoColors.TextPrimary, fontSize = 22.sp, fontFamily = ScgoFonts.pixel)
         Gap(6.dp)
         Text(if (vision) "Задайте вопрос или пришлите фото задания" else "Задайте вопрос — отвечу на русском", color = ScgoColors.TextSecondary, fontSize = 14.sp, textAlign = TextAlign.Center)
         Gap(22.dp)
@@ -622,7 +622,7 @@ private fun Bubble(m: ChatMsg) {
                 .background(if (mine) ScgoColors.Surface2 else ScgoColors.Surface)
                 .padding(horizontal = 14.dp, vertical = 11.dp),
         ) {
-            if (!mine) Text("AI", color = ScgoColors.TextDim, fontSize = 11.sp, fontFamily = ScgoFonts.text)
+            if (!mine) Text("AI", color = ScgoColors.TextDim, fontSize = 11.sp, fontFamily = ScgoFonts.pixel)
             photo?.let {
                 Image(
                     it.asImageBitmap(), "Фото", contentScale = ContentScale.Fit,

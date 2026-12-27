@@ -62,9 +62,9 @@ fun DragList(
         val zone by animateFloatAsState(if (drag != null && drag !in locked) 1f else 0f, label = "zone")
         Box(
             Modifier.fillMaxWidth().height(44.dp).graphicsLayer { alpha = zone }.clip(CircleShape)
-                .background(Color(0xFFFF6B7A).copy(alpha = if (armed()) 0.7f else 0.2f)),
+                .background(Color.White.copy(alpha = if (armed()) 0.95f else 0.16f)),
             contentAlignment = Alignment.Center,
-        ) { Text("✕  Удалить", color = Color.White, fontSize = 14.sp) }
+        ) { Text("✕  Удалить", color = if (armed()) Color.Black else Color.White, fontSize = 14.sp) }
         Box(if (horizontal) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().height(step * order.size)) {
             keys.forEach { k ->
                 key(k) {

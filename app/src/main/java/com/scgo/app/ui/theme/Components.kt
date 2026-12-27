@@ -188,7 +188,7 @@ fun Modifier.glass(
     ticks: Boolean = false,
 ): Modifier = this.clip(shape)
     .background(Brush.linearGradient(listOf(Color.White.copy(alpha = if (bright) 0.18f else 0.11f), Color.White.copy(alpha = 0.035f))))
-    .border(1.2.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.05f), Color(0xFF8F7BFF).copy(alpha = 0.45f))), shape)
+    .border(1.2.dp, Color.White.copy(alpha = if (bright) 0.55f else 0.28f), shape)
 
 /** Глобальные размеры интерфейса, которые можно менять в «своём интерфейсе». */
 object ScgoLayout {
@@ -264,27 +264,27 @@ fun FitText(
 /** Главная кнопка: плоская белая таблетка с чёрным текстом. */
 @Composable
 fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
-    TintPill(text, modifier, Color(0xFF8F7BFF), ScgoColors.TextPrimary, enabled, onClick)
+    TintPill(text, modifier, true, Color.Black, enabled, onClick)
 
 @Composable
 fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = ScgoColors.TextPrimary, onClick: () -> Unit) =
-    TintPill(text, modifier, Color(0xFF5EEAD4), color, true, onClick)
+    TintPill(text, modifier, false, color, true, onClick)
 
-/** Кнопка-таблетка: тёмный перелив оттенка, тонкий контур и значок из трёх «уроков». */
+/** Кнопка-таблетка: белая или стеклянная с контуром. */
 @Composable
-private fun TintPill(text: String, modifier: Modifier, tint: Color, color: Color, enabled: Boolean, onClick: () -> Unit) {
+private fun TintPill(text: String, modifier: Modifier, filled: Boolean, color: Color, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Row(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
             .pressFx(enabled = enabled, shape = shape, onClick = onClick)
-            .background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.10f))), shape)
-            .border(1.dp, tint.copy(alpha = 0.65f), shape)
+            .background(if (filled) Color.White else Color.White.copy(alpha = 0.06f), shape)
+            .border(1.2.dp, Color.White.copy(alpha = if (filled) 1f else 0.45f), shape)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FitText(text, color = color, fontSize = 14.sp, minSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, wrap = true)
+        FitText(text, color = color, fontSize = 14.sp, minSize = 10.sp, fontFamily = ScgoFonts.pixel, textAlign = TextAlign.Center, wrap = true)
     }
 }
 
@@ -293,7 +293,7 @@ private fun TintPill(text: String, modifier: Modifier, tint: Color, color: Color
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     FitText(
         text, modifier = modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp),
-        color = ScgoColors.TextPrimary, fontSize = 19.sp, minSize = 12.sp, fontWeight = FontWeight.Bold, wrap = true, maxLines = 2,
+        color = ScgoColors.TextPrimary, fontSize = 18.sp, minSize = 12.sp, fontFamily = ScgoFonts.pixel, wrap = true, maxLines = 2,
     )
 }
 
@@ -357,14 +357,14 @@ fun ScgoField(
     containerColor: Color = ScgoColors.Surface,
 ) {
     OutlinedTextField(
-        value = value, onValueChange = onChange, label = { Text(label) }, singleLine = singleLine,
+        value = value, onValueChange = onChange, placeholder = { Text(label, maxLines = 1) }, singleLine = singleLine,
         modifier = modifier.fillMaxWidth(),
         keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard),
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
         shape = RoundedCornerShape(28.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Color.White.copy(alpha = 0.8f), unfocusedBorderColor = ScgoColors.Divider,
-            focusedLabelColor = Color.White, unfocusedLabelColor = ScgoColors.TextDim,
+            focusedBorderColor = Color.White.copy(alpha = 0.8f), unfocusedBorderColor = Color.White.copy(alpha = 0.35f),
+            focusedPlaceholderColor = ScgoColors.TextDim, unfocusedPlaceholderColor = ScgoColors.TextDim,
             focusedTextColor = ScgoColors.TextPrimary, unfocusedTextColor = ScgoColors.TextPrimary,
             cursorColor = Color.White,
             focusedContainerColor = containerColor, unfocusedContainerColor = containerColor,

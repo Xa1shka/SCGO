@@ -70,7 +70,7 @@ object Notifier {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openApp(ctx))
             .setAutoCancel(true)
-            .setColor(0xFF8B5CFF.toInt())
+            .setColor(0xFF8A8A92.toInt())
         b.configure()
         NotificationManagerCompat.from(ctx).notify(id, b.build())
     }

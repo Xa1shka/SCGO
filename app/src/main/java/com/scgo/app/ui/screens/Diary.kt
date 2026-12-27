@@ -84,7 +84,7 @@ fun DiaryScreen(vm: ScgoViewModel, s: AppSettings) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Дневник", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.text)
+        Text("Дневник", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.pixel)
 
         if (!s.source.synced) {
             GlassCard(Modifier.fillMaxWidth()) {
@@ -143,7 +143,7 @@ private fun SegTab(text: String, selected: Boolean, modifier: Modifier, onClick:
             .clickable(shape = shape, onClick = onClick).padding(vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (selected) Color.Black else ScgoColors.TextPrimary, fontSize = 13.sp, fontFamily = ScgoFonts.text, maxLines = 1)
+        Text(text, color = if (selected) Color.Black else ScgoColors.TextPrimary, fontSize = 13.sp, fontFamily = ScgoFonts.pixel, maxLines = 1)
     }
 }
 
@@ -190,7 +190,7 @@ private fun HomeworkPage(data: DiaryData, todayEpoch: Long, focus: DiaryFocus?, 
     focus?.let { f ->
         val items = data.homeworkFor(f.epochDay, f.subject)
         GlassCard(Modifier.fillMaxWidth(), highlight = subjectColor(f.subject)) {
-            Text("Задание на урок · " + dayLabel(f.epochDay, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.text)
+            Text("Задание на урок · " + dayLabel(f.epochDay, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.pixel)
             Gap(10.dp)
             SubjectRow(f.subject, tm[f.subject.trim().lowercase()])
             if (items.isEmpty()) {
@@ -213,7 +213,7 @@ private fun HomeworkPage(data: DiaryData, todayEpoch: Long, focus: DiaryFocus?, 
     if (upcoming.isEmpty()) EmptyCard("На ближайшие дни ничего не задано", "Ниже — задания за прошлую неделю.")
     upcoming.forEach { (day, items) ->
         GlassCard(Modifier.fillMaxWidth()) {
-            Text(dayLabel(day, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.text)
+            Text(dayLabel(day, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.pixel)
             items.forEach { h ->
                 Gap(12.dp)
                 SubjectRow(h.subject, tm[h.subject.trim().lowercase()])
@@ -225,7 +225,7 @@ private fun HomeworkPage(data: DiaryData, todayEpoch: Long, focus: DiaryFocus?, 
         SectionTitle("Прошедшие (7 дней)")
         past.forEach { (day, items) ->
             GlassCard(Modifier.fillMaxWidth()) {
-                Text(dayLabel(day, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.text)
+                Text(dayLabel(day, todayEpoch), color = ScgoColors.TextDim, fontSize = 13.sp, fontFamily = ScgoFonts.pixel)
                 items.forEach { h ->
                     Gap(12.dp)
                     SubjectRow(h.subject, tm[h.subject.trim().lowercase()])
@@ -255,7 +255,7 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
 
     // Общий переключатель: меняет средний балл, итоговые и оценки по предметам.
     GlassCard(Modifier.fillMaxWidth()) {
-        Text("Период", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.text)
+        Text("Период", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.pixel)
         Gap(10.dp)
         if (years.size > 1) {
             FilterChips(years.map { yearLabel(it) }, yearIdx) { yearIdx = it; period = 0 }
@@ -299,7 +299,7 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
             val overall = weightedAverage(scoped)
             Text(
                 overall?.let { "%.2f".format(it).replace('.', ',') } ?: "—", color = ScgoColors.TextPrimary,
-                fontFamily = ScgoFonts.text, fontSize = 34.sp,
+                fontFamily = ScgoFonts.pixel, fontSize = 34.sp,
             )
             Text("по всем оценкам ($title)", color = ScgoColors.TextDim, fontSize = 12.sp)
 
@@ -324,7 +324,7 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
             val last = data.marks.filter { it.epochDay <= t }.sortedByDescending { it.epochDay }.take(3)
             if (last.isNotEmpty()) {
                 Gap(14.dp)
-                Text("Последние оценки", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.text)
+                Text("Последние оценки", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.pixel)
                 last.forEach { m ->
                     Gap(8.dp)
                     val d = LocalDate.ofEpochDay(m.epochDay)
@@ -486,7 +486,7 @@ private fun SubjectMarksDialog(subject: String, data: DiaryData, initYear: Int, 
                     Gap(8.dp)
                 }
                 if (finalsYear.isNotEmpty()) {
-                    Text("Итоговые", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.text)
+                    Text("Итоговые", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.pixel)
                     finalsYear.sortedWith(compareBy(periodOrder) { it.period.trim() }).forEach { f ->
                         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(f.period, color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -502,7 +502,7 @@ private fun SubjectMarksDialog(subject: String, data: DiaryData, initYear: Int, 
                         color = ScgoColors.TextSecondary, fontSize = 13.sp,
                     )
                 } else {
-                    Text("Оценки (${shown.size})", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.text)
+                    Text("Оценки (${shown.size})", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.pixel)
                     shown.forEach { m ->
                         Gap(10.dp)
                         val d = LocalDate.ofEpochDay(m.epochDay)

@@ -50,15 +50,15 @@ import com.scgo.app.ui.theme.clickable
 fun TelegramIcon(size: Dp = 40.dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(size)) {
         val w = this.size.width
-        drawCircle(Color(0xFF29A9EB), w / 2f)
+        drawCircle(Color(0xFFFFFFFF), w / 2f)
         fun p(x: Float, y: Float) = Offset(x * w, y * w)
         val plane = Path().apply {
             moveTo(p(.78f, .27f).x, p(.78f, .27f).y)
             listOf(.22f to .49f, .38f to .57f, .45f to .74f, .53f to .63f, .68f to .74f).forEach { (x, y) -> lineTo(x * w, y * w) }
             close()
         }
-        drawPath(plane, Color.White)
-        drawLine(Color(0xFF29A9EB), p(.38f, .57f), p(.66f, .37f), strokeWidth = w * 0.025f)
+        drawPath(plane, Color.Black)
+        drawLine(Color.Gray, p(.38f, .57f), p(.66f, .37f), strokeWidth = w * 0.025f)
     }
 }
 
@@ -75,7 +75,7 @@ fun TelegramDialog(onJoin: () -> Unit, onLater: () -> Unit) {
         ) {
             TelegramIcon(72.dp, Modifier.scale(pulse))
             Gap(14.dp)
-            Text("Наш Telegram-канал", color = ScgoColors.TextPrimary, fontSize = 20.sp, fontFamily = ScgoFonts.text, textAlign = TextAlign.Center)
+            Text("Наш Telegram-канал", color = ScgoColors.TextPrimary, fontSize = 20.sp, fontFamily = ScgoFonts.pixel, textAlign = TextAlign.Center)
             Gap(8.dp)
             Text(
                 "Новости SCGO, обновления и общение с командой. В чате можно сообщать об ошибках и предлагать улучшения — " +
@@ -117,7 +117,7 @@ fun CommunitySection() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("#баг", "#правка").forEach { tag ->
                 Text(
-                    "$tag  ⧉", color = ScgoColors.TextPrimary, fontSize = 13.sp, fontFamily = ScgoFonts.text,
+                    "$tag  ⧉", color = ScgoColors.TextPrimary, fontSize = 13.sp, fontFamily = ScgoFonts.pixel,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(ScgoColors.Surface2)
                         .clickable(shape = RoundedCornerShape(50)) { SupportLinks.copyTag(ctx, tag) }
                         .padding(horizontal = 14.dp, vertical = 8.dp),

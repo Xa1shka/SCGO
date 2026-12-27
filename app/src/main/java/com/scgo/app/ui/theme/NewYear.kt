@@ -85,7 +85,7 @@ private fun daysWord(n: Long): String {
 fun NewYearCard(now: LocalDateTime, modifier: Modifier = Modifier) {
     GlassCard(modifier.fillMaxWidth(), corner = 24.dp) {
         if (now.month == Month.JANUARY) {
-            Text("🎄 С Новым ${now.year} годом!", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.text)
+            Text("🎄 С Новым ${now.year} годом!", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.pixel)
             Gap(4.dp)
             Text("Лёгкой учёбы и долгих каникул.", color = ScgoColors.TextDim, fontSize = 14.sp)
         } else {
@@ -96,7 +96,7 @@ fun NewYearCard(now: LocalDateTime, modifier: Modifier = Modifier) {
             Gap(4.dp)
             Text(
                 "$days ${daysWord(days)}  ${fmtSec((total % 86400).toInt())}",
-                color = ScgoColors.TextPrimary, fontFamily = ScgoFonts.text,
+                color = ScgoColors.TextPrimary, fontFamily = ScgoFonts.pixel,
                 style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Normal),
             )
         }

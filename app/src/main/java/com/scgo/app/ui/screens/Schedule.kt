@@ -142,7 +142,7 @@ fun ScheduleScreen(vm: ScgoViewModel, settings: AppSettings, onOpenDiary: () -> 
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Расписание", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.text)
+                    Text("Расписание", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
                     Text(
                         "${weekdayName(selected).replaceFirstChar { it.uppercase() }}, ${dateLong(selected)}",
                         color = ScgoColors.TextSecondary, fontSize = 14.sp,
@@ -325,8 +325,8 @@ private fun DayChip(d: LocalDate, selected: Boolean, isToday: Boolean, modifier:
             .clickable(shape = shape, onClick = onClick).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(weekdayShort(d.dayOfWeek.value), fontSize = 12.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.text, color = if (selected) Color.White else ScgoColors.TextSecondary)
-        Text("${d.dayOfMonth}", fontSize = 16.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.text, fontWeight = FontWeight.Normal, color = if (isToday) ScgoColors.Cyan else ScgoColors.TextPrimary)
+        Text(weekdayShort(d.dayOfWeek.value), fontSize = 12.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, color = if (selected) Color.White else ScgoColors.TextSecondary)
+        Text("${d.dayOfMonth}", fontSize = 16.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel, fontWeight = FontWeight.Normal, color = if (isToday) ScgoColors.Cyan else ScgoColors.TextPrimary)
     }
 }
 

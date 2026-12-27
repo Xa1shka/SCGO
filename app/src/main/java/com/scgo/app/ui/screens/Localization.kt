@@ -56,7 +56,7 @@ fun ChipRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                     .clickable(shape = RoundedCornerShape(50)) { onSelect(i) }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(label, color = fg, fontSize = 13.sp, fontFamily = ScgoFonts.text, maxLines = 1) }
+            ) { Text(label, color = fg, fontSize = 13.sp, fontFamily = ScgoFonts.pixel, maxLines = 1) }
         }
     }
 }
@@ -128,7 +128,7 @@ fun CountrySelector(selected: Country, onLanguage: (AppLanguage) -> Unit = {}, o
 fun CountrySoon(country: Country) {
     GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Скоро...", color = ScgoColors.TextPrimary, fontSize = 24.sp, fontFamily = ScgoFonts.text)
+            Text("Скоро...", color = ScgoColors.TextPrimary, fontSize = 24.sp, fontFamily = ScgoFonts.pixel)
             Gap(8.dp)
             Text(
                 "Электронные дневники для региона «${country.name}» скоро будут доступны.",
