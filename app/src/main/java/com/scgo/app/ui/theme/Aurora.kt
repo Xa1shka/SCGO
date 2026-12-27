@@ -21,8 +21,8 @@ fun Aurora() {
             val radius = size.width * r
             drawCircle(Brush.radialGradient(listOf(Color(color), Color.Transparent), center, radius), radius, center)
         }
-        blob(0x1FFFFFFF, 0.05f + 0.5f * t, 0.12f, 0.85f)
-        blob(0x14FFFFFF, 1f - 0.4f * t, 0.48f + 0.1f * t, 0.75f)
-        blob(0x10FFFFFF, 0.2f + 0.3f * t, 0.95f - 0.12f * t, 0.8f)
+        blob(0x0CFFFFFF, 0.05f + 0.5f * t, 0.12f, 0.85f)
+        blob(0x08FFFFFF, 1f - 0.4f * t, 0.48f + 0.1f * t, 0.75f)
+        blob(0x06FFFFFF, 0.2f + 0.3f * t, 0.95f - 0.12f * t, 0.8f)
     }
 }

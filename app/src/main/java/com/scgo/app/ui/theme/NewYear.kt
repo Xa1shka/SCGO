@@ -40,7 +40,7 @@ private class Flake(
 
 /** Падающий снег поверх интерфейса. Касания не перехватывает; кадр рисуется без перекомпозиции. */
 @Composable
-fun SnowOverlay(modifier: Modifier = Modifier, count: Int = 55) {
+fun SnowOverlay(modifier: Modifier = Modifier, count: Int = 35) {
     val flakes = remember {
         List(count) {
             val r = 1.2f + Random.nextFloat() * 2.6f
@@ -50,7 +50,7 @@ fun SnowOverlay(modifier: Modifier = Modifier, count: Int = 55) {
                 amp = 0.01f + Random.nextFloat() * 0.03f,
                 freq = 0.4f + Random.nextFloat() * 0.8f,
                 phase = Random.nextFloat() * 6.28f,
-                alpha = 0.35f + Random.nextFloat() * 0.5f,
+                alpha = 0.10f + Random.nextFloat() * 0.25f,
             )
         }
     }
@@ -85,7 +85,7 @@ private fun daysWord(n: Long): String {
 fun NewYearCard(now: LocalDateTime, modifier: Modifier = Modifier) {
     GlassCard(modifier.fillMaxWidth(), corner = 24.dp) {
         if (now.month == Month.JANUARY) {
-            Text("🎄 С Новым ${now.year} годом!", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.pixel)
+            Text("🎄 С Новым ${now.year} годом!", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.text)
             Gap(4.dp)
             Text("Лёгкой учёбы и долгих каникул.", color = ScgoColors.TextDim, fontSize = 14.sp)
         } else {

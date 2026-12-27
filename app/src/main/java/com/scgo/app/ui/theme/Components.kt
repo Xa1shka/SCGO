@@ -198,8 +198,9 @@ fun Modifier.glass(
     sheen: Boolean = true,
     ticks: Boolean = false,
 ): Modifier = this.clip(shape)
-    .background(Brush.linearGradient(listOf(Color.White.copy(alpha = if (bright) 0.18f else 0.11f), Color.White.copy(alpha = 0.035f))))
-    .border(1.2.dp, Color.White.copy(alpha = if (bright) 0.55f else 0.28f), shape)
+    // Стекло на чёрном: слабая заливка и тонкий блик по верхней кромке.
+    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (bright) 0.12f else 0.065f), Color.White.copy(alpha = 0.02f))))
+    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = if (bright) 0.34f else 0.20f), Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.09f))), shape)
 
 /** Глобальные размеры интерфейса, которые можно менять в «своём интерфейсе». */
 object ScgoLayout {
@@ -289,13 +290,13 @@ private fun TintPill(text: String, modifier: Modifier, filled: Boolean, color: C
         modifier
             .alpha(if (enabled) 1f else 0.4f)
             .pressFx(enabled = enabled, shape = shape, onClick = onClick)
-            .background(if (filled) Color.White else Color.White.copy(alpha = 0.06f), shape)
-            .border(1.2.dp, Color.White.copy(alpha = if (filled) 1f else 0.45f), shape)
+            .background(if (filled) Color(0xFFD6D6DC) else Color.White.copy(alpha = 0.06f), shape)
+            .border(1.2.dp, Color.White.copy(alpha = if (filled) 0.5f else 0.18f), shape)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FitText(text, color = color, fontSize = 14.sp, minSize = 10.sp, fontFamily = ScgoFonts.pixel, textAlign = TextAlign.Center, wrap = true)
+        FitText(text, color = color, fontSize = 14.sp, minSize = 10.sp, fontFamily = ScgoFonts.text, textAlign = TextAlign.Center, wrap = true)
     }
 }
 
@@ -304,7 +305,7 @@ private fun TintPill(text: String, modifier: Modifier, filled: Boolean, color: C
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     FitText(
         text, modifier = modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp),
-        color = ScgoColors.TextPrimary, fontSize = 18.sp, minSize = 12.sp, fontFamily = ScgoFonts.pixel, wrap = true, maxLines = 2,
+        color = ScgoColors.TextPrimary, fontSize = 18.sp, minSize = 12.sp, fontFamily = ScgoFonts.text, wrap = true, maxLines = 2,
     )
 }
 
@@ -355,7 +356,7 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
     FitText(
-        text, color = color, fontSize = 12.sp, minSize = 9.sp, fontFamily = ScgoFonts.pixel, wrap = true, maxLines = 2,
+        text, color = color, fontSize = 12.sp, minSize = 9.sp, fontFamily = ScgoFonts.text, wrap = true, maxLines = 2,
         modifier = modifier.clip(RoundedCornerShape(50)).background(ScgoColors.Surface2)
             .padding(horizontal = 12.dp, vertical = 5.dp),
     )

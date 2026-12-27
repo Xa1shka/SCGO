@@ -72,11 +72,12 @@ fun ScgoTheme(content: @Composable () -> Unit) {
 private fun pixelTypography(): Typography {
     val t = Typography()
     fun androidx.compose.ui.text.TextStyle.px() = copy(fontFamily = ScgoFonts.pixel)
+    fun androidx.compose.ui.text.TextStyle.tx() = copy(fontFamily = ScgoFonts.text, lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph)
     return Typography(
         displayLarge = t.displayLarge.px(), displayMedium = t.displayMedium.px(), displaySmall = t.displaySmall.px(),
         headlineLarge = t.headlineLarge.px(), headlineMedium = t.headlineMedium.px(), headlineSmall = t.headlineSmall.px(),
-        titleLarge = t.titleLarge.px(), titleMedium = t.titleMedium.px(), titleSmall = t.titleSmall.px(),
-        bodyLarge = t.bodyLarge.px(), bodyMedium = t.bodyMedium.px(), bodySmall = t.bodySmall.px(),
-        labelLarge = t.labelLarge.px(), labelMedium = t.labelMedium.px(), labelSmall = t.labelSmall.px(),
+        titleLarge = t.titleLarge.tx(), titleMedium = t.titleMedium.tx(), titleSmall = t.titleSmall.tx(),
+        bodyLarge = t.bodyLarge.tx(), bodyMedium = t.bodyMedium.tx(), bodySmall = t.bodySmall.tx(),
+        labelLarge = t.labelLarge.tx(), labelMedium = t.labelMedium.tx(), labelSmall = t.labelSmall.tx(),
     )
 }
