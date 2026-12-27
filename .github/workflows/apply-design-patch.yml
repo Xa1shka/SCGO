@@ -6,6 +6,11 @@ on:
       - scgo-monochrome-glass-refresh
     paths:
       - '.github/scgo-design-patch-*.b64'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/scgo-design-patch-*.b64'
 
 permissions:
   contents: write
