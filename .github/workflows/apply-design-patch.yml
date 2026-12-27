@@ -1,0 +1,124 @@
+name: Apply SCGO redesign
+
+on:
+  push:
+    branches:
+      - scgo-monochrome-glass-refresh
+    paths:
+      - '.github/scgo-design-patch-*.b64'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: scgo-redesign
+  cancel-in-progress: false
+
+jobs:
+  redesign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: scgo-monochrome-glass-refresh
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Apply source changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat .github/scgo-design-patch-*.b64 > /tmp/scgo-design.patch.xz.b64
+          base64 --decode /tmp/scgo-design.patch.xz.b64 > /tmp/scgo-design.patch.xz
+          xz --test /tmp/scgo-design.patch.xz
+          xz --decompress --stdout /tmp/scgo-design.patch.xz > /tmp/scgo-design.patch
+          git apply --check /tmp/scgo-design.patch
+          git apply /tmp/scgo-design.patch
+          rm .github/scgo-design-patch-*.b64
+          git status --short
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Release APK only
+        shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew clean assembleRelease --console=plain 2>&1 | tee build.log
+
+      - name: Verify Release certificate and prepare download
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          test -s "$APK"
+          RESULT="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"
+          echo "$RESULT"
+          grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$RESULT"
+          grep -Fq 'Number of signers: 1' <<< "$RESULT"
+          mkdir -p dist
+          cp "$APK" dist/SCGO-release.apk
+          sha256sum dist/SCGO-release.apk > dist/SHA256SUMS.txt
+          {
+            echo '## SCGO Release APK'
+            echo 'APK signed successfully; release will contain Release build only.'
+            echo 'Certificate verification details:'
+            echo "$RESULT"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit changes to redesign branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Redesign SCGO with monochrome liquid glass UI"
+          git push origin HEAD:scgo-monochrome-glass-refresh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCGO-release
+          path: |
+            dist/SCGO-release.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish signed Release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="redesign-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" dist/SCGO-release.apk dist/SHA256SUMS.txt \
+            --title "SCGO monochrome glass redesign" \
+            --notes "Signed Release APK. Debug build is not included."
+
+      - name: Open pull request and merge when repository rules allow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PR_URL="$(gh pr list --head scgo-monochrome-glass-refresh --base main --state open --json url --jq '.[0].url')"
+          if [[ -z "$PR_URL" ]]; then
+            PR_URL="$(gh pr create --base main --head scgo-monochrome-glass-refresh \
+              --title "SCGO: monochrome liquid glass redesign" \
+              --body "Обновление интерфейса: монохромная палитра, жидкое стекло, округлая типографика, переработанные куранты и управление блоками/вкладками долгим нажатием. CI собирает и проверяет только подписанный Release APK.")"
+          fi
+          echo "Pull request: $PR_URL" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh pr merge "$PR_URL" --squash --delete-branch || {
+            echo "Автоматическое слияние ограничено правилами репозитория. PR оставлен открытым: $PR_URL" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
