@@ -180,7 +180,11 @@ class ScheduleRepository(
         }
     }
 
-    private fun portalOf(s: Source) = if (s == Source.MOSREG) DnevnikPortal.MOSREG else DnevnikPortal.DNEVNIK
+    private fun portalOf(s: Source) = when (s) {
+        Source.MOSREG -> DnevnikPortal.MOSREG
+        Source.KUNDELIK -> DnevnikPortal.KUNDELIK
+        else -> DnevnikPortal.DNEVNIK
+    }
 
     suspend fun connectDnevnik(token: String?, portal: DnevnikPortal = DnevnikPortal.DNEVNIK) {
         withContext(Dispatchers.IO) {
@@ -189,7 +193,11 @@ class ScheduleRepository(
             val ctx = DnevnikRuClient(t, portal).context() // проверка: токен реально работает
             disconnectAccounts()
             secure.put("dn_token", t)
-            settings.setSource(if (portal == DnevnikPortal.MOSREG) Source.MOSREG else Source.DNEVNIK, ctx.title.ifBlank { portal.title })
+            settings.setSource(when (portal) {
+                DnevnikPortal.MOSREG -> Source.MOSREG
+                DnevnikPortal.KUNDELIK -> Source.KUNDELIK
+                else -> Source.DNEVNIK
+            }, ctx.title.ifBlank { portal.title })
             if (settings.flow.first().autoSync) SyncScheduler.enable(appContext)
         }
     }
@@ -237,7 +245,7 @@ class ScheduleRepository(
                     when (s.source) {
                         Source.NETSCHOOL -> syncNetSchool()
                         Source.ELJUR -> syncEljur()
-                        Source.DNEVNIK, Source.MOSREG -> syncDnevnik(s.source)
+                        Source.DNEVNIK, Source.MOSREG, Source.KUNDELIK -> syncDnevnik(s.source)
                         else -> syncMosh()
                     }
                 }
@@ -457,7 +465,7 @@ class ScheduleRepository(
                     when (s.source) {
                         Source.NETSCHOOL -> historyNetSchool(from, to)
                         Source.ELJUR -> historyEljur(from, to, today)
-                        Source.DNEVNIK, Source.MOSREG -> historyDnevnik(s.source, from, to, today)
+                        Source.DNEVNIK, Source.MOSREG, Source.KUNDELIK -> historyDnevnik(s.source, from, to, today)
                         else -> historyMosh(from, to, today)
                     }
                 }
@@ -494,7 +502,7 @@ class ScheduleRepository(
                     when (s.source) {
                         Source.NETSCHOOL -> pastNetSchool(from, to, curY - year)
                         Source.ELJUR -> pastEljur(from)
-                        Source.DNEVNIK, Source.MOSREG -> pastDnevnik(s.source, from)
+                        Source.DNEVNIK, Source.MOSREG, Source.KUNDELIK -> pastDnevnik(s.source, from)
                         else -> pastMosh(from, to)
                     }
                 }

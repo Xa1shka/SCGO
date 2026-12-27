@@ -1,5 +1,10 @@
 package com.scgo.app.ui.theme
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
@@ -12,7 +17,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable as foundationClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -51,7 +55,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
@@ -175,7 +178,7 @@ fun Modifier.pressFx(
 fun Modifier.clickable(enabled: Boolean = true, shape: Shape? = null, onClick: () -> Unit): Modifier =
     pressFx(enabled = enabled, shape = shape ?: RoundedCornerShape(12.dp), blurRadius = 3.dp, pressedScale = 0.97f, onClick = onClick)
 
-/** Тёмная поверхность с едва заметным холодным оттенком. */
+/** Плоская поверхность: один цвет, без градиентов, бликов и обводок. Параметры оставлены для совместимости. */
 @Composable
 fun Modifier.glass(
     shape: Shape = RoundedCornerShape(22.dp),
@@ -218,10 +221,7 @@ fun GlassCard(
             translationY = (1f - p) * 22f
         }
     if (onClick != null) m = m.pressFx(shape = shape, blurRadius = 3.dp, pressedScale = 0.98f, onClick = onClick)
-    val edge = Brush.linearGradient(
-        listOf(ScgoColors.AccentPurple.copy(alpha = 0.26f), Color.White.copy(alpha = 0.035f), ScgoColors.AccentBlue.copy(alpha = 0.22f)),
-    )
-    Column(m.glass(shape, bright = highlight != null).border(0.8.dp, edge, shape).padding(contentPadding), content = content)
+    Column(m.glass(shape, bright = highlight != null).padding(contentPadding), content = content)
 }
 
 /**
@@ -259,41 +259,38 @@ fun FitText(
     )
 }
 
-/** Основная кнопка: тёмная таблетка с мягким фиолетово-голубым контуром. */
+/** Главная кнопка: плоская белая таблетка с чёрным текстом. */
 @Composable
-fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
+    TintPill(text, modifier, Color(0xFF9B6CFF), ScgoColors.TextPrimary, enabled, onClick)
+
+@Composable
+fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = ScgoColors.TextPrimary, onClick: () -> Unit) =
+    TintPill(text, modifier, Color(0xFF4C8DFF), color, true, onClick)
+
+/** Кнопка-таблетка: тёмный перелив оттенка, тонкий контур и значок из трёх «уроков». */
+@Composable
+private fun TintPill(text: String, modifier: Modifier, tint: Color, color: Color, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
-    val edge = Brush.linearGradient(listOf(ScgoColors.AccentPurple, ScgoColors.AccentBlue))
-    val fill = Brush.linearGradient(
-        listOf(ScgoColors.AccentPurple.copy(alpha = 0.23f), ScgoColors.AccentBlue.copy(alpha = 0.17f)),
-    )
-    Box(
+    Row(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
             .pressFx(enabled = enabled, shape = shape, onClick = onClick)
-            .background(fill, shape)
-            .border(1.2.dp, edge, shape)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        contentAlignment = Alignment.Center,
+            .background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.10f))), shape)
+            .border(1.dp, tint.copy(alpha = 0.65f), shape)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        FitText(text, color = ScgoColors.TextPrimary, fontSize = 15.sp, minSize = 10.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel, wrap = true)
+        Canvas(Modifier.size(width = 14.dp, height = 12.dp)) {
+            val h = 2.dp.toPx()
+            listOf(1f, 0.65f, 0.85f).forEachIndexed { i, w ->
+                drawRoundRect(tint, Offset(0f, i * (size.height - h) / 2f), Size(size.width * w, h), CornerRadius(h, h))
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        FitText(text, color = color, fontSize = 14.sp, minSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, wrap = true)
     }
-}
-
-/** Вторичная кнопка: почти чёрная таблетка с тонкой градиентной обводкой. */
-@Composable
-fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = ScgoColors.TextPrimary, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
-    val fill = Brush.linearGradient(
-        listOf(Color.White.copy(alpha = 0.045f), ScgoColors.AccentPurple.copy(alpha = 0.045f), ScgoColors.AccentBlue.copy(alpha = 0.035f)),
-    )
-    Box(
-        modifier.pressFx(shape = shape, onClick = onClick)
-            .background(fill, shape)
-            .border(0.9.dp, Brush.linearGradient(listOf(ScgoColors.AccentPurple.copy(alpha = 0.72f), ScgoColors.AccentBlue.copy(alpha = 0.72f))), shape)
-            .padding(horizontal = 22.dp, vertical = 13.dp),
-        contentAlignment = Alignment.Center,
-    ) { FitText(text, color = color, fontSize = 14.sp, minSize = 10.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel, wrap = true) }
 }
 
 /** Заголовок раздела: обычная серая подпись. */
@@ -301,7 +298,7 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = Scgo
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     FitText(
         text, modifier = modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp),
-        color = ScgoColors.TextSecondary, fontSize = 13.sp, minSize = 10.sp, fontFamily = ScgoFonts.pixel, wrap = true, maxLines = 2,
+        color = ScgoColors.TextPrimary, fontSize = 19.sp, minSize = 12.sp, fontWeight = FontWeight.Bold, wrap = true, maxLines = 2,
     )
 }
 
@@ -328,7 +325,7 @@ fun CountdownRing(progress: Float, modifier: Modifier = Modifier, diameter: Dp =
             )
             if (p > 0.001f) {
                 drawArc(
-                    color = ScgoColors.AccentBlue, startAngle = -90f, sweepAngle = 360f * p, useCenter = false,
+                    color = Color.White, startAngle = -90f, sweepAngle = 360f * p, useCenter = false,
                     topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
                 )
             }
@@ -344,19 +341,17 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxWidth().height(8.dp)) {
         val r = CornerRadius(size.height / 2f, size.height / 2f)
         drawRoundRect(ScgoColors.Surface2, Offset.Zero, size, r)
-        if (p > 0f) drawRoundRect(Brush.linearGradient(listOf(ScgoColors.AccentPurple, ScgoColors.AccentBlue)), Offset.Zero, Size(size.width * p, size.height), r)
+        if (p > 0f) drawRoundRect(Color.White, Offset.Zero, Size(size.width * p, size.height), r)
     }
 }
 
-/** Метка-статус: компактная тёмная таблетка с холодной контурной линией. */
+/** Метка-статус: маленькая таблетка с лёгкой заливкой. */
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(50)
     FitText(
         text, color = color, fontSize = 12.sp, minSize = 9.sp, fontFamily = ScgoFonts.pixel, wrap = true, maxLines = 2,
-        modifier = modifier.clip(shape).background(Color(0xFF111017), shape)
-            .border(0.8.dp, Brush.linearGradient(listOf(ScgoColors.AccentPurple.copy(alpha = 0.78f), ScgoColors.AccentBlue.copy(alpha = 0.72f))), shape)
-            .padding(horizontal = 11.dp, vertical = 5.dp),
+        modifier = modifier.clip(RoundedCornerShape(50)).background(ScgoColors.Surface2)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
     )
 }
 
@@ -373,10 +368,10 @@ fun ScgoField(
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
         shape = RoundedCornerShape(28.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = ScgoColors.AccentBlue, unfocusedBorderColor = ScgoColors.Divider,
-            focusedLabelColor = ScgoColors.AccentBlue, unfocusedLabelColor = ScgoColors.TextDim,
+            focusedBorderColor = Color.White.copy(alpha = 0.8f), unfocusedBorderColor = ScgoColors.Divider,
+            focusedLabelColor = Color.White, unfocusedLabelColor = ScgoColors.TextDim,
             focusedTextColor = ScgoColors.TextPrimary, unfocusedTextColor = ScgoColors.TextPrimary,
-            cursorColor = ScgoColors.AccentBlue,
+            cursorColor = Color.White,
             focusedContainerColor = containerColor, unfocusedContainerColor = containerColor,
         ),
     )

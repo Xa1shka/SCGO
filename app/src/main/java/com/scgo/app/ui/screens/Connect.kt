@@ -128,8 +128,8 @@ private fun DiaryTabs(options: List<String>, selected: Int, onSelect: (Int) -> U
     ) {
         options.forEachIndexed { i, title ->
             val on = i == selected
-            val bg by animateColorAsState(if (on) Color.White else ScgoColors.Surface, tween(220), label = "tabBg")
-            val fg by animateColorAsState(if (on) Color.Black else ScgoColors.TextDim, tween(220), label = "tabFg")
+            val bg by animateColorAsState(if (on) ScgoColors.Surface2 else Color.Transparent, tween(220), label = "tabBg")
+            val fg by animateColorAsState(if (on) ScgoColors.TextPrimary else ScgoColors.TextDim, tween(220), label = "tabFg")
             Box(
                 Modifier.clip(RoundedCornerShape(50)).background(bg)
                     .clickable(shape = RoundedCornerShape(50)) { onSelect(i) }
@@ -178,6 +178,7 @@ fun ConnectScreen(vm: ScgoViewModel, initialPage: Int, onCustom: (() -> Unit)? =
                 3 -> EljurContent(vm, onClose)
                 4 -> DnevnikContent(vm, onClose)
                 6 -> DnevnikContent(vm, onClose, DnevnikPortal.MOSREG)
+                7 -> DnevnikContent(vm, onClose, DnevnikPortal.KUNDELIK)
                 5 -> ExperimentalDiaryContent(vm, DiaryCatalog.byId(expId)) { vm.resetConnect(); page = 2 }
                 else -> DiariesContent(
                     vm,
@@ -508,7 +509,7 @@ private fun DiariesContent(vm: ScgoViewModel, onOpenPage: (Int) -> Unit, onOpenE
         if (!Countries.byCode(country).available) CountrySoon(Countries.byCode(country))
         val list = if (country == Countries.default.code) DiaryCatalog.others(country) else DiaryCatalog.forCountry(country)
         list.forEach { d ->
-            val experimental = d.tab == null
+            val experimental = d.tab == null // ещё не работает: без кнопки подключения
             GlassCard(Modifier.fillMaxWidth()) {
                 // Статус — отдельной строкой над названием, чтобы длинное название не сжималось до 1–2 букв в строке.
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -518,26 +519,7 @@ private fun DiariesContent(vm: ScgoViewModel, onOpenPage: (Int) -> Unit, onOpenE
                 Gap(10.dp)
                 Text(d.name, color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
                 Text(d.desc, color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = if (experimental) 6.dp else 12.dp))
-                if (experimental && d.status == DiaryStatus.SOON) {
-                    Text(
-                        "Автоматический вход и загрузка расписания, домашки и оценок для этой платформы ещё не реализованы. Не вводите здесь пароль: используйте только официальный сайт до появления интеграции в SCGO.",
-                        color = ScgoColors.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 12.dp),
-                    )
-                    if (d.site.isNotBlank()) {
-                        GhostButton("Открыть официальный сайт", Modifier.fillMaxWidth()) { SupportLinks.openUrl(ctx, d.site) }
-                    } else {
-                        GradientButton("Запросить подключение", Modifier.fillMaxWidth()) { SupportLinks.report(ctx, SupportLinks.TAG_FIX) }
-                    }
-                } else if (experimental) {
-                    Text(
-                        "Экспериментальный дневник: вход пока в разработке. Его нельзя считать подключённым, пока SCGO не проверит загрузку данных.",
-                        color = ScgoColors.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 12.dp),
-                    )
-                    GradientButton(if (wanted == d.id) "Выбран · подробности" else "Выбрать", Modifier.fillMaxWidth()) {
-                        vm.setWantedDiary(d.id); onOpenExp(d.id)
-                    }
-                } else {
-                    GradientButton("Подключить", Modifier.fillMaxWidth()) { onOpenPage(d.tab!!) }
+                if (!experimental) GradientButton("Подключить", Modifier.fillMaxWidth()) { onOpenPage(d.tab!!) }
                 }
             }
         }
@@ -598,8 +580,8 @@ private fun ExperimentalDiaryContent(vm: ScgoViewModel, d: com.scgo.app.domain.D
             Text(d.name, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
             Text(d.desc, color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
             Text(
-                "Для этой платформы пока нет проверенного способа входа и загрузки расписания, домашки и оценок. Не вводите пароль в сторонние формы; до появления интеграции используйте официальный сайт или «Моё расписание». " +
-                    "Можно отправить запрос на подключение в чат SCGO.",
+                "Вы выбрали этот дневник. Вход в него пока не подключён: приложение не умеет входить и загружать расписание, домашку и оценки, поэтому пока пользуйтесь «Моим расписанием». " +
+                    "Чтобы ускорить подключение, нажмите «Хочу в SCGO» — тег #правка скопируется, вставьте его в чат и напишите регион и школу.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp),
             )
             if (d.site.isNotBlank()) {

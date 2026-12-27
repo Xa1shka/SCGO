@@ -76,14 +76,6 @@ fun DiaryScreen(vm: ScgoViewModel, s: AppSettings) {
     val today by vm.today.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableIntStateOf(0) }
     val focus by vm.diaryFocus.collectAsStateWithLifecycle()
-    // Вошли в раздел: подгружаем дневник, если локальные данные ещё не загружались или устарели.
-    val freshestDataMs = maxOf(s.lastSyncMs, data.updatedMs)
-    androidx.compose.runtime.LaunchedEffect(s.source, freshestDataMs) {
-        val staleAfterMs = 15L * 60L * 1000L
-        if (s.source.synced && (freshestDataMs <= 0L || System.currentTimeMillis() - freshestDataMs >= staleAfterMs)) {
-            vm.syncNow()
-        }
-    }
     // Переход из «Уроков»: открываем вкладку с домашкой; при уходе из раздела выделение сбрасывается.
     androidx.compose.runtime.LaunchedEffect(focus) { if (focus != null) page = 0 }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.clearDiaryFocus() } }
@@ -92,15 +84,14 @@ fun DiaryScreen(vm: ScgoViewModel, s: AppSettings) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Дневник", color = ScgoColors.TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text("Домашние задания, оценки и учителя", color = ScgoColors.TextDim, fontSize = 13.sp)
+        Text("Дневник", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = ScgoFonts.pixel)
 
         if (!s.source.synced) {
             GlassCard(Modifier.fillMaxWidth()) {
                 Text("Дневник не подключён", color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Gap(6.dp)
                 Text(
-                    "Подключите NetSchool, «Мою школу», ЭлЖур, Дневник.ру или экспериментальный портал Подмосковья в Настройках — здесь появятся домашние задания, оценки и учителя.",
+                    "Подключите дневник (NetSchool, «Моя школа», ЭлЖур или Дневник.ру) в Настройках — здесь появятся домашние задания, оценки и учителя.",
                     color = ScgoColors.TextSecondary, fontSize = 13.sp,
                 )
             }
@@ -122,12 +113,9 @@ fun DiaryScreen(vm: ScgoViewModel, s: AppSettings) {
                     )
                 }
                 Gap(4.dp)
-                Text("Данные сохраняются на устройстве и обновляются при входе в этот раздел.", color = ScgoColors.TextDim, fontSize = 12.sp)
+                Text("Сменить дневник можно только в Настройках", color = ScgoColors.TextDim, fontSize = 12.sp)
                 Gap(12.dp)
                 GhostButton(if (syncing) "Обновление…" else "Обновить", Modifier.fillMaxWidth()) { if (!syncing) vm.syncNow() }
-                if (syncing && data.updatedMs <= 0L) {
-                    Text("Загружаю расписание, домашние задания и оценки…", color = ScgoColors.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-                }
                 syncMsg?.let { Text(it, color = ScgoColors.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
             }
 

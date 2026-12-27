@@ -28,6 +28,7 @@ enum class DnevnikPortal(
 ) {
     DNEVNIK("dnevnik", "Дневник.ру", "dnevnik.ru", "https://api.dnevnik.ru/v2", "https://login.dnevnik.ru/oauth2", "https://login.dnevnik.ru/oauth2/done"),
     MOSREG("mosreg", "Школьный портал Московской области", "school.mosreg.ru", "https://api.school.mosreg.ru/v2", "https://login.school.mosreg.ru/oauth2", "https://login.school.mosreg.ru/oauth2/done"),
+    KUNDELIK("kundelik", "Kundelik.kz", "kundelik.kz", "https://api.kundelik.kz/v2", "https://login.kundelik.kz/oauth2", "https://login.kundelik.kz/oauth2/done"),
 }
 
 class DnevnikRuClient(private val token: String, private val portal: DnevnikPortal = DnevnikPortal.DNEVNIK) {

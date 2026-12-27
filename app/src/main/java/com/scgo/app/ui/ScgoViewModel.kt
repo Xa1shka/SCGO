@@ -277,6 +277,11 @@ class ScgoViewModel(app: Application) : AndroidViewModel(app) {
     fun setNewYear(v: Boolean) = edit { c.settings.setNewYear(v) }
     fun setLanguage(v: com.scgo.app.domain.AppLanguage) = edit { if (v.available) c.settings.setLanguage(v.code) }
     fun setCustomUi(v: Boolean) = edit { c.settings.setCustomUi(v) }
+    /** Режим «своей кастомизации»: зажатие элемента открывает перемещение и удаление. */
+    val editing = kotlinx.coroutines.flow.MutableStateFlow(false)
+    fun startEditing() { setCustomUi(true); editing.value = true }
+    fun stopEditing() { editing.value = false }
+
     fun setTabLayout(v: List<String>) = edit { c.settings.setTabLayout(v) }
     fun setHomeLayout(v: List<String>) = edit { c.settings.setHomeLayout(v) }
     fun setStartTab(v: String) = edit { c.settings.setStartTab(v) }

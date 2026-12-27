@@ -49,7 +49,7 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     vm: ScgoViewModel, s: AppSettings,
-    onNetSchool: () -> Unit, onMosh: () -> Unit, onEljur: () -> Unit, onDnevnik: () -> Unit, onCustom: () -> Unit, onUiCustomizer: () -> Unit, onBells: () -> Unit, onMosreg: () -> Unit = {}, onOther: () -> Unit = {},
+    onNetSchool: () -> Unit, onMosh: () -> Unit, onEljur: () -> Unit, onDnevnik: () -> Unit, onCustom: () -> Unit, onBells: () -> Unit, onKundelik: () -> Unit, onMosreg: () -> Unit = {}, onOther: () -> Unit = {},
     onPin: (PinMode) -> Unit,
 ) {
     val syncing by vm.syncing.collectAsStateWithLifecycle()
@@ -60,7 +60,7 @@ fun SettingsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Настройки", color = ScgoColors.TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("Настройки", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
 
         SectionTitle("Дневник и аккаунт")
         GlassCard(Modifier.fillMaxWidth()) {
@@ -85,6 +85,7 @@ fun SettingsScreen(
                     Source.NETSCHOOL -> GhostButton("Сменить аккаунт NetSchool", Modifier.fillMaxWidth(), onClick = onNetSchool)
                     Source.ELJUR -> GhostButton("Сменить аккаунт ЭлЖур", Modifier.fillMaxWidth(), onClick = onEljur)
                     Source.DNEVNIK -> GhostButton("Войти в Дневник.ру заново", Modifier.fillMaxWidth(), onClick = onDnevnik)
+                    Source.KUNDELIK -> GhostButton("Войти в Kundelik.kz заново", Modifier.fillMaxWidth(), onClick = onKundelik)
                     Source.MOSREG -> GhostButton("Войти в школьный портал заново", Modifier.fillMaxWidth(), onClick = onMosreg)
                     else -> {}
                 }
@@ -152,6 +153,8 @@ fun SettingsScreen(
             }
         }
 
+        SubjectColorsSection(vm, s)
+
         SectionTitle("Безопасность")
         GlassCard(Modifier.fillMaxWidth()) {
             val pinSet by vm.pinSet.collectAsStateWithLifecycle()
@@ -186,6 +189,8 @@ fun SettingsScreen(
 
         // Скрыто: включается семью нажатиями на версию.
         if (s.devMode) {
+        SectionTitle("Своя кастомизация")
+        GhostButton("Своя кастомизация", Modifier.fillMaxWidth()) { vm.startEditing() }
         SectionTitle("Для разработчиков")
         GlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -215,8 +220,6 @@ fun SettingsScreen(
                     appendLine("Дневник: домашка ${diary.homework.size}, оценки ${diary.marks.size}, итоговые ${diary.finals.size}, учителя ${diary.teachers.size}")
                     append("PIN-код: ${if (pinOn) "включён" else "выключен"}")
                 }
-                Gap(12.dp)
-                GhostButton("Своя кастомизация", Modifier.fillMaxWidth(), onClick = onUiCustomizer)
                 Gap(12.dp)
                 Text(report, color = ScgoColors.TextSecondary, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 Gap(12.dp)
@@ -281,7 +284,6 @@ private fun DiaryPickerCard(
     onNetSchool: () -> Unit, onMosh: () -> Unit, onEljur: () -> Unit, onDnevnik: () -> Unit, onMosreg: () -> Unit,
     onOther: () -> Unit, onCustom: () -> Unit,
 ) {
-    val ctx = LocalContext.current
     var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(s.source == Source.NONE) }
     var country by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(Countries.default.code) }
     val ru = country == Countries.default.code
@@ -301,20 +303,16 @@ private fun DiaryPickerCard(
                 Gap(12.dp)
                 CountrySelector(Countries.byCode(country), onLanguage = { vm.setLanguage(it) }) { country = it.code }
                 if (!Countries.byCode(country).available) { Gap(12.dp); CountrySoon(Countries.byCode(country)) }
-                fun openUnavailable(d: com.scgo.app.domain.Diary) {
-        if (d.site.isNotBlank()) SupportLinks.openUrl(ctx, d.site)
-        else SupportLinks.report(ctx, SupportLinks.TAG_FIX)
-    }
-    val opener: (com.scgo.app.domain.Diary) -> (() -> Unit) = { d ->
-        when (d.tab) {
-            1 -> onNetSchool
-            0 -> onMosh
-            3 -> onEljur
-            4 -> onDnevnik
-            6 -> onMosreg
-            else -> if (d.status == DiaryStatus.SOON) ({ openUnavailable(d) }) else ({ vm.setWantedDiary(d.id); onOther() })
-        }
-    }
+                val opener: (com.scgo.app.domain.Diary) -> (() -> Unit) = { d ->
+                    when (d.tab) {
+                        1 -> onNetSchool
+                        0 -> onMosh
+                        3 -> onEljur
+                        4 -> onDnevnik
+                        6 -> onMosreg
+                        else -> ({ vm.setWantedDiary(d.id); onOther() })
+                    }
+                }
                 if (ru) {
                     DiaryCatalog.main(country).forEachIndexed { i, d ->
                         Gap(12.dp)
@@ -325,16 +323,14 @@ private fun DiaryPickerCard(
                     DiaryCatalog.others(country).forEach { d ->
                         val active = (d.source != null && d.source == s.source) || (d.source == null && s.wantedDiary == d.id)
                         Gap(8.dp)
-                        PickRow("", d.name, d.desc, if (active) "Выбран" else d.status.label, active, opener(d), nested = true)
+                        PickRow("", d.name, d.desc, if (active) "Выбран" else "Бета", active, opener(d), nested = true)
                     }
                     Gap(12.dp)
                     PickRow("6", "Моё расписание", "Без электронного дневника: расписание вручную", if (s.source == Source.CUSTOM) "Выбран" else "Выбрать", s.source == Source.CUSTOM, onCustom)
                 } else {
                     DiaryCatalog.forCountry(country).forEach { d ->
                         Gap(12.dp)
-                        PickRow("", d.name, d.desc, if (s.wantedDiary == d.id) "Выбран" else d.status.label, s.wantedDiary == d.id, {
-                            if (d.status == DiaryStatus.SOON) openUnavailable(d) else { vm.setWantedDiary(d.id); onOther() }
-                        })
+                        PickRow("", d.name, d.desc, if (s.wantedDiary == d.id) "Выбран" else "Бета", s.wantedDiary == d.id, { vm.setWantedDiary(d.id); onOther() })
                     }
                 }
             }

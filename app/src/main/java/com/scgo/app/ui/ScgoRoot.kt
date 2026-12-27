@@ -25,6 +25,13 @@ import com.scgo.app.ui.theme.glass
 import com.scgo.app.ui.theme.springClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.remember
+import com.scgo.app.domain.UiLayout
+import com.scgo.app.ui.screens.EditBar
+import com.scgo.app.ui.screens.EditMenu
+import com.scgo.app.ui.screens.moved
+import com.scgo.app.ui.screens.shown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -84,7 +91,7 @@ import androidx.compose.ui.draw.blur
 import kotlin.math.abs
 import com.scgo.app.ui.theme.ScgoColors
 
-enum class Screen { WELCOME, MAIN, CONNECT_NS, CONNECT_MOSH, CONNECT_ELJUR, CONNECT_DNEVNIK, CONNECT_MOSREG, CONNECT_OTHER, CUSTOM_SETUP, UI_CUSTOMIZER, BELLS, PIN_SET, PIN_CHANGE, PIN_OFF }
+enum class Screen { WELCOME, MAIN, CONNECT_NS, CONNECT_MOSH, CONNECT_ELJUR, CONNECT_DNEVNIK, CONNECT_MOSREG, CONNECT_KUNDELIK, CONNECT_OTHER, CUSTOM_SETUP, BELLS, PIN_SET, PIN_CHANGE, PIN_OFF }
 
 private enum class Tab(val title: String, val icon: ImageVector) {
     HOME("Главная", Icons.Rounded.Home),
@@ -133,6 +140,9 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
             com.scgo.app.ui.theme.LocalGlassAlpha provides (s.glassPct / 100f)
         ) {
             BackHandler(enabled = overlay != null) { overlay = null }
+            val editing by vm.editing.collectAsStateWithLifecycle()
+            androidx.compose.runtime.LaunchedEffect(editing) { if (editing) tab = Tab.HOME.ordinal }
+            BackHandler(enabled = editing && overlay == null) { vm.stopEditing() }
             // Вкладки в нужном порядке (стандартном или своём) и вкладка, на которой открывается приложение.
             val visibleTabs = s.visibleTabKeys().mapNotNull { k -> Tab.entries.firstOrNull { it.name == k } }
             val curTab = if (visibleTabs.any { it.ordinal == tab }) tab else visibleTabs.first().ordinal
@@ -189,10 +199,10 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                             onMosh = { vm.resetConnect(); overlay = Screen.CONNECT_MOSH },
                                             onEljur = { vm.resetConnect(); overlay = Screen.CONNECT_ELJUR },
                                             onDnevnik = { vm.resetConnect(); overlay = Screen.CONNECT_DNEVNIK },
+                                            onKundelik = { vm.resetConnect(); overlay = Screen.CONNECT_KUNDELIK },
                                             onMosreg = { vm.resetConnect(); overlay = Screen.CONNECT_MOSREG },
                                             onOther = { vm.resetConnect(); overlay = Screen.CONNECT_OTHER },
                                             onCustom = { overlay = Screen.CUSTOM_SETUP },
-                                            onUiCustomizer = { overlay = Screen.UI_CUSTOMIZER },
                                             onBells = { overlay = Screen.BELLS },
                                             onPin = { m ->
                                                 overlay = when (m) {
@@ -206,16 +216,21 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                   }
                                 }
                             }
-                            BottomBar(visibleTabs, curTab) { tab = it }
+                            if (editing) EditBar(vm, s) else if (Tab.entries[curTab] != Tab.HOME) NowBar(vm) { tab = Tab.HOME.ordinal }
+                            BottomBar(
+                                visibleTabs, curTab, editing,
+                                onMove = { k, d -> vm.setTabLayout(moved(s.tabLayout, UiLayout.tabKeys, k, d, UiLayout.lockedTabs)) },
+                                onHide = { k -> vm.setTabLayout(shown(s.tabLayout, UiLayout.tabKeys, k, false, UiLayout.lockedTabs)) },
+                            ) { tab = it }
                         }
                         Screen.CONNECT_NS -> ConnectScreen(vm, initialPage = 1) { overlay = null }
                         Screen.CONNECT_MOSH -> ConnectScreen(vm, initialPage = 0) { overlay = null }
                         Screen.CONNECT_ELJUR -> ConnectScreen(vm, initialPage = 3) { overlay = null }
                         Screen.CONNECT_DNEVNIK -> ConnectScreen(vm, initialPage = 4) { overlay = null }
                         Screen.CONNECT_MOSREG -> ConnectScreen(vm, initialPage = 6, onClose = { overlay = null })
+                        Screen.CONNECT_KUNDELIK -> ConnectScreen(vm, initialPage = 7, onClose = { overlay = null })
                         Screen.CONNECT_OTHER -> ConnectScreen(vm, initialPage = 2, onClose = { overlay = null }, onCustom = { overlay = Screen.CUSTOM_SETUP })
                         Screen.CUSTOM_SETUP -> CustomSetupScreen(vm, s, firstRun = !s.onboarded) { overlay = null }
-                        Screen.UI_CUSTOMIZER -> com.scgo.app.ui.screens.UiCustomizerScreen(vm, s) { overlay = null }
                         Screen.BELLS -> BellsScreen(vm) { overlay = null }
                         Screen.PIN_SET -> com.scgo.app.ui.screens.PinSetupScreen(vm, com.scgo.app.ui.screens.PinMode.SET) { overlay = null }
                         Screen.PIN_CHANGE -> com.scgo.app.ui.screens.PinSetupScreen(vm, com.scgo.app.ui.screens.PinMode.CHANGE) { overlay = null }
@@ -239,35 +254,38 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun BottomBar(tabs: List<Tab>, selectedOrdinal: Int, onSelect: (Int) -> Unit) {
+private fun BottomBar(
+    tabs: List<Tab>, selectedOrdinal: Int, editing: Boolean,
+    onMove: (String, Int) -> Unit, onHide: (String) -> Unit, onSelect: (Int) -> Unit,
+) {
     val selected = tabs.indexOfFirst { it.ordinal == selectedOrdinal }.coerceAtLeast(0)
-    val shape = RoundedCornerShape(36.dp)
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().background(ScgoColors.Bg1)) {
         val itemW = maxWidth / tabs.size
-        val target = itemW * selected
-        val x by animateDpAsState(target, tween(320, easing = ScgoEasing), label = "tabx")
-        // Чем дальше индикатор от цели, тем сильнее он «смазывается» и вытягивается в движении.
-        val travel = (abs((target - x).value) / itemW.value).coerceIn(0f, 2f)
-        // Все вкладки одной высоты и с одним кеглем подписи: ничего не «прыгает» и не переносится.
-        Box(Modifier.fillMaxWidth().height(64.dp).clip(shape).background(ScgoColors.Bg1).border(0.8.dp, ScgoColors.Divider, shape)) {
-            Box(
-                Modifier.offset(x = x).width(itemW).fillMaxHeight().padding(horizontal = 3.dp, vertical = 5.dp)
-                    .graphicsLayer { scaleX = 1f + travel * 0.12f }
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(Brush.linearGradient(listOf(ScgoColors.AccentPurple.copy(alpha = 0.18f), ScgoColors.AccentBlue.copy(alpha = 0.13f))))
-                    .border(0.9.dp, Brush.linearGradient(listOf(ScgoColors.AccentPurple.copy(alpha = 0.68f), ScgoColors.AccentBlue.copy(alpha = 0.68f))), RoundedCornerShape(30.dp))
-            )
+        val x by animateDpAsState(itemW * selected, tween(320, easing = ScgoEasing), label = "tabx")
+        Box(Modifier.fillMaxWidth().height(64.dp)) {
+            Box(Modifier.offset(x = x).width(itemW), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.width(22.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+            }
             Row(Modifier.fillMaxSize()) {
                 tabs.forEachIndexed { i, t ->
                     val sel = i == selected
-                    val tint by animateColorAsState(if (sel) ScgoColors.AccentBlue else ScgoColors.TextDim, tween(260), label = "tint")
+                    val tint by animateColorAsState(if (sel) Color.White else ScgoColors.TextDim, tween(260), label = "tint")
                     val sc by animateFloatAsState(if (sel) 1.12f else 1f, spring(dampingRatio = 0.7f, stiffness = 450f), label = "sc")
+                    var menu by remember(t) { mutableStateOf(false) }
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().springClickable { onSelect(t.ordinal) },
+                        Modifier.weight(1f).fillMaxHeight().then(
+                            if (editing) Modifier.combinedClickable(onClick = { onSelect(t.ordinal) }, onLongClick = { menu = true })
+                            else Modifier.springClickable { onSelect(t.ordinal) }
+                        ),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
+                        EditMenu(
+                            menu, "Левее", "Правее", removable = t.name !in UiLayout.lockedTabs,
+                            onDismiss = { menu = false }, onMove = { onMove(t.name, it) }, onHide = { onHide(t.name) },
+                        )
                         Icon(
                             t.icon, contentDescription = t.title, tint = tint,
                             modifier = Modifier.size(22.dp).graphicsLayer { scaleX = sc; scaleY = sc },
@@ -280,6 +298,26 @@ private fun BottomBar(tabs: List<Tab>, selectedOrdinal: Int, onSelect: (Int) -> 
                     }
                 }
             }
+        }
+    }
+}
+
+/** Полоса «что сейчас идёт» над вкладками, как мини-плеер. */
+@Composable
+private fun NowBar(vm: ScgoViewModel, onClick: () -> Unit) {
+    val snap by vm.snapshot.collectAsStateWithLifecycle()
+    val (title, left, progress) = when (val p = snap.phase) {
+        is com.scgo.app.domain.DayPhase.InLesson -> Triple(p.current.subject, p.secLeft, p.progress)
+        is com.scgo.app.domain.DayPhase.Break -> Triple("Перемена, далее ${p.next.subject}", p.secLeft, p.progress)
+        else -> return
+    }
+    Column(Modifier.fillMaxWidth().background(ScgoColors.Bg1).clickable(onClick = onClick)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
+            Text(title, Modifier.weight(1f), color = ScgoColors.TextPrimary, fontSize = 14.sp, maxLines = 1)
+            Text(com.scgo.app.domain.fmtSec(left), color = ScgoColors.TextSecondary, fontSize = 14.sp)
+        }
+        Box(Modifier.fillMaxWidth().height(2.dp).background(ScgoColors.Divider)) {
+            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(Color.White))
         }
     }
 }

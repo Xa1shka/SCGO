@@ -66,7 +66,9 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
         val festive = settings.newYearOn && isNewYearSeason(today)
         val now by vm.now.collectAsStateWithLifecycle()
         // Порядок и набор блоков: стандартный или свой (Опции → режим разработчика → Свой интерфейс).
+        val editing by vm.editing.collectAsStateWithLifecycle()
         settings.visibleHomeBlocks().forEach { block ->
+          EditableBlock(vm, settings, block, editing) {
             when (block) {
                 "HEADER" -> Header(today)
                 "CHIMES" -> if (festive) ChimesCard(now)
@@ -74,6 +76,7 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
                 "DAY" -> if (snap.total > 0) DayCard(snap)
                 "EXTRAS" -> if (settings.source != Source.NONE) HomeExtras(vm, snap, today)
             }
+          }
         }
         Gap(8.dp)
     }
@@ -118,12 +121,10 @@ private fun PhaseBlock(settings: AppSettings, snap: DaySnapshot, todayList: List
 
 @Composable
 private fun Header(today: LocalDate) {
-    Column(Modifier.fillMaxWidth().padding(top = 7.dp)) {
-        Text("SCGO", color = ScgoColors.AccentPurple, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-        Gap(5.dp)
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Text(
             weekdayName(today).replaceFirstChar { it.uppercase() }, color = ScgoColors.TextPrimary,
-            fontSize = 32.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp,
+            fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp,
         )
         Text(dateLong(today), color = ScgoColors.TextDim, fontSize = 14.sp)
     }

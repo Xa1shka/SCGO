@@ -8,9 +8,10 @@ enum class Source(val label: String, val origin: String?) {
     MOSH("Моя школа", "mosh"),
     ELJUR("ЭлЖур", "eljur"),
     DNEVNIK("Дневник.ру", "dnevnik"),
-    MOSREG("Подмосковье", "mosreg");
+    MOSREG("Подмосковье", "mosreg"),
+    KUNDELIK("Kundelik.kz", "kundelik");
 
-    val synced: Boolean get() = this == NETSCHOOL || this == MOSH || this == ELJUR || this == DNEVNIK || this == MOSREG
+    val synced: Boolean get() = this == NETSCHOOL || this == MOSH || this == ELJUR || this == DNEVNIK || this == MOSREG || this == KUNDELIK
 }
 
 /** Урок, готовый к показу. Время — минуты от полуночи. */
