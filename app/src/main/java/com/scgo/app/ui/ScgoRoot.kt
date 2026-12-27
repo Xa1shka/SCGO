@@ -7,6 +7,10 @@ import com.scgo.app.ui.theme.ScgoEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -139,10 +143,8 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
 
     Box(
         Modifier.fillMaxSize().background(
-            Brush.radialGradient(
-                colors = listOf(Color(0xFF252525).copy(alpha = 0.42f), Color(0xFF101010), ScgoColors.Bg0),
-                center = Offset(0f, 0f),
-                radius = 1450f,
+            Brush.verticalGradient(
+                colors = listOf(Color(0xFF0D0F12), ScgoColors.Bg0, Color(0xFF060709)),
             ),
         ),
     ) {
