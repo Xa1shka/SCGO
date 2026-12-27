@@ -98,8 +98,8 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
     val latestEditMode by rememberUpdatedState(editMode)
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         if (settings.customUi && editMode) {
             Row(
@@ -264,7 +264,7 @@ private fun Header(today: LocalDate) {
     Column(Modifier.fillMaxWidth().padding(top = 9.dp)) {
         Text(
             weekdayName(today).replaceFirstChar { it.uppercase() }, color = ScgoColors.TextPrimary,
-            fontSize = 31.sp, fontWeight = FontWeight.SemiBold, lineHeight = 36.sp,
+            fontSize = 28.sp, fontWeight = FontWeight.SemiBold, lineHeight = 34.sp,
         )
         Text(dateLong(today), color = ScgoColors.TextSecondary, fontSize = 14.sp)
     }
@@ -283,28 +283,28 @@ private fun Hero(
     status: String, range: String, title: String, subtitle: String,
     caption: String, secLeft: Int, progress: Float, footer: String,
 ) {
-    GlassCard(Modifier.fillMaxWidth(), corner = ScgoLayout.corner + 4.dp, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp)) {
+    GlassCard(Modifier.fillMaxWidth(), corner = ScgoLayout.corner + 4.dp, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Pill(status, ScgoColors.TextPrimary)
             Box(Modifier.weight(1f))
             Text(range, color = ScgoColors.TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = Tnum)
         }
         Gap(18.dp)
-        Text(title, color = ScgoColors.TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, lineHeight = 34.sp)
+        Text(title, color = ScgoColors.TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, lineHeight = 30.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if (subtitle.isNotBlank()) {
             Gap(4.dp)
             Text(subtitle, color = ScgoColors.TextDim, fontSize = 14.sp)
         }
         Gap(12.dp)
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            CountdownRing(progress, diameter = 250.dp) {
+            CountdownRing(progress, diameter = 188.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(caption, color = ScgoColors.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center)
                     Gap(4.dp)
                     Text(
                         fmtSec(secLeft), color = ScgoColors.TextPrimary,
                         fontFamily = ScgoFonts.pixel,
-                        style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Normal),
+                        style = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Medium, fontFamily = ScgoFonts.pixel),
                     )
                 }
             }
@@ -321,7 +321,7 @@ private fun NextCard(label: String, l: Lesson, secTo: Int) {
         GlassCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(l.subject, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(l.subject, color = ScgoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Gap(2.dp)
                     Text(
                         listOf("Начало в ${fmtHm(l.startMin)}", lessonMeta(l)).filter { it.isNotBlank() }.joinToString(" · "),
@@ -340,7 +340,7 @@ private fun NextCard(label: String, l: Lesson, secTo: Int) {
 @Composable
 private fun InfoCard(title: String, text: String) {
     GlassCard(Modifier.fillMaxWidth(), corner = ScgoLayout.corner + 4.dp) {
-        Text(title, color = ScgoColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = ScgoColors.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         Gap(4.dp)
         Text(text, color = ScgoColors.TextDim, fontSize = 14.sp)
     }
@@ -378,7 +378,7 @@ private fun DayCard(snap: DaySnapshot) {
 @Composable
 private fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(horizontal = 12.dp)) {
-        Text(value, color = ScgoColors.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Medium, style = Tnum)
+        Text(value, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Medium, style = Tnum)
         Text(label, color = ScgoColors.TextDim, fontSize = 12.sp)
     }
 }
