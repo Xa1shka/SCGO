@@ -22,6 +22,10 @@ object UiLayout {
         "EXTRAS" to "Неделя и домашка",
     )
 
+    val statsKeys = listOf("TODAY", "WEEK", "LOAD", "SUBJECTS", "WINDOWS", "SHARE")
+    val statsTitles = mapOf("TODAY" to "Сегодня", "WEEK" to "Неделя", "LOAD" to "Нагрузка по дням",
+        "SUBJECTS" to "Предметы за неделю", "WINDOWS" to "Окна сегодня", "SHARE" to "Поделиться")
+
     const val DEFAULT_CORNER = 28
 
     /** Полный порядок элементов с признаком «виден»; неизвестные ключи отбрасываются, недостающие добавляются в конец. */

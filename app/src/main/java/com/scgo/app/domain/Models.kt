@@ -69,6 +69,7 @@ data class AppSettings(
     val tabLayout: List<String> = emptyList(),
     /** Порядок блоков главной (так же). */
     val homeLayout: List<String> = emptyList(),
+    val statsLayout: List<String> = emptyList(),
     /** Вкладка, на которой открывается приложение. */
     val startTab: String = "HOME",
     /** Скругление карточек, dp. */
