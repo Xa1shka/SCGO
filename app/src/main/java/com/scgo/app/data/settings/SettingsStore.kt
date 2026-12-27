@@ -43,6 +43,7 @@ class SettingsStore(context: Context) {
         val CUSTOM_UI = booleanPreferencesKey("custom_ui")
         val TAB_LAYOUT = stringPreferencesKey("tab_layout")
         val HOME_LAYOUT = stringPreferencesKey("home_layout")
+        val STATS_LAYOUT = stringPreferencesKey("stats_layout")
         val START_TAB = stringPreferencesKey("start_tab")
         val CARD_CORNER = intPreferencesKey("card_corner")
     }
@@ -73,6 +74,7 @@ class SettingsStore(context: Context) {
             wantedDiary = p[K.WANTED_DIARY] ?: "",
             customUi = p[K.CUSTOM_UI] ?: false,
             tabLayout = p[K.TAB_LAYOUT]?.split(",")?.filter { it.isNotBlank() }.orEmpty(),
+            statsLayout = p[K.STATS_LAYOUT]?.split(",")?.filter { it.isNotBlank() }.orEmpty(),
             homeLayout = p[K.HOME_LAYOUT]?.split(",")?.filter { it.isNotBlank() }.orEmpty(),
             startTab = p[K.START_TAB] ?: "HOME",
             cardCorner = (p[K.CARD_CORNER] ?: 28).coerceIn(8, 44),
@@ -91,13 +93,14 @@ class SettingsStore(context: Context) {
     suspend fun setTgPrompted(v: Boolean) { ctx.scgoDataStore.edit { it[K.TG_PROMPTED] = v } }
     suspend fun setCustomUi(v: Boolean) { ctx.scgoDataStore.edit { it[K.CUSTOM_UI] = v } }
     suspend fun setTabLayout(v: List<String>) { ctx.scgoDataStore.edit { it[K.TAB_LAYOUT] = v.joinToString(",") } }
+    suspend fun setStatsLayout(v: List<String>) { ctx.scgoDataStore.edit { it[K.STATS_LAYOUT] = v.joinToString(",") } }
     suspend fun setHomeLayout(v: List<String>) { ctx.scgoDataStore.edit { it[K.HOME_LAYOUT] = v.joinToString(",") } }
     suspend fun setStartTab(v: String) { ctx.scgoDataStore.edit { it[K.START_TAB] = v } }
     suspend fun setCardCorner(v: Int) { ctx.scgoDataStore.edit { it[K.CARD_CORNER] = v.coerceIn(8, 44) } }
     /** Сбросить всё «своё» оформление интерфейса к стандартному. */
     suspend fun resetCustomUi() {
         ctx.scgoDataStore.edit {
-            it.remove(K.TAB_LAYOUT); it.remove(K.HOME_LAYOUT); it.remove(K.START_TAB); it.remove(K.CARD_CORNER)
+            it.remove(K.TAB_LAYOUT); it.remove(K.HOME_LAYOUT); it.remove(K.STATS_LAYOUT); it.remove(K.START_TAB); it.remove(K.CARD_CORNER)
         }
     }
     suspend fun setWantedDiary(id: String) { ctx.scgoDataStore.edit { it[K.WANTED_DIARY] = id } }
