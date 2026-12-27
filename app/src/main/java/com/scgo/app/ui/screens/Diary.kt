@@ -255,7 +255,12 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
 
     // Общий переключатель: меняет средний балл, итоговые и оценки по предметам.
     GlassCard(Modifier.fillMaxWidth()) {
-        Text("Период", color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = ScgoFonts.text)
+        val shownMarks = data.marks.filter { academicYearOfDay(it.epochDay) == year && (period == 0 || scheme.periodOfDay(it.epochDay) == period) }
+        Text("Средний балл", color = ScgoColors.TextDim, fontSize = 13.sp)
+        Text(
+            weightedAverage(shownMarks)?.let { "%.2f".format(it).replace('.', ',') } ?: "—",
+            color = ScgoColors.TextPrimary, fontFamily = ScgoFonts.pixel, fontSize = 44.sp,
+        )
         Gap(10.dp)
         if (years.size > 1) {
             FilterChips(years.map { yearLabel(it) }, yearIdx) { yearIdx = it; period = 0 }
@@ -265,11 +270,6 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
             Gap(8.dp)
         }
         FilterChips(listOf("Весь год") + (1..scheme.count).map { scheme.label(it) }, period) { period = it }
-        Gap(8.dp)
-        Text(
-            "Выбор меняет средний балл, итоговые оценки и оценки по предметам. Прошлые годы — это прошлые классы.",
-            color = ScgoColors.TextDim, fontSize = 12.sp,
-        )
     }
 
     val title = if (period == 0) "за год ${yearLabel(year)}" else "${scheme.label(period)}, ${yearLabel(year)}"
@@ -288,7 +288,7 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
         FinalsBlock(data.finals, year, period)
     }
 
-    SectionTitle("Средний балл · $title")
+    SectionTitle("Подробнее · $title")
     val bySubject = scoped.groupBy { it.subject }.toSortedMap()
     val avgs = bySubject.mapNotNull { (subject, list) -> weightedAverage(list)?.let { Triple(subject, it, list.count { m -> markNumber(m.value) != null }) } }
     if (avgs.isEmpty()) {
@@ -296,13 +296,6 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
     } else {
         val t = today.toEpochDay()
         GlassCard(Modifier.fillMaxWidth()) {
-            val overall = weightedAverage(scoped)
-            Text(
-                overall?.let { "%.2f".format(it).replace('.', ',') } ?: "—", color = ScgoColors.TextPrimary,
-                fontFamily = ScgoFonts.pixel, fontSize = 34.sp,
-            )
-            Text("по всем оценкам ($title)", color = ScgoColors.TextDim, fontSize = 12.sp)
-
             // Последние 30 дней и серия без двоек (раньше были на главной).
             val recent = data.marks.filter { it.epochDay in (t - 30)..t }
             val avg30 = weightedAverage(recent)
@@ -392,7 +385,7 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
 private fun PastYearsCard(vm: ScgoViewModel, data: DiaryData, cur: Int) {
     val syncing by vm.syncing.collectAsStateWithLifecycle()
     val msg by vm.syncMessage.collectAsStateWithLifecycle()
-    val missing = (1..3).map { cur - it }.filter { y ->
+    val missing = (1..6).map { cur - it }.filter { y ->
         data.marks.none { academicYearOfDay(it.epochDay) == y } && data.finals.none { it.yearOr(cur) == y }
     }
     if (missing.isEmpty()) return
@@ -429,12 +422,15 @@ private fun MiniStat(label: String, value: String, modifier: Modifier = Modifier
 /** Ряд плашек-фильтров с горизонтальной прокруткой. */
 @Composable
 private fun FilterChips(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         labels.forEachIndexed { i, t ->
             val on = i == selected
+            val l = if (i == 0) 50 else 16
+            val r = if (i == labels.lastIndex) 50 else 16
+            val shape = RoundedCornerShape(topStartPercent = l, bottomStartPercent = l, topEndPercent = r, bottomEndPercent = r)
             Box(
-                Modifier.clip(RoundedCornerShape(50)).background(if (on) Color(0xFFD6D6DC) else ScgoColors.Surface2)
-                    .clickable(shape = RoundedCornerShape(50)) { onSelect(i) }.padding(horizontal = 16.dp, vertical = 9.dp),
+                Modifier.clip(shape).background(if (on) Color(0xFFD6D6DC) else ScgoColors.Surface2)
+                    .clickable(shape = shape) { onSelect(i) }.padding(horizontal = 16.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(t, color = if (on) Color.Black else ScgoColors.TextPrimary, fontSize = 13.sp, maxLines = 1) }
         }

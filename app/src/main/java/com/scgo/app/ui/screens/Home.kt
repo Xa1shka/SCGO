@@ -75,13 +75,14 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
         // Порядок и набор блоков: стандартный или свой (Опции → режим разработчика → Свой интерфейс).
         val editing by vm.editing.collectAsStateWithLifecycle()
         if (editing) EditBlocks(vm, settings)
-        else settings.visibleHomeBlocks().also { blocks ->
-            if ("HEADER" !in blocks) NewYearBlock(settings)
-        }.forEach { block ->
+        else settings.visibleHomeBlocks().forEach { block ->
             when (block) {
-                "HEADER" -> { Header(today); NewYearBlock(settings) }
+                "HEADER" -> Header(today)
                 "NOTES" -> NotesCard()
-                "PHASE" -> PhaseBlock(settings, snap, todayList)
+                "PHASE" -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PhaseBlock(settings, snap, todayList)
+                    NewYearBlock(settings)
+                }
                 "DAY" -> if (snap.total > 0) DayCard(snap)
                 "EXTRAS" -> if (settings.source != Source.NONE) HomeExtras(vm, snap, today)
             }
@@ -164,7 +165,9 @@ private fun Hero(
     status: String, range: String, title: String, subtitle: String,
     caption: String, secLeft: Int, progress: Float, footer: String,
 ) {
-    GlassCard(Modifier.fillMaxWidth(), corner = ScgoLayout.corner + 4.dp, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp)) {
+    val joined = isNewYearSeason(LocalDate.now())
+    val low = if (joined) 8.dp else 32.dp
+    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp), shapeOverride = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = low, bottomEnd = low)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(status, color = ScgoColors.TextPrimary, fontSize = 14.sp)
             Box(Modifier.weight(1f))
