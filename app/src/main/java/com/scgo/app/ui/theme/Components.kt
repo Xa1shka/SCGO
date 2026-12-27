@@ -215,9 +215,10 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(18.dp),
     highlight: Color? = null,
+    shapeOverride: Shape? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(corner)
+    val shape = shapeOverride ?: RoundedCornerShape(corner)
     val progress = remember { Animatable(0f) }
     var delayMs by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(delayMs) {
