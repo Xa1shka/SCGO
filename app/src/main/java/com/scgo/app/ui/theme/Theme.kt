@@ -10,28 +10,30 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 
 /** Монохромная основа SCGO: глубокий чёрный, графит и мягкие белые акценты. */
 object ScgoColors {
-    val Bg0 = Color(0xFF050505)
-    val Bg1 = Color(0xFF0A0A0A)
-    val Surface = Color(0xCC181818)
-    val Surface2 = Color(0xE6222222)
-    val Selected = Color(0xFF303030)
-    val Divider = Color(0xFF3B3B3B)
-    val Violet = Color(0xFFE5E5E5)
-    val Blue = Color(0xFFC9C9C9)
-    val AccentPurple = Color(0xFFF2F2F2)
-    val AccentBlue = Color(0xFFD8D8D8)
+    val Bg0 = Color(0xFF08090B)
+    val Bg1 = Color(0xFF0E1013)
+    val Surface = Color(0xE014171B)
+    val Surface2 = Color(0xF0171A1F)
+    val Selected = Color(0xFF25292E)
+    val Divider = Color(0xFF292D33)
+    val Violet = Color(0xFFB8BBC0)
+    val Blue = Color(0xFFAEB2B8)
+    val AccentPurple = Color(0xFFC4C7CC)
+    val AccentBlue = Color(0xFFADB2B9)
     /** Сохранено для совместимости со старыми настройками; активная палитра остаётся монохромной. */
-    var accent by mutableStateOf(Color(0xFFF2F2F2))
+    var accent by mutableStateOf(Color(0xFFC4C7CC))
     val Cyan: Color get() = AccentBlue
-    val TextPrimary = Color(0xFFF5F5F5)
-    val TextSecondary = Color(0xFFBDBDBD)
-    val TextDim = Color(0xFF888888)
-    val Success = Color(0xFFD6D6D6)
-    val Danger = Color(0xFFA8A8A8)
-    val Amber = Color(0xFFC5C5C5)
+    val TextPrimary = Color(0xFFE3E5E8)
+    val TextSecondary = Color(0xFFA1A5AB)
+    val TextDim = Color(0xFF777D85)
+    val Success = Color(0xFFB8C0BE)
+    val Danger = Color(0xFFA7A9AD)
+    val Amber = Color(0xFFB9B7B2)
 }
 
 /** Прозрачность стеклянных поверхностей, настраиваемая пользователем. */
@@ -73,7 +75,7 @@ fun ScgoTheme(content: @Composable () -> Unit) {
         typography = Typography(),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
-            LocalTextStyle provides MaterialTheme.typography.bodyLarge.copy(fontFamily = ScgoFonts.pixel),
+            LocalTextStyle provides MaterialTheme.typography.bodyLarge.copy(fontFamily = ScgoFonts.pixel, lineHeight = TextUnit.Unspecified, letterSpacing = 0.1.sp),
         ) {
             content()
         }

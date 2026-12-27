@@ -7,6 +7,10 @@ import com.scgo.app.ui.theme.ScgoEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,7 +20,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
@@ -60,7 +66,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,6 +80,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -130,10 +144,8 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
 
     Box(
         Modifier.fillMaxSize().background(
-            Brush.radialGradient(
-                colors = listOf(Color(0xFF252525).copy(alpha = 0.42f), Color(0xFF101010), ScgoColors.Bg0),
-                center = Offset(0f, 0f),
-                radius = 1450f,
+            Brush.verticalGradient(
+                colors = listOf(Color(0xFF0D0F12), ScgoColors.Bg0, Color(0xFF060709)),
             ),
         ),
     ) {
@@ -264,93 +276,186 @@ private fun BottomBar(
     vm: ScgoViewModel,
     onSelect: (Int) -> Unit,
 ) {
-    var editingTab by rememberSaveable { mutableStateOf("") }
+    val defaultItems = if (settings.customUi) {
+        UiLayout.resolve(settings.tabLayout, UiLayout.tabKeys, UiLayout.lockedTabs)
+    } else {
+        tabs.map { it.name to true }
+    }
+    var layoutItems by remember(settings.customUi, settings.tabLayout) { mutableStateOf(defaultItems) }
+    var editMode by rememberSaveable { mutableStateOf(false) }
     var showRestore by rememberSaveable { mutableStateOf(false) }
-    val tabItems = UiLayout.resolve(settings.tabLayout, UiLayout.tabKeys, UiLayout.lockedTabs)
+    var draggingTab by remember { mutableStateOf<String?>(null) }
+    var dragPointerX by remember { mutableFloatStateOf(0f) }
+    val positions = remember { mutableStateMapOf<String, Pair<Float, Float>>() }
+    val latestItems by rememberUpdatedState(layoutItems)
+    val latestEditMode by rememberUpdatedState(editMode)
+    val navScroll = rememberScrollState()
+    val tabMap = tabs.associateBy { it.name }
+    val visibleTabs = layoutItems.filter { it.second }.mapNotNull { tabMap[it.first] }
     val homeItems = UiLayout.resolve(settings.homeLayout, UiLayout.homeKeys)
-    val selected = tabs.indexOfFirst { it.ordinal == selectedOrdinal }.coerceAtLeast(0)
-    val shape = RoundedCornerShape(34.dp)
 
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        BoxWithConstraints(
-            Modifier.weight(1f).height(64.dp).clip(shape).glass(shape, strength = 0.96f)
-        ) {
-            val itemW = maxWidth / tabs.size
-            val target = itemW * selected
-            val x by animateDpAsState(target, tween(320, easing = ScgoEasing), label = "tabx")
-            val travel = (abs((target - x).value) / itemW.value.coerceAtLeast(1f)).coerceIn(0f, 2f)
-            Box(Modifier.fillMaxSize()) {
-                Box(
-                    Modifier.offset(x = x).width(itemW).fillMaxHeight().padding(horizontal = 3.dp, vertical = 5.dp)
-                        .graphicsLayer { scaleX = 1f + travel * 0.08f }
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(Color.White.copy(alpha = 0.11f))
-                        .border(0.8.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(28.dp)),
+        if (settings.customUi && editMode) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Перетаскивай вкладки. Удержи ещё раз без движения, чтобы убрать.",
+                    color = ScgoColors.TextDim, fontSize = 10.sp, lineHeight = 14.sp,
+                    modifier = Modifier.weight(1f),
                 )
-                Row(Modifier.fillMaxSize()) {
-                    tabs.forEachIndexed { i, t ->
-                        val sel = i == selected
-                        val tint by animateColorAsState(if (sel) ScgoColors.TextPrimary else ScgoColors.TextDim, tween(260), label = "tint")
-                        val scale by animateFloatAsState(if (sel) 1.08f else 1f, spring(dampingRatio = 0.72f, stiffness = 430f), label = "tabScale")
-                        Column(
-                            Modifier.weight(1f).fillMaxHeight().combinedClickable(
-                                onClick = { onSelect(t.ordinal) },
-                                onLongClick = { if (settings.customUi) editingTab = t.name },
+                TextButton(onClick = { editMode = false }) {
+                    Text("Готово", color = ScgoColors.TextPrimary, fontSize = 12.sp)
+                }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            val shape = RoundedCornerShape(26.dp)
+            Box(
+                Modifier.weight(1f).height(68.dp).clip(shape).glass(shape, strength = 0.78f),
+            ) {
+                Row(
+                    Modifier.fillMaxSize().horizontalScroll(navScroll)
+                        .padding(horizontal = 5.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    visibleTabs.forEach { tabItem ->
+                        val key = tabItem.name
+                        val selected = tabItem.ordinal == selectedOrdinal
+                        val dragging = draggingTab == key
+                        val transition = rememberInfiniteTransition(label = "tab-reorder-$key")
+                        val wiggle by transition.animateFloat(
+                            initialValue = -0.5f,
+                            targetValue = 0.5f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(115),
+                                repeatMode = RepeatMode.Reverse,
                             ),
+                            label = "tab-wiggle-$key",
+                        )
+                        val dragGesture = if (settings.customUi) {
+                            Modifier.pointerInput(key) {
+                                var wasEditing = false
+                                var moved = false
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { start ->
+                                        wasEditing = latestEditMode
+                                        moved = false
+                                        if (!wasEditing) editMode = true
+                                        draggingTab = key
+                                        dragPointerX = (positions[key]?.first ?: 0f) + start.x
+                                    },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        if (kotlin.math.abs(amount.x) > 0.5f) moved = true
+                                        dragPointerX += amount.x
+
+                                        val currentVisible = latestItems.filter { it.second }
+                                        val from = currentVisible.indexOfFirst { it.first == key }
+                                        if (from >= 0 && currentVisible.size > 1) {
+                                            val target = currentVisible.filterNot { it.first == key }
+                                                .firstOrNull { (name, _) ->
+                                                    val bounds = positions[name]
+                                                    bounds != null && dragPointerX < bounds.first + bounds.second / 2f
+                                                }
+                                            val to = if (target == null) currentVisible.lastIndex
+                                            else currentVisible.indexOfFirst { it.first == target.first }
+                                            if (to >= 0 && to != from) {
+                                                val visible = currentVisible.toMutableList()
+                                                val item = visible.removeAt(from)
+                                                visible.add(to, item)
+                                                layoutItems = visible + latestItems.filterNot { it.second }
+                                            }
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        val current = latestItems
+                                        if (wasEditing && !moved && key !in UiLayout.lockedTabs) {
+                                            val hidden = current.map { if (it.first == key) it.first to false else it }
+                                            layoutItems = hidden
+                                            vm.setTabLayout(UiLayout.encode(hidden))
+                                            editMode = true
+                                        } else if (moved) {
+                                            vm.setTabLayout(UiLayout.encode(current))
+                                        }
+                                        draggingTab = null
+                                    },
+                                    onDragCancel = { draggingTab = null },
+                                )
+                            }
+                        } else Modifier
+
+                        Column(
+                            Modifier.width(66.dp).fillMaxHeight()
+                                .onGloballyPositioned {
+                                    positions[key] = it.positionInRoot().x to it.size.width.toFloat()
+                                }
+                                .graphicsLayer {
+                                    if (dragging) {
+                                        translationX = dragPointerX - (positions[key]?.first ?: 0f) - (positions[key]?.second ?: 0f) / 2f
+                                        scaleX = 1.04f
+                                        scaleY = 1.04f
+                                        rotationZ = wiggle * 1.7f
+                                        shadowElevation = 10.dp.toPx()
+                                    } else {
+                                        translationX = 0f
+                                        scaleX = 1f
+                                        scaleY = 1f
+                                        rotationZ = if (settings.customUi && editMode) wiggle else 0f
+                                        shadowElevation = 0f
+                                    }
+                                }
+                                .clip(RoundedCornerShape(21.dp))
+                                .background(if (selected) Color.White.copy(alpha = 0.075f) else Color.Transparent)
+                                .then(dragGesture)
+                                .clickable(enabled = !editMode) { onSelect(tabItem.ordinal) },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Icon(t.icon, contentDescription = t.title, tint = tint, modifier = Modifier.size(21.dp).graphicsLayer { scaleX = scale; scaleY = scale })
+                            Icon(
+                                tabItem.icon, contentDescription = tabItem.title,
+                                tint = if (selected) ScgoColors.TextPrimary else ScgoColors.TextDim,
+                                modifier = Modifier.size(20.dp),
+                            )
                             Spacer(Modifier.height(4.dp))
-                            FitText(t.title, color = tint, fontSize = 10.sp, minSize = 6.sp, wrap = false, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp))
+                            Text(
+                                tabItem.title,
+                                color = if (selected) ScgoColors.TextPrimary else ScgoColors.TextDim,
+                                fontSize = 9.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
             }
-        }
-        if (settings.customUi) {
-            IconButton(onClick = { showRestore = true }, modifier = Modifier.size(42.dp)) {
-                Box(Modifier.size(40.dp).glass(RoundedCornerShape(50), strength = 0.92f), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Вернуть удалённый элемент", tint = ScgoColors.TextPrimary)
+
+            if (settings.customUi) {
+                IconButton(onClick = { showRestore = true }, modifier = Modifier.size(42.dp)) {
+                    Box(
+                        Modifier.size(40.dp).glass(RoundedCornerShape(50), strength = 0.74f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Вернуть элемент", tint = ScgoColors.TextSecondary)
+                    }
                 }
             }
         }
     }
 
-    if (editingTab.isNotEmpty()) {
-        val index = tabItems.indexOfFirst { it.first == editingTab }
-        val locked = editingTab in UiLayout.lockedTabs
-        AlertDialog(
-            onDismissRequest = { editingTab = "" },
-            title = { Text(UiLayout.tabTitles[editingTab] ?: editingTab, color = ScgoColors.TextPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Удержание вкладки открыло её настройки.", color = ScgoColors.TextDim, fontSize = 13.sp)
-                    if (index > 0) TextButton(onClick = {
-                        val list = tabItems.toMutableList(); list.add(index - 1, list.removeAt(index))
-                        vm.setTabLayout(UiLayout.encode(list)); editingTab = ""
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Переместить выше", color = ScgoColors.TextPrimary) }
-                    if (index >= 0 && index < tabItems.lastIndex) TextButton(onClick = {
-                        val list = tabItems.toMutableList(); list.add(index + 1, list.removeAt(index))
-                        vm.setTabLayout(UiLayout.encode(list)); editingTab = ""
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Переместить ниже", color = ScgoColors.TextPrimary) }
-                    if (!locked && index >= 0) TextButton(onClick = {
-                        val list = tabItems.toMutableList(); list[index] = list[index].first to false
-                        vm.setTabLayout(UiLayout.encode(list)); editingTab = ""
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Удалить", color = ScgoColors.TextPrimary) }
-                }
-            },
-            confirmButton = { TextButton(onClick = { editingTab = "" }) { Text("Отмена", color = ScgoColors.TextSecondary) } },
-            containerColor = ScgoColors.Surface2,
-        )
-    }
-
     if (showRestore) {
-        val hiddenTabs = tabItems.filterNot { it.second }
+        val hiddenTabs = UiLayout.resolve(settings.tabLayout, UiLayout.tabKeys, UiLayout.lockedTabs).filterNot { it.second }
         val hiddenHome = homeItems.filterNot { it.second }
         AlertDialog(
             onDismissRequest = { showRestore = false },
@@ -359,19 +464,31 @@ private fun BottomBar(
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Вкладки", color = ScgoColors.TextSecondary, fontSize = 12.sp)
                     if (hiddenTabs.isEmpty()) Text("Нет скрытых вкладок", color = ScgoColors.TextDim, fontSize = 12.sp)
-                    hiddenTabs.forEach { (key, _) -> TextButton(onClick = {
-                        val list = tabItems.toMutableList(); val i = list.indexOfFirst { it.first == key }
-                        if (i >= 0) list[i] = key to true
-                        vm.setTabLayout(UiLayout.encode(list)); showRestore = false
-                    }, modifier = Modifier.fillMaxWidth()) { Text(UiLayout.tabTitles[key] ?: key, color = ScgoColors.TextPrimary) } }
+                    hiddenTabs.forEach { (key, _) ->
+                        TextButton(onClick = {
+                            val list = UiLayout.resolve(settings.tabLayout, UiLayout.tabKeys, UiLayout.lockedTabs).toMutableList()
+                            val i = list.indexOfFirst { it.first == key }
+                            if (i >= 0) list[i] = key to true
+                            vm.setTabLayout(UiLayout.encode(list))
+                            showRestore = false
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(UiLayout.tabTitles[key] ?: key, color = ScgoColors.TextPrimary)
+                        }
+                    }
                     Gap(6.dp)
                     Text("Блоки главной", color = ScgoColors.TextSecondary, fontSize = 12.sp)
                     if (hiddenHome.isEmpty()) Text("Нет скрытых блоков", color = ScgoColors.TextDim, fontSize = 12.sp)
-                    hiddenHome.forEach { (key, _) -> TextButton(onClick = {
-                        val list = homeItems.toMutableList(); val i = list.indexOfFirst { it.first == key }
-                        if (i >= 0) list[i] = key to true
-                        vm.setHomeLayout(UiLayout.encode(list)); showRestore = false
-                    }, modifier = Modifier.fillMaxWidth()) { Text(UiLayout.homeTitles[key] ?: key, color = ScgoColors.TextPrimary) } }
+                    hiddenHome.forEach { (key, _) ->
+                        TextButton(onClick = {
+                            val list = homeItems.toMutableList()
+                            val i = list.indexOfFirst { it.first == key }
+                            if (i >= 0) list[i] = key to true
+                            vm.setHomeLayout(UiLayout.encode(list))
+                            showRestore = false
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(UiLayout.homeTitles[key] ?: key, color = ScgoColors.TextPrimary)
+                        }
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { showRestore = false }) { Text("Закрыть", color = ScgoColors.TextSecondary) } },

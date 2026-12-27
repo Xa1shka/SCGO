@@ -158,7 +158,7 @@ fun ChimesClock(now: LocalDateTime, modifier: Modifier = Modifier, diameter: Dp 
 @Composable
 private fun TimeBlock(value: Long, label: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.glass(RoundedCornerShape(19.dp), strength = 0.82f).padding(vertical = 10.dp),
+        modifier.glass(RoundedCornerShape(18.dp), strength = 0.76f).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AnimatedContent(
@@ -169,9 +169,9 @@ private fun TimeBlock(value: Long, label: String, modifier: Modifier = Modifier)
             },
             label = "digit",
         ) { v ->
-            Text("%02d".format(v), color = ScgoColors.TextPrimary, fontSize = 26.sp, fontFamily = ScgoFonts.pixel)
+            Text("%02d".format(v), color = ScgoColors.TextPrimary, fontSize = 21.sp, fontFamily = ScgoFonts.pixel)
         }
-        Text(label, color = ScgoColors.TextDim, fontSize = 11.sp)
+        Text(label, color = ScgoColors.TextDim, fontSize = 10.sp)
     }
 }
 
@@ -182,15 +182,15 @@ fun ChimesCard(now: LocalDateTime, modifier: Modifier = Modifier) {
     val target = LocalDateTime.of(now.year + 1, 1, 1, 0, 0)
     val total = Duration.between(now, target).seconds.coerceAtLeast(0)
     val days = total / 86400
-    GlassCard(modifier.fillMaxWidth().animateContentSize(), corner = 32.dp, contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp)) {
+    GlassCard(modifier.fillMaxWidth().animateContentSize(), corner = 30.dp, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
         Text(
-            "КУРАНТЫ · ДО НОВОГО ${now.year + 1} ГОДА", color = ScgoColors.TextSecondary, fontSize = 11.sp,
-            letterSpacing = 1.2.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            "КУРАНТЫ · ДО НОВОГО ${now.year + 1} ГОДА", color = ScgoColors.TextSecondary, fontSize = 10.sp,
+            letterSpacing = 0.7.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
         Gap(14.dp)
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ChimesClock(now, diameter = 224.dp) }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ChimesClock(now, diameter = 190.dp) }
         Gap(14.dp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             TimeBlock(days, Vacations.plural(days, "день", "дня", "дней"), Modifier.weight(1f))
             TimeBlock((total % 86400) / 3600, "часов", Modifier.weight(1f))
             TimeBlock((total % 3600) / 60, "минут", Modifier.weight(1f))

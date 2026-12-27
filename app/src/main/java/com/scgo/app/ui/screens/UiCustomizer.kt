@@ -71,15 +71,15 @@ fun UiCustomizerScreen(vm: ScgoViewModel, s: AppSettings, onBack: () -> Unit) {
 
         Text("Как это работает", color = ScgoColors.TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
         GlassCard(Modifier.fillMaxWidth()) {
-            InstructionRow("01", Icons.Rounded.TouchApp, "Зажми элемент", "На главной зажми нужный блок. В нижнем меню — саму вкладку.")
+            InstructionRow("01", Icons.Rounded.TouchApp, "Зажми и потяни", "Удерживай блок или вкладку и сразу веди пальцем в новое место. Элемент мягко покачивается, пока включено редактирование.")
             Gap(18.dp)
-            InstructionRow("02", Icons.Rounded.DeleteOutline, "Выбери действие", "В меню можно удалить элемент или переместить его выше либо ниже.")
+            InstructionRow("02", Icons.Rounded.DeleteOutline, "Чтобы удалить", "Удержи тот же элемент ещё раз, но не двигай палец. Он исчезнет без всплывающего меню.")
             Gap(18.dp)
-            InstructionRow("03", Icons.Rounded.DragHandle, "Верни через +", "Кнопка «+» в нижней панели показывает скрытые блоки и вкладки.")
+            InstructionRow("03", Icons.Rounded.DragHandle, "Верни элемент", "Нажми «+» рядом с нижней панелью и выбери, что вернуть.")
         }
 
         Text(
-            "Изменения сохраняются автоматически. Чтобы вернуться к исходному виду, нажми сброс.",
+            "Порядок сохраняется автоматически. Кнопка «Готово» завершает редактирование. Исходное расположение можно восстановить сбросом.",
             color = ScgoColors.TextDim, fontSize = 13.sp, lineHeight = 19.sp,
         )
         GhostButton("Сбросить расположение", Modifier.fillMaxWidth()) { vm.resetCustomUi() }

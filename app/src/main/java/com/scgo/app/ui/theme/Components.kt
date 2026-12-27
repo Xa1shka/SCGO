@@ -112,7 +112,7 @@ fun Modifier.springClickable(onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.94f else 1f,
+        targetValue = if (pressed) 0.985f else 1f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f), label = "press",
     )
     return this
@@ -131,7 +131,7 @@ fun Modifier.pressFx(
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(50),
     blurRadius: Dp = 0.dp,
-    pressedScale: Float = 0.96f,
+    pressedScale: Float = 0.985f,
     onClick: () -> Unit,
 ): Modifier {
     var pressed by remember { mutableStateOf(false) }
@@ -171,7 +171,7 @@ fun Modifier.pressFx(
             drawContent()
             if (fade.value > 0.01f) {
                 val maxR = kotlin.math.hypot(size.width, size.height)
-                drawCircle(Color.White.copy(alpha = 0.14f * fade.value), maxR * grow.value, touch)
+                drawCircle(Color.White.copy(alpha = 0.055f * fade.value), maxR * grow.value, touch)
             }
         }
 }
@@ -181,58 +181,50 @@ fun Modifier.pressFx(
 fun Modifier.clickable(enabled: Boolean = true, shape: Shape? = null, onClick: () -> Unit): Modifier =
     pressFx(enabled = enabled, shape = shape ?: RoundedCornerShape(12.dp), blurRadius = 3.dp, pressedScale = 0.97f, onClick = onClick)
 
-/** Полупрозрачное жидкое стекло: дымчатая заливка, тонкий световой край и верхний блик. */
+/** Приглушённое жидкое стекло: дымчатая поверхность, мягкий край и один тонкий блик. */
 @Composable
 fun Modifier.glass(
-    shape: Shape = RoundedCornerShape(26.dp),
+    shape: Shape = RoundedCornerShape(28.dp),
     strength: Float = 1f,
     bright: Boolean = false,
     sheen: Boolean = true,
     ticks: Boolean = false,
 ): Modifier {
-    val alpha = (LocalGlassAlpha.current * strength).coerceIn(0.25f, 1f)
-    val base = if (bright) Color.White.copy(alpha = 0.12f * alpha) else Color(0xFF202020).copy(alpha = 0.62f * alpha)
-    val fill = Brush.linearGradient(
+    val alpha = (LocalGlassAlpha.current * strength).coerceIn(0.35f, 1f)
+    val baseAlpha = if (bright) 0.76f else 0.84f
+    val edgeAlpha = if (bright) 0.20f else 0.13f
+    val surface = Color(0xFF171A1F).copy(alpha = baseAlpha * alpha)
+    val subtleFill = Brush.linearGradient(
         listOf(
-            Color.White.copy(alpha = (if (bright) 0.15f else 0.095f) * alpha),
-            Color.White.copy(alpha = 0.012f * alpha),
-            Color.White.copy(alpha = 0.058f * alpha),
+            Color.White.copy(alpha = 0.035f * alpha),
+            Color.White.copy(alpha = 0.008f * alpha),
+            Color.White.copy(alpha = 0.022f * alpha),
         ),
     )
     val edge = Brush.linearGradient(
-        listOf(Color.White.copy(alpha = 0.46f * alpha), Color.White.copy(alpha = 0.07f * alpha), Color.White.copy(alpha = 0.24f * alpha)),
+        listOf(
+            Color.White.copy(alpha = edgeAlpha * alpha),
+            Color.White.copy(alpha = 0.045f * alpha),
+            Color.White.copy(alpha = 0.10f * alpha),
+        ),
     )
     return this
         .clip(shape)
-        .background(base, shape)
-        .background(fill, shape)
+        .background(surface, shape)
+        .background(subtleFill, shape)
         .drawWithContent {
-            // Световой рефлекс внутри поверхности создаёт ощущение толщины стекла.
-            drawRect(
-                Brush.radialGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.085f * alpha), Color.Transparent),
-                    center = Offset(size.width * 0.16f, size.height * 0.08f),
-                    radius = maxOf(size.width, size.height) * 0.9f,
-                ),
-            )
             drawContent()
             if (sheen) {
-                val inset = 18.dp.toPx()
+                val inset = 22.dp.toPx()
                 drawLine(
-                    Color.White.copy(alpha = 0.17f * alpha),
+                    Color.White.copy(alpha = 0.055f * alpha),
                     Offset(inset, 1.dp.toPx()),
                     Offset((size.width - inset).coerceAtLeast(inset), 1.dp.toPx()),
-                    strokeWidth = 0.9.dp.toPx(),
-                )
-                drawLine(
-                    Color.White.copy(alpha = 0.045f * alpha),
-                    Offset(inset * 1.7f, size.height - 1.dp.toPx()),
-                    Offset((size.width - inset * 1.7f).coerceAtLeast(inset), size.height - 1.dp.toPx()),
                     strokeWidth = 0.7.dp.toPx(),
                 )
             }
         }
-        .border(0.9.dp, edge, shape)
+        .border(0.7.dp, edge, shape)
 }
 
 /** Глобальные размеры интерфейса, которые можно менять в «своём интерфейсе». */
@@ -240,7 +232,7 @@ object ScgoLayout {
     var corner by mutableStateOf(28.dp)
 }
 
-/** Карточка: плоская поверхность, при появлении всплывает снизу из размытия, при нажатии пружинит. */
+/** Карточка без плавающего появления: устойчивый размер и одинаковая геометрия на всех экранах. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
@@ -251,24 +243,11 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(corner)
-    val progress = remember { Animatable(0f) }
-    var delayMs by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(delayMs) {
-        val d = delayMs
-        if (d != null) {
-            delay(d)
-            progress.animateTo(1f, tween(340, easing = ScgoEasing))
-        }
+    var surfaceModifier = modifier.glass(shape, strength = 0.96f, bright = highlight != null)
+    if (onClick != null) {
+        surfaceModifier = surfaceModifier.pressFx(shape = shape, blurRadius = 0.dp, pressedScale = 0.99f, onClick = onClick)
     }
-    val p = progress.value
-    var m = modifier
-        .onGloballyPositioned { if (delayMs == null) delayMs = (it.positionInRoot().y / 14f).toLong().coerceIn(0L, 180L) }
-        .graphicsLayer {
-            alpha = p.coerceIn(0f, 1f)
-            translationY = (1f - p) * 22f
-        }
-    if (onClick != null) m = m.pressFx(shape = shape, blurRadius = 3.dp, pressedScale = 0.98f, onClick = onClick)
-    Column(m.glass(shape, strength = 1f, bright = highlight != null).padding(contentPadding), content = content)
+    Column(surfaceModifier.padding(contentPadding), content = content)
 }
 
 /**
@@ -297,7 +276,7 @@ fun FitText(
     Text(
         text, modifier = modifier, color = color, fontSize = size, fontFamily = fontFamily, fontWeight = fontWeight,
         textAlign = textAlign, maxLines = if (wrap) maxLines else 1, softWrap = wrap,
-        overflow = if (wrap && atMin) TextOverflow.Ellipsis else TextOverflow.Clip,
+        overflow = if (atMin) TextOverflow.Ellipsis else TextOverflow.Clip,
         onTextLayout = { r ->
             if ((r.didOverflowWidth || r.didOverflowHeight) && size.value > minSize.value) {
                 size = (size.value - 0.5f).coerceAtLeast(minSize.value).sp
@@ -310,8 +289,8 @@ fun FitText(
 @Composable
 fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
-    val edge = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.52f)))
-    val fill = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.055f), Color.White.copy(alpha = 0.11f)))
+    val edge = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.14f)))
+    val fill = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.055f), Color.White.copy(alpha = 0.018f), Color.White.copy(alpha = 0.035f)))
     Box(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
@@ -329,11 +308,11 @@ fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean
 @Composable
 fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = ScgoColors.TextPrimary, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
-    val fill = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.095f), Color.White.copy(alpha = 0.025f), Color.White.copy(alpha = 0.06f)))
+    val fill = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.035f), Color.White.copy(alpha = 0.012f), Color.White.copy(alpha = 0.025f)))
     Box(
         modifier.pressFx(shape = shape, onClick = onClick)
             .background(fill, shape)
-            .border(0.9.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.10f))), shape)
+            .border(0.9.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.055f))), shape)
             .padding(horizontal = 22.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center,
     ) { FitText(text, color = color, fontSize = 14.sp, minSize = 10.sp, textAlign = TextAlign.Center, fontFamily = ScgoFonts.pixel, wrap = true) }
@@ -362,16 +341,16 @@ fun CountdownRing(progress: Float, modifier: Modifier = Modifier, diameter: Dp =
     val p by animateFloatAsState(progress.coerceIn(0f, 1f), tween(1000, easing = LinearEasing), label = "ring")
     Box(modifier.size(diameter), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = 8.dp.toPx()
+            val stroke = 5.5.dp.toPx()
             val topLeft = Offset(stroke / 2f, stroke / 2f)
             val arcSize = Size(size.width - stroke, size.height - stroke)
             drawArc(
-                color = ScgoColors.Surface2, startAngle = 0f, sweepAngle = 360f, useCenter = false,
+                color = ScgoColors.Divider, startAngle = 0f, sweepAngle = 360f, useCenter = false,
                 topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
             )
             if (p > 0.001f) {
                 drawArc(
-                    color = ScgoColors.AccentBlue, startAngle = -90f, sweepAngle = 360f * p, useCenter = false,
+                    color = ScgoColors.TextSecondary, startAngle = -90f, sweepAngle = 360f * p, useCenter = false,
                     topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
                 )
             }
@@ -387,7 +366,7 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxWidth().height(8.dp)) {
         val r = CornerRadius(size.height / 2f, size.height / 2f)
         drawRoundRect(ScgoColors.Surface2, Offset.Zero, size, r)
-        if (p > 0f) drawRoundRect(Brush.linearGradient(listOf(ScgoColors.AccentPurple, ScgoColors.AccentBlue)), Offset.Zero, Size(size.width * p, size.height), r)
+        if (p > 0f) drawRoundRect(Brush.linearGradient(listOf(Color(0xFFB7BBC1), Color(0xFF8F959D))), Offset.Zero, Size(size.width * p, size.height), r)
     }
 }
 
