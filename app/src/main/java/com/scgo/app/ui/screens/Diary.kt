@@ -273,7 +273,7 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
         }
         FilterChips(listOf("Весь год") + (1..scheme.count).map { scheme.label(it) }, period) { period = it }
         Gap(14.dp)
-        if (data.finals.isEmpty()) Text("Итоговых оценок пока нет", color = ScgoColors.TextDim, fontSize = 13.sp)
+        if (data.finals.isEmpty()) Text(com.scgo.app.data.net.NsReport.error ?: "Итоговых оценок пока нет", color = ScgoColors.TextDim, fontSize = 13.sp)
         else FinalsBlock(data.finals, year, period)
     }
 
