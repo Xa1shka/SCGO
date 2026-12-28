@@ -96,7 +96,7 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
 @Composable
 private fun NewYearBlock(settings: AppSettings) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) { while (true) { delay(1000); now = LocalDateTime.now() } }
+    LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(1000L - System.currentTimeMillis() % 1000L + 5L) } }
     if (settings.newYearOn && isNewYearSeason(now.toLocalDate())) NewYearCard(now)
 }
 
