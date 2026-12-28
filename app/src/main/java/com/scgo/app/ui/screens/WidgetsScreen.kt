@@ -2,7 +2,9 @@ package com.scgo.app.ui.screens
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
-import android.widget.Toast
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +14,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +63,7 @@ fun WidgetsScreen(s: AppSettings) {
                 color = ScgoColors.TextSecondary, fontSize = 13.sp,
             )
         }
+        var tapped by remember { mutableStateOf<String?>(null) }
         infos.forEach { w ->
             GlassCard(Modifier.fillMaxWidth()) {
                 Text(w.title, color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -67,8 +74,22 @@ fun WidgetsScreen(s: AppSettings) {
                     val m = AppWidgetManager.getInstance(ctx)
                     if (m.isRequestPinAppWidgetSupported) {
                         m.requestPinAppWidget(ComponentName(ctx, w.receiver), null, null)
-                    } else {
-                        Toast.makeText(ctx, "Лаунчер не поддерживает быстрое добавление: удерживайте рабочий стол → Виджеты → SCGO", Toast.LENGTH_LONG).show()
+                    }
+                    // Некоторые лаунчеры (vivo, Xiaomi) молча игнорируют запрос, поэтому подсказка нужна всегда.
+                    tapped = w.title
+                }
+                if (tapped == w.title) {
+                    Gap(10.dp)
+                    Text(
+                        "Не появилось окно добавления? Разрешите SCGO добавлять ярлыки на рабочий стол в настройках приложения и нажмите ещё раз. Или вручную: удерживайте рабочий стол → Виджеты → SCGO.",
+                        color = ScgoColors.TextSecondary, fontSize = 13.sp,
+                    )
+                    Gap(8.dp)
+                    GhostButton("Открыть настройки приложения", Modifier.fillMaxWidth()) {
+                        ctx.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
                     }
                 }
             }
