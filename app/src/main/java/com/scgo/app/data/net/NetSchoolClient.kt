@@ -65,7 +65,7 @@ class NetSchoolClient(rawUrl: String) {
     private fun req(path: String): Request.Builder =
         Request.Builder()
             .url("$baseUrl/webapi/$path")
-            .header("User-Agent", "SCGO/${com.scgo.app.BuildConfig.VERSION_NAME}")
+            .header("User-Agent", "tik/${com.scgo.app.BuildConfig.VERSION_NAME}")
             .header("Referer", baseUrl)
             .apply { token?.let { header("at", it) } }
 

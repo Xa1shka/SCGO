@@ -48,7 +48,7 @@ class EljurClient(rawDomain: String) {
             all.forEach { (k, v) -> u.addQueryParameter(k, v) }
             Request.Builder().url(u.build())
         }
-        val req = builder.header("User-Agent", "SCGO").build()
+        val req = builder.header("User-Agent", "tik").build()
         val body = http.newCall(req).execute().use { r ->
             val b = r.body?.string().orEmpty()
             if (r.code == 404) throw NetSchoolAuthException("Школа «$vendor» не найдена в ЭлЖур. Проверьте адрес.")

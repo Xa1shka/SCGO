@@ -41,7 +41,7 @@ class DnevnikRuClient(private val token: String, private val portal: DnevnikPort
         val r = Request.Builder().url("${portal.apiBase}/$path")
             .header("Access-Token", token)
             .header("Accept", "application/json")
-            .header("User-Agent", "SCGO")
+            .header("User-Agent", "tik")
             .build()
         return http.newCall(r).execute().use { resp ->
             val body = resp.body?.string().orEmpty()

@@ -30,7 +30,7 @@ class MoyaShkolaClient(private val token: String) {
             .header("Authorization", "Bearer $token")
             .header("X-Mes-Subsystem", "familyweb")
             .header("Accept", "application/json")
-            .header("User-Agent", "SCGO/0.2")
+            .header("User-Agent", "tik/0.2")
             .build()
         return http.newCall(r).execute().use { resp ->
             val body = resp.body?.string().orEmpty()
