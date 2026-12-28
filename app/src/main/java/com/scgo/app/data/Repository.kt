@@ -333,6 +333,7 @@ class ScheduleRepository(
                 wk.assignBySubject.forEach { (k, v) -> assign.putIfAbsent(k, v) }
             }
         }.onFailure { diaryOk = false }
+        finals += client.totalMarks()
 
         runCatching {
             val old = diary.read("netschool")
@@ -617,6 +618,7 @@ class ScheduleRepository(
         }
         val weeks = java.time.temporal.ChronoUnit.WEEKS.between(from, to).toInt() + 1
         if (failed >= weeks) throw (lastErr ?: IOException("Нет соединения с интернетом."))
+        finals += client.totalMarks()
         addToDiary("netschool", hw.distinct(), marks.distinct(), finals.distinct(), emptyMap())
         return count to (if (failed > 0) "Не удалось загрузить недель: $failed — нажмите загрузку ещё раз" else null)
     }
