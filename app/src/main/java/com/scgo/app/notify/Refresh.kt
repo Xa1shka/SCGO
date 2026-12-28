@@ -84,9 +84,11 @@ object ScgoRefresh {
             ctx, 77, Intent(ctx, ScgoAlarmReceiver::class.java).setAction(ACTION),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        // Неточный будильник: не требует спец-разрешений, срабатывает в пределах нескольких минут.
+        // Точный будильник, чтобы «до урока» и «до перемены» менялись вовремя; без разрешения — неточный.
         val type = if (notifications) AlarmManager.RTC_WAKEUP else AlarmManager.RTC
-        am.setAndAllowWhileIdle(type, triggerMs.coerceAtLeast(System.currentTimeMillis() + 5_000L), pi)
+        val at = triggerMs.coerceAtLeast(System.currentTimeMillis() + 1_000L)
+        if (android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(type, at, pi)
+        else am.setAndAllowWhileIdle(type, at, pi)
     }
 }
 
