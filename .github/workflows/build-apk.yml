@@ -1,4 +1,4 @@
-name: Build SCGO APK
+name: Build tik APK
 
 on:
   push:
@@ -34,16 +34,16 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: SCGO-apk
+          name: tik-apk
           path: app/build/outputs/apk/**/*.apk
       - name: Rename APKs
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/SCGO-debug.apk
-          cp app/build/outputs/apk/release/app-release.apk dist/SCGO-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/tik-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/tik-release.apk
       - name: Publish GitHub Release (прямая ссылка на APK)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: SCGO build ${{ github.run_number }}
+          name: tik build ${{ github.run_number }}
           files: dist/*.apk
