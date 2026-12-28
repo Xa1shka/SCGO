@@ -16,6 +16,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
@@ -143,6 +145,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
             val editing by vm.editing.collectAsStateWithLifecycle()
             androidx.compose.runtime.LaunchedEffect(editing) { if (editing) tab = Tab.HOME.ordinal }
             BackHandler(enabled = editing && overlay == null) { vm.stopEditing() }
+            androidx.compose.runtime.SideEffect { com.scgo.app.ui.theme.UiEdit.on = editing }
             // Вкладки в нужном порядке (стандартном или своём) и вкладка, на которой открывается приложение.
             val visibleTabs = s.visibleTabKeys().mapNotNull { k -> Tab.entries.firstOrNull { it.name == k } }
             val curTab = if (visibleTabs.any { it.ordinal == tab }) tab else visibleTabs.first().ordinal
@@ -187,7 +190,9 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                     label = "tab",
                                 ) { t ->
                                   BlurBox(Modifier.fillMaxSize()) {
-                                    when (Tab.entries[t]) {
+                                    androidx.compose.runtime.CompositionLocalProvider(
+                                        com.scgo.app.ui.theme.LocalUiTab provides Tab.entries[t].name,
+                                    ) { when (Tab.entries[t]) {
                                         Tab.HOME -> HomeScreen(vm, s)
                                         Tab.SCHEDULE -> ScheduleScreen(vm, s, onOpenDiary = { tab = Tab.DIARY.ordinal })
                                         Tab.DIARY -> DiaryScreen(vm, s)
@@ -213,7 +218,7 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                                                 }
                                             },
                                         )
-                                    }
+                                    } }
                                   }
                                 }
                             }
@@ -252,6 +257,12 @@ fun ScgoRoot(vm: ScgoViewModel = viewModel()) {
                     vm.setSubjectColor(name, argb); com.scgo.app.ui.screens.ColorPick.subject = null
                 }
             }
+            com.scgo.app.ui.theme.UiEdit.pick?.let { (key, title) ->
+                com.scgo.app.ui.screens.ColorPickerDialog(title, com.scgo.app.ui.theme.UiEdit.color(key) ?: Color(0xFF8E8E96),
+                    onDismiss = { com.scgo.app.ui.theme.UiEdit.pick = null }) { argb ->
+                    vm.setSubjectColor(key, argb); com.scgo.app.ui.theme.UiEdit.pick = null
+                }
+            }
             if (locked && pinSet) {
                 BackHandler { /* пока приложение заблокировано, «Назад» ничего не делает */ }
                 com.scgo.app.ui.screens.LockScreen(vm) { locked = false }
@@ -275,7 +286,12 @@ private fun BottomBar(
                 onCommit = onOrder, onDelete = onHide,
             ) { k ->
                 val t = Tab.valueOf(k)
-                Box(Modifier.width(itemW).height(52.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.width(itemW).height(52.dp)
+                        .background(Color.White.copy(alpha = if (t.ordinal == selectedOrdinal) 0.18f else 0f), RoundedCornerShape(50))
+                        .pointerInput(t) { detectTapGestures { onSelect(t.ordinal) } },
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(t.icon, t.title, tint = Color.White, modifier = Modifier.size(24.dp))
                 }
             } else {
