@@ -20,7 +20,7 @@ object SupportLinks {
     /** Кладёт тег («#баг» / «#правка») в буфер обмена, чтобы вставить его в начало сообщения. */
     fun copyTag(ctx: Context, tag: String) {
         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        cm?.setPrimaryClip(ClipData.newPlainText("SCGO", "$tag "))
+        cm?.setPrimaryClip(ClipData.newPlainText("tik", "$tag "))
         Toast.makeText(ctx, "Скопировано: $tag", Toast.LENGTH_SHORT).show()
     }
 
