@@ -146,7 +146,7 @@ private fun Detail(parts: List<String>, sizeSp: Int = 13) {
 @Composable
 private fun Empty(text: String, sub: String? = null) {
     Pixel(text, 16, Ink)
-    if (sub != null) Text(sub, style = txt(Dim, 12), maxLines = 2)
+    if (sub != null) Pixel(sub, 12, Dim, 2)
 }
 
 // ------------------------------------------------------------ 1. SCGO Live
@@ -272,7 +272,7 @@ private fun ProgressContent(d: WidgetData) {
     val s = d.snap
     if (s.total == 0) { Empty("Сегодня уроков нет"); return }
     Label("До конца уроков", Dim)
-    if (s.secToDayEnd > 0) LiveTimer(s.secToDayEnd, 30) else Text("Готово", style = txt(Ink, 28, true), maxLines = 1)
+    if (s.secToDayEnd > 0) LiveTimer(s.secToDayEnd, 30) else Pixel("Готово", 28, Ink)
     Spacer(GlanceModifier.height(6.dp))
     LinearProgressIndicator(s.dayProgress, GlanceModifier.fillMaxWidth(), ColorProvider(d.accent), ColorProvider(Mark))
     Spacer(GlanceModifier.height(6.dp))
@@ -314,16 +314,16 @@ private fun AiContent(question: String, answer: String, ready: Boolean) {
     val wide = size.width >= 240.dp
     Pixel("AI", 24, Ink, 1)
     Spacer(GlanceModifier.height(2.dp))
-    Text(if (ready) "Работает без интернета" else "Откройте, чтобы скачать модель", style = txt(Dim, 12), maxLines = 1)
+    Pixel(if (ready) "Работает без интернета" else "Откройте, чтобы скачать модель", 11, Dim)
     Spacer(GlanceModifier.height(8.dp))
     // «строка ввода»: нажатие открывает чат с клавиатурой
     Box(
         GlanceModifier.fillMaxWidth().background(ColorProvider(Mark)).cornerRadius(18.dp).padding(horizontal = 12.dp, vertical = 11.dp)
             .clickable(actionStartActivity(aiIntent(ctx, "ask"))),
-    ) { Text("Спросите что угодно…", style = txt(Dim, 13), maxLines = 1) }
+    ) { Pixel("Спросите что угодно", 12, Dim) }
     if (answer.isNotBlank() && tall) {
         Spacer(GlanceModifier.height(8.dp))
-        Text(question.ifBlank { "Последний ответ" }, style = txt(Ink, 12, true), maxLines = 1)
+        Pixel(question.ifBlank { "Последний ответ" }, 12, Ink)
         Text(answer.replace("**", "").replace("#", ""), style = txt(Dim, 12), maxLines = if (size.height >= 230.dp) 6 else 3)
     }
     Spacer(GlanceModifier.height(10.dp))

@@ -66,7 +66,7 @@ object WidgetArt {
     fun line(ctx: Context, text: String, sizeSp: Float, color: Color, maxWidthDp: Float, maxLines: Int = 2): Bitmap {
         val d = ctx.resources.displayMetrics.density
         val maxPx = maxWidthDp.coerceAtLeast(20f) * d
-        val face = if (sizeSp >= 15f) typeface(ctx) else Typeface.SANS_SERIF
+        val face = if (sizeSp >= 11f) typeface(ctx) else Typeface.SANS_SERIF
         var s = sizeSp
         var p: Paint
         var lines: List<String>
