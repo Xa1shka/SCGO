@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -110,6 +111,8 @@ fun AnimatedContentScope.BlurBox(
 /** Нажатие с пружинным «проседанием» без стандартной волны. */
 @Composable
 fun Modifier.springClickable(onClick: () -> Unit): Modifier {
+    val tab = LocalUiTab.current
+    val editing = tab != null && UiEdit.on
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -118,7 +121,7 @@ fun Modifier.springClickable(onClick: () -> Unit): Modifier {
     )
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
-        .foundationClickable(interactionSource = source, indication = null, onClick = onClick)
+        .foundationClickable(interactionSource = source, indication = null, onClick = { if (editing) UiEdit.pick = "el:$tab" to "Цвет кнопок" else onClick() })
 }
 
 /** Оставлено для совместимости: бывшая «обводка в волосок». Теперь тонкая линия-разделитель. */
@@ -133,8 +136,15 @@ fun Modifier.pressFx(
     shape: Shape = RoundedCornerShape(50),
     blurRadius: Dp = 0.dp,
     pressedScale: Float = 0.96f,
+    editKey: String? = null,
+    editTitle: String = "Цвет кнопок",
     onClick: () -> Unit,
 ): Modifier {
+    val tab = LocalUiTab.current
+    val editing = tab != null && UiEdit.on
+    val key = editKey ?: "el:$tab"
+    // свой цвет мелких кнопок вкладки; карточки и таблетки красят себя сами
+    val tint = if (editKey == null && tab != null) UiEdit.color(key) else null
     var pressed by remember { mutableStateOf(false) }
     var tapId by remember { mutableStateOf(0) }
     var touch by remember { mutableStateOf(Offset.Zero) }
@@ -163,19 +173,22 @@ fun Modifier.pressFx(
             scaleX = k; scaleY = k
         }
         .semantics { role = Role.Button; semanticsOnClick(action = { latest(); true }) }
-        .pointerInput(enabled) {
-            if (enabled) {
+        .pointerInput(enabled, editing, key) {
+            if (enabled || editing) {
                 detectTapGestures(
                     onPress = { p ->
                         touch = p; tapId++; pressed = true
                         try { tryAwaitRelease() } finally { pressed = false }
                     },
-                    onTap = { latest() },
+                    onTap = { if (editing) UiEdit.pick = key to editTitle else latest() },
+                    // в режиме правки удержание выполняет действие (например, переключает раздел)
+                    onLongPress = if (editing) ({ _: Offset -> latest() }) else null,
                 )
             }
         }
         .clip(shape)
         .drawWithContent {
+            tint?.let { drawRect(it.copy(alpha = 0.4f)) }
             drawContent()
             if (fade.value > 0.01f) {
                 val maxR = kotlin.math.hypot(size.width, size.height)
@@ -229,14 +242,22 @@ fun GlassCard(
         }
     }
     val p = progress.value
+    val tab = LocalUiTab.current
+    val cardKey = "card:$tab"
+    val cardColor = if (tab != null) UiEdit.color(cardKey) else null
     var m = modifier
         .onGloballyPositioned { if (delayMs == null) delayMs = (it.positionInRoot().y / 14f).toLong().coerceIn(0L, 180L) }
         .graphicsLayer {
             alpha = p.coerceIn(0f, 1f)
             translationY = (1f - p) * 22f
         }
-    if (onClick != null) m = m.pressFx(shape = shape, blurRadius = 3.dp, pressedScale = 0.98f, onClick = onClick)
-    Column(m.glass(shape, bright = highlight != null).padding(contentPadding), content = content)
+    if (onClick != null || (tab != null && UiEdit.on)) m = m.pressFx(
+        shape = shape, blurRadius = 3.dp, pressedScale = 0.98f,
+        editKey = cardKey, editTitle = "Цвет карточек", onClick = onClick ?: {},
+    )
+    var surface = m.glass(shape, bright = highlight != null)
+    if (cardColor != null) surface = surface.background(cardColor.copy(alpha = 0.35f))
+    Column(surface.padding(contentPadding), content = content)
 }
 
 /**
@@ -289,17 +310,22 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, color: Color = Scgo
 @Composable
 private fun TintPill(text: String, modifier: Modifier, filled: Boolean, color: Color, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
+    val tab = LocalUiTab.current
+    val key = "btn:$tab:$text"
+    val custom = if (tab != null) UiEdit.color(key) else null
+    val fill = custom ?: if (filled) Color(0xFFD6D6DC) else Color.White.copy(alpha = 0.06f)
+    val textColor = if (custom == null) color else if (custom.luminance() > 0.4f) Color.Black else Color.White
     Row(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
-            .pressFx(enabled = enabled, shape = shape, onClick = onClick)
-            .background(if (filled) Color(0xFFD6D6DC) else Color.White.copy(alpha = 0.06f), shape)
+            .pressFx(enabled = enabled, shape = shape, editKey = key, editTitle = text, onClick = onClick)
+            .background(fill, shape)
             .border(1.2.dp, Color.White.copy(alpha = if (filled) 0.5f else 0.18f), shape)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FitText(text, color = color, fontSize = 14.sp, minSize = 10.sp, fontFamily = ScgoFonts.text, textAlign = TextAlign.Center, wrap = true)
+        FitText(text, color = textColor, fontSize = 14.sp, minSize = 10.sp, fontFamily = ScgoFonts.text, textAlign = TextAlign.Center, wrap = true)
     }
 }
 
