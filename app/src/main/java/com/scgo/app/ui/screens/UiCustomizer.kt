@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import com.scgo.app.ui.theme.UiEdit
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -199,7 +201,7 @@ fun EditableBlocks(
                     ) { Text(titles[k].orEmpty(), color = ScgoColors.TextDim, fontSize = 14.sp) }
                     // Прозрачный слой сверху: ловит перетаскивание и не даёт нажимать кнопки внутри блока.
                     Box(
-                        Modifier.matchParentSize().pointerInput(k, keys) {
+                        Modifier.matchParentSize().pointerInput(k) { detectTapGestures { menu = k } }.pointerInput(k, keys) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { drag = k; off = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
                                 onDrag = { change, d -> change.consume(); off += d.y },
@@ -221,6 +223,8 @@ fun EditableBlocks(
                         subjects(k).forEach { name ->
                             DropdownMenuItem(text = { Text("Цвет: $name", color = subjectColor(name)) }, onClick = { menu = null; ColorPick.subject = name })
                         }
+                        DropdownMenuItem(text = { Text("Цвет карточек") }, onClick = { menu = null; UiEdit.pick = "card:HOME" to "Цвет карточек" })
+                        DropdownMenuItem(text = { Text("Цвет кнопок") }, onClick = { menu = null; UiEdit.pick = "el:HOME" to "Цвет кнопок" })
                         DropdownMenuItem(text = { Text("Удалить") }, onClick = { menu = null; onSave(shown(saved, defaults, k, false)) })
                     }
                 }
@@ -248,6 +252,7 @@ fun EditBar(vm: ScgoViewModel, s: AppSettings) {
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
     ) {
+        Text("Нажмите: цвет\nУдерживайте: действие", Modifier.weight(1f), color = ScgoColors.TextDim, fontSize = 11.sp)
         Chip("Сброс") { vm.resetCustomUi(); vm.stopEditing() }
         Chip("Готово") { vm.stopEditing() }
         Box {

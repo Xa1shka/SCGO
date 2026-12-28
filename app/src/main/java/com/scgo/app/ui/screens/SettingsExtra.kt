@@ -69,7 +69,7 @@ private fun ToggleRow(title: String, sub: String, checked: Boolean, onChange: (B
             Text(sub, color = ScgoColors.TextDim, fontSize = 12.sp)
         }
         Switch(
-            checked = checked, onCheckedChange = onChange,
+            checked = checked, onCheckedChange = com.scgo.app.ui.theme.editGuard(onChange),
             colors = SwitchDefaults.colors(checkedTrackColor = ScgoColors.Violet, checkedThumbColor = Color.White),
         )
     }
@@ -81,7 +81,7 @@ fun AppearanceSection(vm: ScgoViewModel, s: AppSettings) {
     GlassCard(Modifier.fillMaxWidth()) {
         Text("Прозрачность элементов: ${s.glassPct}%", color = ScgoColors.TextSecondary, fontSize = 13.sp)
         Slider(
-            value = s.glassPct.toFloat(), onValueChange = { vm.setGlass(it.toInt()) }, valueRange = 30f..150f,
+            value = s.glassPct.toFloat(), onValueChange = com.scgo.app.ui.theme.editGuard<Float> { vm.setGlass(it.toInt()) }, valueRange = 30f..150f,
             colors = SliderDefaults.colors(thumbColor = ScgoColors.Cyan, activeTrackColor = ScgoColors.Violet),
         )
         Text("Фон", color = ScgoColors.TextSecondary, fontSize = 13.sp)
@@ -115,7 +115,7 @@ fun NotificationsSection(vm: ScgoViewModel, s: AppSettings) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("За ${s.reminderLead} мин", color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.size(width = 70.dp, height = 20.dp))
                 Slider(
-                    value = s.reminderLead.toFloat(), onValueChange = { vm.setLead(it.toInt()) }, valueRange = 1f..30f,
+                    value = s.reminderLead.toFloat(), onValueChange = com.scgo.app.ui.theme.editGuard<Float> { vm.setLead(it.toInt()) }, valueRange = 1f..30f,
                     colors = SliderDefaults.colors(thumbColor = ScgoColors.Cyan, activeTrackColor = ScgoColors.Violet),
                 )
             }

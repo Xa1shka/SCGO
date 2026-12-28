@@ -126,7 +126,7 @@ fun SettingsScreen(
                         Text("Раз в 6 часов при наличии интернета", color = ScgoColors.TextDim, fontSize = 12.sp)
                     }
                     Switch(
-                        checked = s.autoSync, onCheckedChange = { vm.setAutoSync(it) },
+                        checked = s.autoSync, onCheckedChange = com.scgo.app.ui.theme.editGuard<Boolean> { vm.setAutoSync(it) },
                         colors = SwitchDefaults.colors(checkedTrackColor = ScgoColors.Violet, checkedThumbColor = Color.White),
                     )
                 }
@@ -147,7 +147,7 @@ fun SettingsScreen(
                     Text("Снег на всех экранах. Отсчёт до Нового года на главной — в декабре и первой половине января", color = ScgoColors.TextDim, fontSize = 12.sp)
                 }
                 Switch(
-                    checked = s.newYearOn, onCheckedChange = { vm.setNewYear(it) },
+                    checked = s.newYearOn, onCheckedChange = com.scgo.app.ui.theme.editGuard<Boolean> { vm.setNewYear(it) },
                     colors = SwitchDefaults.colors(checkedTrackColor = ScgoColors.Violet, checkedThumbColor = Color.White),
                 )
             }
@@ -188,7 +188,7 @@ fun SettingsScreen(
                     Text("Своя кастомизация и диагностика", color = ScgoColors.TextDim, fontSize = 12.sp)
                 }
                 Switch(
-                    checked = s.devMode, onCheckedChange = { vm.setDevMode(it) },
+                    checked = s.devMode, onCheckedChange = com.scgo.app.ui.theme.editGuard<Boolean> { vm.setDevMode(it) },
                     colors = SwitchDefaults.colors(checkedTrackColor = ScgoColors.Violet, checkedThumbColor = Color.White),
                 )
             }
@@ -256,7 +256,7 @@ private fun BiometricRow(vm: ScgoViewModel) {
             }
             Switch(
                 checked = on,
-                onCheckedChange = { want ->
+                onCheckedChange = com.scgo.app.ui.theme.editGuard<Boolean> { want ->
                     error = null
                     if (want) com.scgo.app.ui.BiometricUi.enable(ctx, vm, onDone = {}, onError = { error = it })
                     else vm.setBiometric(false)

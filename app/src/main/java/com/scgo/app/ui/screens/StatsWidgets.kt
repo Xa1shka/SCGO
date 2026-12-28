@@ -3,7 +3,7 @@ package com.scgo.app.ui.screens
 import androidx.compose.runtime.setValue
 import com.scgo.app.ui.theme.ScgoFonts
 import com.scgo.app.ui.theme.FitText
-import androidx.compose.foundation.clickable
+import com.scgo.app.ui.theme.clickable
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
