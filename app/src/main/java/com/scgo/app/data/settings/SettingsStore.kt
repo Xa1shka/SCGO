@@ -101,6 +101,9 @@ class SettingsStore(context: Context) {
     suspend fun resetCustomUi() {
         ctx.scgoDataStore.edit {
             it.remove(K.TAB_LAYOUT); it.remove(K.HOME_LAYOUT); it.remove(K.STATS_LAYOUT); it.remove(K.START_TAB); it.remove(K.CARD_CORNER)
+            // убрать свои цвета кнопок и карточек, цвета предметов остаются
+            val kept = decodeColors(it[K.SUBJ_COLORS]).filterKeys { k -> listOf("el:", "btn:", "card:").none { p -> k.startsWith(p) } }
+            it[K.SUBJ_COLORS] = kept.entries.joinToString("\u001E") { e -> e.key + "\u001F" + e.value }
         }
     }
     suspend fun setWantedDiary(id: String) { ctx.scgoDataStore.edit { it[K.WANTED_DIARY] = id } }
