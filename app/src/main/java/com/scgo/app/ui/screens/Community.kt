@@ -78,7 +78,7 @@ fun TelegramDialog(onJoin: () -> Unit, onLater: () -> Unit) {
             Text("Наш Telegram-канал", color = ScgoColors.TextPrimary, fontSize = 20.sp, fontFamily = ScgoFonts.pixel, textAlign = TextAlign.Center)
             Gap(8.dp)
             Text(
-                "Новости SCGO, обновления и общение с командой. В чате можно сообщать об ошибках и предлагать улучшения — " +
+                "Новости tik, обновления и общение с командой. В чате можно сообщать об ошибках и предлагать улучшения — " +
                     "начните сообщение с «#баг» или «#правка».",
                 color = ScgoColors.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center,
             )

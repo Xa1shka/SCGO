@@ -171,7 +171,7 @@ fun SettingsScreen(
         SectionTitle("О приложении")
         GlassCard(Modifier.fillMaxWidth()) {
             Text(
-                "SCGO ${BuildConfig.VERSION_NAME} (бета)", color = ScgoColors.TextPrimary, fontSize = 15.sp,
+                "tik ${BuildConfig.VERSION_NAME} (бета)", color = ScgoColors.TextPrimary, fontSize = 15.sp,
             )
             Gap(4.dp)
             Text(
@@ -201,7 +201,7 @@ fun SettingsScreen(
                 val pinOn by vm.pinSet.collectAsStateWithLifecycle()
                 val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
                 val report = buildString {
-                    appendLine("SCGO ${BuildConfig.VERSION_NAME} (бета)")
+                    appendLine("tik ${BuildConfig.VERSION_NAME} (бета)")
                     appendLine("Android API ${android.os.Build.VERSION.SDK_INT}, ${android.os.Build.MODEL}")
                     appendLine("Источник: ${s.source.label} (${s.source.origin ?: "—"})")
                     appendLine("Автосинхронизация: ${if (s.autoSync) "вкл" else "выкл"}")

@@ -175,7 +175,7 @@ fun StatsBlock(vm: ScgoViewModel, key: String) {
                     if (it.room.isNotBlank()) append(" (каб. ${it.room})")
                     append('\n')
                 }
-                append("— SCGO")
+                append("— tik")
             }
             ctx.startActivity(
                 Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Поделиться")

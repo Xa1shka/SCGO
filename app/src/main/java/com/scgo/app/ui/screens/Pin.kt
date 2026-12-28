@@ -193,7 +193,7 @@ fun LockScreen(vm: ScgoViewModel, onUnlock: () -> Unit) {
         }
         prompting = true
         BiometricUi.prompt(
-            activity, "Вход в SCGO", "Подтвердите, что это вы", "Ввести PIN-код", cipher,
+            activity, "Вход в tik", "Подтвердите, что это вы", "Ввести PIN-код", cipher,
             onSuccess = { prompting = false; error = null; unlock() },
             onError = { code, msg -> prompting = false; if (!BiometricUi.isSilent(code)) error = msg },
         )
@@ -211,7 +211,7 @@ fun LockScreen(vm: ScgoViewModel, onUnlock: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         PinPad(
-            "Введите PIN-код", "SCGO заблокирован",
+            "Введите PIN-код", "tik заблокирован",
             error,
             bioIcon = if (bioReady) BiometricUi.icon(bioKind) else null,
             onBio = { askBiometric() },

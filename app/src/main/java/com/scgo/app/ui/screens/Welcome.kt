@@ -35,7 +35,7 @@ fun WelcomeScreen(language: com.scgo.app.domain.AppLanguage, onLanguage: (com.sc
     ) {
         Gap(20.dp)
         Image(
-            painterResource(R.drawable.scgo_logo), "SCGO",
+            painterResource(R.drawable.ic_launcher_tik), "tik",
             Modifier.size(150.dp),
         )
         Gap(10.dp)

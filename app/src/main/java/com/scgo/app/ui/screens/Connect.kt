@@ -284,12 +284,12 @@ private fun NetSchoolContent(vm: ScgoViewModel, onClose: () -> Unit, onOpenDiary
         when {
             q.length >= 2 && !urlMode && matches.isEmpty() && regionTitle == null -> NotFoundCard(
                 "Регион не найден",
-                "Введите название корректно — например, «Краснодарский край» — либо вставьте ссылку на ваш Сетевой город (вида https://sgo.example.ru). Если не получается, напишите в чат SCGO с тегом #правка.",
+                "Введите название корректно — например, «Краснодарский край» — либо вставьте ссылку на ваш Сетевой город (вида https://sgo.example.ru). Если не получается, напишите в чат tik с тегом #правка.",
             )
             regionTitle != null && serverUrl == null -> NotFoundCard(
                 "Для региона «$regionTitle» адреса пока нет",
                 (Regions.noteOf(regionTitle) ?: "") + (if (Regions.noteOf(regionTitle) != null) "\n\n" else "") +
-                    "Если у вас «Сетевой город», вставьте в поле выше ссылку на него — ту, что открывается в браузере при входе в дневник. Или напишите в чат SCGO с тегом #правка — мы добавим регион.",
+                    "Если у вас «Сетевой город», вставьте в поле выше ссылку на него — ту, что открывается в браузере при входе в дневник. Или напишите в чат tik с тегом #правка — мы добавим регион.",
             )
         }
 
@@ -317,7 +317,7 @@ private fun NetSchoolContent(vm: ScgoViewModel, onClose: () -> Unit, onOpenDiary
             }
             if (!loading && schools?.isEmpty() == true) NotFoundCard(
                 "Школа не нашлась",
-                "Проверьте название и ссылку на Сетевой город. Если всё верно, а школы нет в списке — напишите в чат SCGO с тегом #правка.",
+                "Проверьте название и ссылку на Сетевой город. Если всё верно, а школы нет в списке — напишите в чат tik с тегом #правка.",
             )
         }
 
@@ -334,7 +334,7 @@ private fun NetSchoolContent(vm: ScgoViewModel, onClose: () -> Unit, onOpenDiary
                 }
                 Gap(6.dp)
                 Text(
-                    "Если у аккаунта включена CAPTCHA, двухфакторный вход или вход только через Госуслуги, подключение по логину и паролю может не сработать — SCGO не обходит такие защиты.",
+                    "Если у аккаунта включена CAPTCHA, двухфакторный вход или вход только через Госуслуги, подключение по логину и паролю может не сработать — tik не обходит такие защиты.",
                     color = ScgoColors.TextDim, fontSize = 12.sp,
                 )
             }
@@ -363,7 +363,7 @@ private fun MoshContent(vm: ScgoViewModel, onClose: () -> Unit) {
             Text("Все регионы РФ", color = ScgoColors.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 "Работает во всех регионах. Войдите на официальном сайте ниже (с SMS-кодом, если он нужен). " +
-                    "SCGO не видит ваш пароль и не обходит защиту. Когда откроется дневник, нажмите «Я вошёл».",
+                    "tik не видит ваш пароль и не обходит защиту. Когда откроется дневник, нажмите «Я вошёл».",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp,
             )
         }
@@ -454,7 +454,7 @@ private fun DnevnikContent(vm: ScgoViewModel, onClose: () -> Unit, portal: Dnevn
     Column(Modifier.fillMaxSize()) {
         GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(
-                "Войдите на официальной странице (${portal.site}) ниже: по логину и паролю от портала или через Госуслуги — на странице есть оба способа. Это экспериментальное подключение. SCGO не видит ваш пароль: " +
+                "Войдите на официальной странице (${portal.site}) ниже: по логину и паролю от портала или через Госуслуги — на странице есть оба способа. Это экспериментальное подключение. tik не видит ваш пароль: " +
                     "после входа приложение получит только токен доступа и закроет экран само.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp,
             )
@@ -528,8 +528,8 @@ private fun DiariesContent(vm: ScgoViewModel, onOpenPage: (Int) -> Unit, onOpenE
         }
         GlassCard(Modifier.fillMaxWidth()) {
             Text("Нет вашего дневника?", color = ScgoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text("Напишите в чат SCGO с тегом #правка: регион, школа и название дневника.", color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-            GhostButton("Хочу в SCGO (#правка)", Modifier.fillMaxWidth()) { SupportLinks.report(ctx, SupportLinks.TAG_FIX) }
+            Text("Напишите в чат tik с тегом #правка: регион, школа и название дневника.", color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            GhostButton("Хочу в tik (#правка)", Modifier.fillMaxWidth()) { SupportLinks.report(ctx, SupportLinks.TAG_FIX) }
         }
         Gap(20.dp)
     }
@@ -576,14 +576,14 @@ private fun ExperimentalDiaryContent(vm: ScgoViewModel, d: com.scgo.app.domain.D
             Text(d.desc, color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
             Text(
                 "Этот дневник пока недоступен: приложение не умеет входить и загружать расписание, домашку и оценки, поэтому пока пользуйтесь «Моим расписанием». " +
-                    "Чтобы ускорить подключение, нажмите «Хочу в SCGO» — тег #правка скопируется, вставьте его в чат и напишите регион и школу.",
+                    "Чтобы ускорить подключение, нажмите «Хочу в tik» — тег #правка скопируется, вставьте его в чат и напишите регион и школу.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp),
             )
             if (d.site.isNotBlank()) {
                 GhostButton("Открыть официальный сайт", Modifier.fillMaxWidth()) { SupportLinks.openUrl(ctx, d.site) }
                 Gap(8.dp)
             }
-            GradientButton("Хочу в SCGO (#правка)", Modifier.fillMaxWidth()) { SupportLinks.report(ctx, SupportLinks.TAG_FIX) }
+            GradientButton("Хочу в tik (#правка)", Modifier.fillMaxWidth()) { SupportLinks.report(ctx, SupportLinks.TAG_FIX) }
         }
         GhostButton("К списку дневников", Modifier.fillMaxWidth(), onClick = onBack)
         Gap(20.dp)

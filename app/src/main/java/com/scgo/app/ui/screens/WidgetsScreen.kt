@@ -38,7 +38,7 @@ import com.scgo.app.widgets.ScheduleWidgetReceiver
 private class WInfo(val title: String, val desc: String, val receiver: Class<*>)
 
 private val infos = listOf(
-    WInfo("SCGO Live", "Текущий предмет, номер урока, кабинет, время до звонка и следующий предмет.", LiveWidgetReceiver::class.java),
+    WInfo("tik Live", "Текущий предмет, номер урока, кабинет, время до звонка и следующий предмет.", LiveWidgetReceiver::class.java),
     WInfo("Next Lesson", "Следующий предмет, время начала, кабинет и сколько осталось до него.", NextLessonWidgetReceiver::class.java),
     WInfo("Schedule", "Расписание на сегодня; текущий урок подсвечен.", ScheduleWidgetReceiver::class.java),
     WInfo("Countdown", "Крупный обратный отсчёт до ближайшего звонка.", CountdownWidgetReceiver::class.java),
@@ -81,7 +81,7 @@ fun WidgetsScreen(s: AppSettings) {
                 if (tapped == w.title) {
                     Gap(10.dp)
                     Text(
-                        "Не появилось окно добавления? Разрешите SCGO добавлять ярлыки на рабочий стол в настройках приложения и нажмите ещё раз. Или вручную: удерживайте рабочий стол → Виджеты → SCGO.",
+                        "Не появилось окно добавления? Разрешите tik добавлять ярлыки на рабочий стол в настройках приложения и нажмите ещё раз. Или вручную: удерживайте рабочий стол → Виджеты → tik.",
                         color = ScgoColors.TextSecondary, fontSize = 13.sp,
                     )
                     Gap(8.dp)

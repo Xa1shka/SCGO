@@ -747,12 +747,12 @@ private fun ViewerButton(icon: ImageVector, label: String, onClick: () -> Unit) 
 
 /** Сохраняет фото в галерею (Pictures/SCGO). На Android 9 и старше — в папку приложения. */
 private fun savePhoto(ctx: android.content.Context, bmp: Bitmap, srcPath: String?): Boolean = runCatching {
-    val name = "SCGO_${System.currentTimeMillis()}.jpg"
+    val name = "tik_${System.currentTimeMillis()}.jpg"
     if (Build.VERSION.SDK_INT >= 29) {
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/SCGO")
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/tik")
         }
         val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching false
         ctx.contentResolver.openOutputStream(uri)?.use { out ->
@@ -761,7 +761,7 @@ private fun savePhoto(ctx: android.content.Context, bmp: Bitmap, srcPath: String
         } ?: return@runCatching false
         true
     } else {
-        val dir = File(ctx.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "SCGO").apply { mkdirs() }
+        val dir = File(ctx.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "tik").apply { mkdirs() }
         FileOutputStream(File(dir, name)).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
         true
     }

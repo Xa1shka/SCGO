@@ -108,7 +108,7 @@ fun NotificationsSection(vm: ScgoViewModel, s: AppSettings) {
         if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
         f()
     }
-    SectionTitle("Уведомления SCGO Smart")
+    SectionTitle("Уведомления tik Smart")
     GlassCard(Modifier.fillMaxWidth()) {
         ToggleRow("Напоминания об уроках", "За ${s.reminderLead} мин до начала, со сменой кабинета", s.remindersOn) { v -> if (v) withPerm { vm.setReminders(true) } else vm.setReminders(false) }
         if (s.remindersOn) {
