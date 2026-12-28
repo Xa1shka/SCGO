@@ -498,8 +498,6 @@ private fun DnevnikContent(vm: ScgoViewModel, onClose: () -> Unit, portal: Dnevn
 @Composable
 private fun DiariesContent(vm: ScgoViewModel, onOpenPage: (Int) -> Unit, onOpenExp: (String) -> Unit, onCustom: (() -> Unit)?) {
     val ctx = LocalContext.current
-    val settings by vm.settings.collectAsStateWithLifecycle()
-    val wanted = settings?.wantedDiary.orEmpty()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -514,7 +512,6 @@ private fun DiariesContent(vm: ScgoViewModel, onOpenPage: (Int) -> Unit, onOpenE
                 // Статус — отдельной строкой над названием, чтобы длинное название не сжималось до 1–2 букв в строке.
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill(d.status.label, ScgoColors.TextPrimary)
-                    if (wanted == d.id) Pill("Выбран", ScgoColors.Cyan)
                 }
                 Gap(10.dp)
                 Text(d.name, color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
@@ -573,13 +570,12 @@ private fun ExperimentalDiaryContent(vm: ScgoViewModel, d: com.scgo.app.domain.D
         } else GlassCard(Modifier.fillMaxWidth()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill(d.status.label, ScgoColors.TextPrimary)
-                if (settings?.wantedDiary == d.id) Pill("Выбран", ScgoColors.Cyan)
             }
             Gap(10.dp)
             Text(d.name, color = ScgoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
             Text(d.desc, color = ScgoColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
             Text(
-                "Вы выбрали этот дневник. Вход в него пока не подключён: приложение не умеет входить и загружать расписание, домашку и оценки, поэтому пока пользуйтесь «Моим расписанием». " +
+                "Этот дневник пока недоступен: приложение не умеет входить и загружать расписание, домашку и оценки, поэтому пока пользуйтесь «Моим расписанием». " +
                     "Чтобы ускорить подключение, нажмите «Хочу в SCGO» — тег #правка скопируется, вставьте его в чат и напишите регион и школу.",
                 color = ScgoColors.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp),
             )

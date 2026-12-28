@@ -302,7 +302,7 @@ private fun DiaryPickerCard(
                         3 -> onEljur
                         4 -> onDnevnik
                         6 -> onMosreg
-                        else -> ({ vm.setWantedDiary(d.id); onOther() })
+                        else -> onOther
                     }
                 }
                 if (ru) {
@@ -313,7 +313,8 @@ private fun DiaryPickerCard(
                     Gap(12.dp)
                     PickRow("5", "Другие", "Региональные и новые дневники (экспериментально)", "Открыть", false, onOther)
                     DiaryCatalog.others(country).forEach { d ->
-                        val active = (d.source != null && d.source == s.source) || (d.source == null && s.wantedDiary == d.id)
+                        // «Выбран» только после входа: дневник без привязки выбрать нельзя.
+                        val active = d.source != null && d.source == s.source
                         Gap(8.dp)
                         PickRow("", d.name, d.desc, if (active) "Выбран" else "Бета", active, opener(d), nested = true)
                     }
@@ -322,7 +323,7 @@ private fun DiaryPickerCard(
                 } else {
                     DiaryCatalog.forCountry(country).forEach { d ->
                         Gap(12.dp)
-                        PickRow("", d.name, d.desc, if (s.wantedDiary == d.id) "Выбран" else "Бета", s.wantedDiary == d.id, { vm.setWantedDiary(d.id); onOther() })
+                        PickRow("", d.name, d.desc, "Бета", false, onOther)
                     }
                 }
             }
