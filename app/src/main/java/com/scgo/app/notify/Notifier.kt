@@ -8,6 +8,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import androidx.core.content.res.ResourcesCompat
 import android.os.Build
 import android.os.SystemClock
 import android.widget.RemoteViews
@@ -163,25 +169,51 @@ object Notifier {
     ) {
         val left = endMs - System.currentTimeMillis()
         if (left <= 0L) { NotificationManagerCompat.from(ctx).cancel(ID_LIVE); return }
-        val screenDp = ctx.resources.displayMetrics.run { widthPixels / density }
+        val dm = ctx.resources.displayMetrics
+        val screenDp = dm.widthPixels / dm.density
         val white = Color(0xFFFFFFFF)
         val grey = Color(0xFFB8B8C0)
-        // текст рисуется картинкой: свой шрифт в RemoteViews многие оболочки игнорируют
-        fun art(t: String, sp: Float, c: Color, width: Float) = WidgetArt.line(ctx, t, sp, c, width, 1)
+        val face = runCatching { ResourcesCompat.getFont(ctx, R.font.scgo_pixel) }.getOrNull() ?: Typeface.MONOSPACE
+
+        // одна строка: длинное укорачивается, иначе карточка растёт и обрезается
+        fun art(t: String, sp: Float, c: Color, width: Float): Bitmap {
+            val p = Paint().apply { typeface = face; textSize = sp * 0.85f * dm.density }
+            var cut = t
+            while (cut.length > 3 && p.measureText(if (cut == t) cut else "$cut..") > width * dm.density) cut = cut.dropLast(1)
+            return WidgetArt.line(ctx, if (cut == t) t else "${cut.trimEnd()}..", sp, c, width, 1)
+        }
+
+        // кольцо прогресса, как на главной
+        fun ring(): Bitmap {
+            val size = (116 * dm.density).toInt()
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val cv = Canvas(bmp)
+            val w = 6 * dm.density
+            val box = RectF(w / 2, w / 2, size - w / 2, size - w / 2)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = w; strokeCap = Paint.Cap.ROUND }
+            p.color = 0xFF2C2C32.toInt()
+            cv.drawArc(box, 0f, 360f, false, p)
+            p.color = 0xFFFFFFFF.toInt()
+            cv.drawArc(box, -90f, 360f * progress.coerceIn(0f, 1f), false, p)
+            return bmp
+        }
 
         fun views(big: Boolean): RemoteViews {
             val rv = RemoteViews(ctx.packageName, if (big) R.layout.notif_live_big else R.layout.notif_live_small)
-            val width = screenDp - if (big) 90f else 200f
-            rv.setImageViewBitmap(R.id.n_title, art(title, if (big) 26f else 18f, white, width))
-            rv.setImageViewBitmap(R.id.n_sub, art(sub.ifEmpty { range }, 12f, grey, width))
             rv.setChronometerCountDown(R.id.n_timer, true)
             rv.setChronometer(R.id.n_timer, SystemClock.elapsedRealtime() + left, null, true)
             if (big) {
+                val width = screenDp - 100f
                 rv.setImageViewBitmap(R.id.n_chip, art(chip, 13f, grey, width / 2))
                 rv.setImageViewBitmap(R.id.n_range, art(range, 12f, grey, width / 2))
-                rv.setImageViewBitmap(R.id.n_caption, art(caption, 15f, grey, width / 2))
-                rv.setImageViewBitmap(R.id.n_next, art(next, 13f, grey, width))
-                rv.setProgressBar(R.id.n_progress, 1000, (progress.coerceIn(0f, 1f) * 1000).toInt(), false)
+                rv.setImageViewBitmap(R.id.n_title, art(title, 24f, white, width))
+                rv.setImageViewBitmap(R.id.n_caption, art(caption, 11f, grey, 92f))
+                rv.setImageViewBitmap(R.id.n_ring, ring())
+                rv.setImageViewBitmap(R.id.n_sub, art(sub.ifEmpty { next }, 12f, grey, width))
+            } else {
+                val width = (screenDp - 235f).coerceAtLeast(120f)
+                rv.setImageViewBitmap(R.id.n_title, art(title.removePrefix("Далее: "), 16f, white, width))
+                rv.setImageViewBitmap(R.id.n_sub, art(sub.ifEmpty { range }, 11f, grey, width))
             }
             return rv
         }
