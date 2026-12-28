@@ -27,27 +27,27 @@
             </intent-filter>
         </activity>
 
-        <receiver android:name=".widgets.LiveWidgetReceiver" android:exported="true">
+        <receiver android:name=".widgets.LiveWidgetReceiver" android:label="SCGO Live" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_live" />
         </receiver>
-        <receiver android:name=".widgets.NextLessonWidgetReceiver" android:exported="true">
+        <receiver android:name=".widgets.NextLessonWidgetReceiver" android:label="Next Lesson" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next" />
         </receiver>
-        <receiver android:name=".widgets.ScheduleWidgetReceiver" android:exported="true">
+        <receiver android:name=".widgets.ScheduleWidgetReceiver" android:label="Schedule" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_schedule" />
         </receiver>
-        <receiver android:name=".widgets.CountdownWidgetReceiver" android:exported="true">
+        <receiver android:name=".widgets.CountdownWidgetReceiver" android:label="Countdown" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_countdown" />
         </receiver>
-        <receiver android:name=".widgets.ProgressWidgetReceiver" android:exported="true">
+        <receiver android:name=".widgets.ProgressWidgetReceiver" android:label="Daily Progress" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_progress" />
         </receiver>
-        <receiver android:name=".widgets.AiWidgetReceiver" android:exported="true">
+        <receiver android:name=".widgets.AiWidgetReceiver" android:label="AI" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ai" />
         </receiver>
