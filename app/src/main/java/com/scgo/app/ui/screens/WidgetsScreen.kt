@@ -77,9 +77,14 @@ fun WidgetsScreen(s: AppSettings) {
         if (ask) AlertDialog(
             onDismissRequest = { ask = false },
             title = { Text("Нужно разрешение") },
-            text = { Text("Телефон не показал окно добавления. Включите для tik «Ярлыки на рабочем столе», вернитесь и нажмите «Добавить» ещё раз.") },
+            text = { Text("Телефон не показал окно добавления. Проверьте разрешение «Ярлыки на рабочем столе». Если оно уже включено, добавьте вручную: сведите два пальца на рабочем столе или удерживайте пустое место → Виджеты → tik.") },
             confirmButton = { TextButton(onClick = { ask = false; openShortcutPermission(ctx) }) { Text("Разрешить") } },
-            dismissButton = { TextButton(onClick = { ask = false }) { Text("Отмена") } },
+            dismissButton = {
+                TextButton(onClick = {
+                    ask = false
+                    ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Text("На рабочий стол") }
+            },
         )
         infos.forEach { w ->
             GlassCard(Modifier.fillMaxWidth()) {
