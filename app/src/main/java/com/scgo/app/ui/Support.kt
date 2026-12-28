@@ -9,9 +9,9 @@ import android.widget.Toast
 
 object SupportLinks {
     /** Telegram-канал SCGO (новости). */
-    const val CHANNEL = "https://t.me/scgo_channel"
+    const val CHANNEL = "https://t.me/tik_channel"
     /** Telegram-чат SCGO (ошибки и предложения). */
-    const val CHAT = "https://t.me/scgo_chat"
+    const val CHAT = "https://t.me/tik_chatt"
 
     fun open(ctx: Context) {
         openUrl(ctx, CHAT)
