@@ -187,7 +187,7 @@ private fun LiveContent(d: WidgetData) {
             Detail(listOf("в ${fmtHm(p.first.startMin)}", room(p.first)))
         }
         DayPhase.Finished -> Empty("Уроки закончились", "Хорошего вечера!")
-        DayPhase.NoLessons -> Empty("Сегодня уроков нет", "Откройте SCGO, чтобы настроить расписание")
+        DayPhase.NoLessons -> Empty("Сегодня уроков нет", "Откройте tik, чтобы настроить расписание")
     }
 }
 
