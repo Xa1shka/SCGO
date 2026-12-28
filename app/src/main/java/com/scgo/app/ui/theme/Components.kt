@@ -283,14 +283,20 @@ fun FitText(
 ) {
     var size by remember(text, fontSize) { mutableStateOf(fontSize) }
     val atMin = size.value <= minSize.value
+    // «Труд(технология)» переносится по скобке, а не посреди слова.
+    val shownText = if (wrap) text.replace(Regex("(?<=\\p{L})\\("), " (") else text
     Text(
-        text, modifier = modifier, color = color, fontSize = size, fontFamily = fontFamily, fontWeight = fontWeight,
+        shownText, modifier = modifier, color = color, fontSize = size, fontFamily = fontFamily, fontWeight = fontWeight,
         // Высота строки растёт вместе со шрифтом, иначе две строки наезжают друг на друга.
         lineHeight = (size.value * 1.2f).sp,
         textAlign = textAlign, maxLines = if (wrap) maxLines else 1, softWrap = wrap,
         overflow = if (wrap && atMin) TextOverflow.Ellipsis else TextOverflow.Clip,
         onTextLayout = { r ->
-            if ((r.didOverflowWidth || r.didOverflowHeight) && size.value > minSize.value) {
+            val cutWord = wrap && (0 until r.lineCount - 1).any { line ->
+                val end = r.getLineEnd(line)
+                end in 1 until shownText.length && shownText[end - 1].isLetter() && shownText[end].isLetter()
+            }
+            if ((r.didOverflowWidth || r.didOverflowHeight || cutWord) && size.value > minSize.value) {
                 size = (size.value - 0.5f).coerceAtLeast(minSize.value).sp
             }
         },
