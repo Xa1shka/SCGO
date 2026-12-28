@@ -1,5 +1,12 @@
 package com.scgo.app.ui.screens
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import android.content.Context
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -64,6 +71,16 @@ fun WidgetsScreen(s: AppSettings) {
             )
         }
         var tapped by remember { mutableStateOf<String?>(null) }
+        val view = LocalView.current
+        val scope = rememberCoroutineScope()
+        var ask by remember { mutableStateOf(false) }
+        if (ask) AlertDialog(
+            onDismissRequest = { ask = false },
+            title = { Text("Нужно разрешение") },
+            text = { Text("Телефон не показал окно добавления. Включите для tik «Ярлыки на рабочем столе», вернитесь и нажмите «Добавить» ещё раз.") },
+            confirmButton = { TextButton(onClick = { ask = false; openShortcutPermission(ctx) }) { Text("Разрешить") } },
+            dismissButton = { TextButton(onClick = { ask = false }) { Text("Отмена") } },
+        )
         infos.forEach { w ->
             GlassCard(Modifier.fillMaxWidth()) {
                 Text(w.title, color = ScgoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -72,28 +89,35 @@ fun WidgetsScreen(s: AppSettings) {
                 Gap(10.dp)
                 GhostButton("Добавить на рабочий стол", Modifier.fillMaxWidth()) {
                     val m = AppWidgetManager.getInstance(ctx)
-                    if (m.isRequestPinAppWidgetSupported) {
+                    val sent = m.isRequestPinAppWidgetSupported &&
                         m.requestPinAppWidget(ComponentName(ctx, w.receiver), null, null)
-                    }
+                    // Системное окно забирает фокус. Если фокус остался у нас, запрос проигнорирован.
+                    scope.launch { delay(1200); if (!sent || view.hasWindowFocus()) ask = true }
                     // Некоторые лаунчеры (vivo, Xiaomi) молча игнорируют запрос, поэтому подсказка нужна всегда.
                     tapped = w.title
                 }
                 if (tapped == w.title) {
                     Gap(10.dp)
                     Text(
-                        "Не появилось окно добавления? Разрешите tik добавлять ярлыки на рабочий стол в настройках приложения и нажмите ещё раз. Или вручную: удерживайте рабочий стол → Виджеты → tik.",
+                        "Если добавить не получается: удерживайте пустое место рабочего стола → Виджеты → tik.",
                         color = ScgoColors.TextSecondary, fontSize = 13.sp,
                     )
-                    Gap(8.dp)
-                    GhostButton("Открыть настройки приложения", Modifier.fillMaxWidth()) {
-                        ctx.startActivity(
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
                 }
             }
         }
         Gap(8.dp)
     }
+}
+
+/** Страница разрешения на ярлыки у vivo и Xiaomi; на остальных — настройки приложения. */
+private fun openShortcutPermission(ctx: Context) {
+    val pkg = ctx.packageName
+    val tries = listOf(
+        Intent("permission.intent.action.softPermissionDetail")
+            .setClassName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.SoftPermissionDetailActivity")
+            .putExtra("packagename", pkg),
+        Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", pkg),
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")),
+    )
+    tries.firstOrNull { runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
 }
