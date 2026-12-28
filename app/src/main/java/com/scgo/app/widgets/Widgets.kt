@@ -163,7 +163,7 @@ private fun LiveContent(d: WidgetData) {
     val tall = LocalSize.current.height >= 150.dp
     when (val p = d.snap.phase) {
         is DayPhase.InLesson -> {
-            Label("Урок ${lessonNo(p.current, d.lessons)} · до звонка", Dim)
+            Label("Урок ${lessonNo(p.current, d.lessons)} · " + if (p.next != null) "до перемены" else "до конца уроков", Dim)
             LiveTimer(p.secLeft, if (tall) 34 else 28)
             Pixel(p.current.subject, 17, Ink)
             Detail(listOf(span(p.current), room(p.current)))
@@ -202,14 +202,21 @@ class NextLessonWidget : GlanceAppWidget() {
 
 @Composable
 private fun NextContent(d: WidgetData) {
+    val lesson = d.snap.phase as? DayPhase.InLesson
     val (next, secTo) = when (val p = d.snap.phase) {
-        is DayPhase.InLesson -> p.next to p.secToNext
+        is DayPhase.InLesson -> p.next to p.secLeft
         is DayPhase.Break -> p.next to p.secLeft
         is DayPhase.BeforeSchool -> p.first to p.secLeft
         else -> null to 0
     }
-    if (next == null) { Empty("Больше уроков нет", "На сегодня всё"); return }
-    Label("Урок ${lessonNo(next, d.lessons)} · начнётся через", Dim)
+    if (next == null) {
+        if (lesson == null) { Empty("Больше уроков нет", "На сегодня всё"); return }
+        Label("До конца уроков", Dim)
+        LiveTimer(lesson.secLeft, 30)
+        Pixel(lesson.current.subject, 17, Ink)
+        return
+    }
+    Label(if (lesson != null) "До перемены · далее" else "До урока ${lessonNo(next, d.lessons)}", Dim)
     LiveTimer(secTo, 30)
     Pixel(next.subject, 17, Ink)
     Detail(listOf(span(next), room(next)))
@@ -245,8 +252,8 @@ class CountdownWidget : GlanceAppWidget() {
 @Composable
 private fun CountdownContent(d: WidgetData) {
     val (label, sec, progress) = when (val p = d.snap.phase) {
-        is DayPhase.InLesson -> Triple("до звонка", p.secLeft, p.progress)
-        is DayPhase.Break -> Triple("до начала урока", p.secLeft, p.progress)
+        is DayPhase.InLesson -> Triple(if (p.next != null) "до перемены" else "до конца уроков", p.secLeft, p.progress)
+        is DayPhase.Break -> Triple("до урока", p.secLeft, p.progress)
         is DayPhase.BeforeSchool -> Triple("до начала уроков", p.secLeft, 0f)
         else -> { Empty(if (d.snap.phase == DayPhase.Finished) "Уроки закончились" else "Сегодня уроков нет"); return }
     }
