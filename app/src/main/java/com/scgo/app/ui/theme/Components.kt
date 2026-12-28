@@ -315,7 +315,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun ScgoLogo(modifier: Modifier = Modifier, size: Int = 26) {
     Text(
-        "SCGO", modifier = modifier, color = ScgoColors.TextPrimary,
+        "tik", modifier = modifier, color = ScgoColors.TextPrimary,
         fontSize = size.sp, fontWeight = FontWeight.Normal, letterSpacing = (size / 8f).sp, fontFamily = ScgoFonts.pixel,
     )
 }
