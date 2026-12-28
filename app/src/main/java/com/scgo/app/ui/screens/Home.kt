@@ -79,12 +79,11 @@ fun HomeScreen(vm: ScgoViewModel, settings: AppSettings) {
             when (key) {
                 "HEADER" -> Header(today)
                 "NOTES" -> NotesCard()
-                "PHASE" -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    PhaseBlock(settings, snap, todayList)
-                    NewYearBlock(settings)
-                }
+                "PHASE" -> PhaseBlock(settings, snap, todayList)
+                "NEWYEAR" -> NewYearBlock(settings)
                 "DAY" -> if (snap.total > 0) DayCard(snap)
-                "EXTRAS" -> if (settings.source != Source.NONE) HomeExtras(vm, snap, today)
+                "WEEK", "HOMEWORK" -> if (settings.source != Source.NONE) HomeExtras(vm, snap, today, key)
+                "LOAD", "SUBJECTS", "WINDOWS" -> StatsBlock(vm, key)
             }
         }
         // В режиме правки перетаскиваются сами блоки страницы, а не заглушки.

@@ -248,7 +248,9 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
     val years = (data.marks.map { academicYearOfDay(it.epochDay) } + data.finals.map { it.yearOr(cur) } + cur)
         .distinct().sortedDescending()
     var yearIdx by rememberSaveable { mutableIntStateOf(0) }
-    var period by rememberSaveable { mutableIntStateOf(0) } // 0 — весь год
+    // 0 — весь год; по умолчанию открыт текущий период.
+    val nowPeriod = scheme.periodOfDay(today.toEpochDay())
+    var period by rememberSaveable(scheme) { mutableIntStateOf(nowPeriod) }
     val year = years.getOrElse(yearIdx) { years.first() }
     var openSubject by rememberSaveable { mutableStateOf<String?>(null) }
     openSubject?.let { SubjectMarksDialog(it, data, year, period, scheme) { openSubject = null } }
@@ -263,7 +265,7 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
         )
         Gap(10.dp)
         if (years.size > 1) {
-            FilterChips(years.map { yearLabel(it) }, yearIdx) { yearIdx = it; period = 0 }
+            FilterChips(years.map { yearLabel(it) }, yearIdx) { yearIdx = it; period = if (it == 0) nowPeriod else 0 }
             Gap(8.dp)
         } else {
             Text("Учебный год ${yearLabel(year)}", color = ScgoColors.TextSecondary, fontSize = 13.sp)

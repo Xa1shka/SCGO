@@ -125,6 +125,7 @@ object ColorPick {
 @Composable
 fun EditBlocks(vm: ScgoViewModel, s: AppSettings, block: @Composable (String) -> Unit) {
     val snap by vm.snapshot.collectAsStateWithLifecycle()
+    val week by vm.weekLessons.collectAsStateWithLifecycle()
     val lesson = when (val p = snap.phase) {
         is DayPhase.BeforeSchool -> p.first.subject
         is DayPhase.InLesson -> p.current.subject
@@ -132,7 +133,11 @@ fun EditBlocks(vm: ScgoViewModel, s: AppSettings, block: @Composable (String) ->
         else -> null
     }
     EditableBlocks(s.homeLayout, UiLayout.homeKeys, UiLayout.homeTitles, { vm.setHomeLayout(it) },
-        { if (it == "PHASE") listOfNotNull(lesson) else emptyList() }, block)
+        { k -> when (k) {
+            "PHASE" -> listOfNotNull(lesson)
+            "SUBJECTS" -> week.flatten().map { it.subject.trim() }.distinct()
+            else -> emptyList()
+        } }, block)
 }
 
 /** Режим правки: настоящие блоки. Зажать и перенести — порядок; зажать и отпустить — меню. */
@@ -248,15 +253,10 @@ fun EditBar(vm: ScgoViewModel, s: AppSettings) {
         Box {
             RoundButton("+") { add = true }
             DropdownMenu(expanded = add, onDismissRequest = { add = false }) {
-                if (blocks.isEmpty() && tabs.isEmpty() && s.statsLayout.none { it.startsWith("!") }) DropdownMenuItem(text = { Text("Всё уже на экране") }, onClick = { add = false })
+                if (blocks.isEmpty() && tabs.isEmpty()) DropdownMenuItem(text = { Text("Всё уже на экране") }, onClick = { add = false })
                 blocks.forEach { k ->
                     DropdownMenuItem(text = { Text(UiLayout.homeTitles[k].orEmpty()) }, onClick = {
                         add = false; vm.setHomeLayout(shown(s.homeLayout, UiLayout.homeKeys, k, true))
-                    })
-                }
-                UiLayout.resolve(s.statsLayout, UiLayout.statsKeys).filter { !it.second }.forEach { (k, _) ->
-                    DropdownMenuItem(text = { Text("Итоги: ${UiLayout.statsTitles[k]}") }, onClick = {
-                        add = false; vm.setStatsLayout(shown(s.statsLayout, UiLayout.statsKeys, k, true))
                     })
                 }
                 tabs.forEach { k ->

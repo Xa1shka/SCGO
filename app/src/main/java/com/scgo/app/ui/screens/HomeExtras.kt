@@ -49,11 +49,11 @@ private val Tnum = TextStyle(fontFeatureSettings = "tnum")
 
 /** Дополнительные карточки главной: неделя и домашка на ближайший учебный день. */
 @Composable
-fun HomeExtras(vm: ScgoViewModel, snap: DaySnapshot, today: LocalDate) {
+fun HomeExtras(vm: ScgoViewModel, snap: DaySnapshot, today: LocalDate, key: String) {
     val week by vm.weekLessons.collectAsStateWithLifecycle()
     val diary by vm.diaryData.collectAsStateWithLifecycle()
-    WeekCard(week, snap, today)
-    HomeworkCard(diary.homework.map { Triple(it.epochDay, it.subject, it.text) }, today)
+    if (key == "WEEK") WeekCard(week, snap, today)
+    else HomeworkCard(diary.homework.map { Triple(it.epochDay, it.subject, it.text) }, today)
 }
 
 // ---------------------------------------------------------------- неделя

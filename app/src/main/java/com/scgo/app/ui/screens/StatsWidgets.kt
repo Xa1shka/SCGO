@@ -1,6 +1,9 @@
 package com.scgo.app.ui.screens
 
-import com.scgo.app.domain.UiLayout
+import androidx.compose.runtime.setValue
+import com.scgo.app.ui.theme.ScgoFonts
+import com.scgo.app.ui.theme.FitText
+import androidx.compose.foundation.clickable
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -38,7 +41,19 @@ import com.scgo.app.ui.theme.ScgoColors
 import com.scgo.app.ui.theme.SectionTitle
 
 @Composable
-fun StatsScreen(vm: ScgoViewModel, settings: com.scgo.app.domain.AppSettings) {
+fun StatsScreen(vm: ScgoViewModel) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text("Статистика", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
+        listOf("TODAY", "WEEK", "LOAD", "SUBJECTS", "WINDOWS", "SHARE").forEach { StatsBlock(vm, it) }
+    }
+}
+
+/** Один раздел статистики: используется и в «Итогах», и отдельным блоком на главной. */
+@Composable
+fun StatsBlock(vm: ScgoViewModel, key: String) {
     val snap by vm.snapshot.collectAsStateWithLifecycle()
     val week by vm.weekLessons.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
@@ -57,9 +72,8 @@ fun StatsScreen(vm: ScgoViewModel, settings: com.scgo.app.domain.AppSettings) {
         }
     }
 
-    val block: @Composable (String) -> Unit = { key ->
-        when (key) {
-            "TODAY" -> {
+    when (key) {
+        "TODAY" -> {
         SectionTitle("Сегодня")
         GlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -68,8 +82,8 @@ fun StatsScreen(vm: ScgoViewModel, settings: com.scgo.app.domain.AppSettings) {
             Gap(12.dp)
             ProgressBar(snap.dayProgress)
         }
-            }
-            "WEEK" -> {
+        }
+        "WEEK" -> {
         SectionTitle("Неделя")
         GlassCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -78,38 +92,39 @@ fun StatsScreen(vm: ScgoViewModel, settings: com.scgo.app.domain.AppSettings) {
             Gap(12.dp)
             ProgressBar(if (weekTotal == 0) 0f else weekDone.toFloat() / weekTotal)
         }
-            }
-            "LOAD" -> {
+        }
+        "LOAD" -> {
         // ---- SCGO Statistics: нагрузка по дням, предметы, «окна», шеринг ----
         SectionTitle("Нагрузка по дням")
         GlassCard(Modifier.fillMaxWidth()) {
             val names = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+            var picked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(-1) }
+            val sel = if (picked < 0) todayIdx else picked
             val max = (week.maxOfOrNull { it.size } ?: 0).coerceAtLeast(1)
-            Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.fillMaxWidth().height(130.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
                 names.forEachIndexed { i, n ->
                     val c = week.getOrNull(i)?.size ?: 0
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.clickable { picked = i }.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("$c", color = ScgoColors.TextSecondary, fontSize = 11.sp)
                         Box(
                             Modifier.width(22.dp).height((6 + 64f * c / max).dp).clip(RoundedCornerShape(6.dp))
-                                .background(if (i == todayIdx) ScgoColors.Cyan else ScgoColors.Violet.copy(alpha = 0.7f))
+                                .background(if (i == sel) ScgoColors.Cyan else ScgoColors.Violet.copy(alpha = 0.7f))
                         )
-                        Text(n, color = if (i == todayIdx) ScgoColors.TextPrimary else ScgoColors.TextDim, fontSize = 11.sp)
+                        Text(n, color = if (i == sel) ScgoColors.TextPrimary else ScgoColors.TextDim, fontSize = 11.sp)
                     }
                 }
             }
-            val busiest = week.indices.maxByOrNull { week[it].size }
-            val active = week.count { it.isNotEmpty() }
-            if (busiest != null && week[busiest].isNotEmpty()) {
-                Gap(10.dp)
-                Text(
-                    "Самый насыщенный день — ${names[busiest]} (${week[busiest].size} ур.). В среднем ${"%.1f".format(weekTotal.toFloat() / active.coerceAtLeast(1))} урока в учебный день.",
-                    color = ScgoColors.TextSecondary, fontSize = 13.sp,
-                )
+            val day = week.getOrNull(sel).orEmpty()
+            val active = week.count { it.isNotEmpty() }.coerceAtLeast(1)
+            Gap(10.dp)
+            Text("${names[sel]}: уроков — ${day.size}", color = ScgoColors.TextPrimary, fontSize = 18.sp, fontFamily = ScgoFonts.pixel)
+            day.sortedBy { it.startMin }.forEach {
+                Text("${fmtHm(it.startMin)}  ${it.subject}", color = ScgoColors.TextSecondary, fontSize = 13.sp)
             }
+            Text("В среднем за день: ${Math.round(weekTotal.toFloat() / active)}", color = ScgoColors.TextDim, fontSize = 12.sp)
         }
-            }
-            "SUBJECTS" -> {
+        }
+        "SUBJECTS" -> {
         val bySubject = week.flatten().groupBy { it.subject.trim() }
             .map { (k, v) -> Triple(k, v.size, v.sumOf { it.endMin - it.startMin }) }
             .sortedByDescending { it.third }
@@ -128,8 +143,8 @@ fun StatsScreen(vm: ScgoViewModel, settings: com.scgo.app.domain.AppSettings) {
                 }
             }
         }
-            }
-            "WINDOWS" -> {
+        }
+        "WINDOWS" -> {
         // «Окно» — редкая, нетипичная перемена. Длительность, которая повторяется чаще двух раз за день
         // (обычные 10-минутные перемены), окном не считается. Из оставшихся берём три самые большие;
         // если третья равна второй, показываем две.
@@ -139,19 +154,18 @@ fun StatsScreen(vm: ScgoViewModel, settings: com.scgo.app.domain.AppSettings) {
         val windows = gaps.take(3).let { top ->
             if (top.size == 3 && gapLen(top[2]) == gapLen(top[1])) top.take(2) else top
         }
-        SectionTitle("«Окна» сегодня · топ перемен")
-        GlassCard(Modifier.fillMaxWidth()) {
-            if (windows.isEmpty()) {
-                Text("Окон сегодня нет: все перемены обычные.", color = ScgoColors.TextSecondary, fontSize = 14.sp)
-            } else windows.forEach { (a, b) ->
-                Text(
-                    "${fmtHm(a.endMin)}–${fmtHm(b.startMin)} · ${b.startMin - a.endMin} мин между «${a.subject}» и «${b.subject}»",
-                    color = ScgoColors.TextPrimary, fontSize = 14.sp,
-                )
+        SectionTitle("Окна сегодня")
+        if (windows.isEmpty()) GlassCard(Modifier.fillMaxWidth()) {
+            Text("Все перемены обычные", color = ScgoColors.TextSecondary, fontSize = 14.sp)
+        } else windows.forEach { (a, b) ->
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text("${b.startMin - a.endMin} минут · с ${fmtHm(a.endMin)} до ${fmtHm(b.startMin)}", color = ScgoColors.TextDim, fontSize = 13.sp)
+                FitText("${fmtHm(a.endMin)}–${fmtHm(b.startMin)}", color = ScgoColors.TextPrimary, fontSize = 34.sp, minSize = 20.sp, fontFamily = ScgoFonts.pixel)
+                Text("${a.subject} → ${b.subject}", color = ScgoColors.TextSecondary, fontSize = 14.sp)
             }
         }
-            }
-            "SHARE" -> {
+        }
+        "SHARE" -> {
         val ctx = LocalContext.current
         GradientButton("Поделиться расписанием на сегодня", Modifier.fillMaxWidth(), enabled = todayList.isNotEmpty()) {
             val text = buildString {
@@ -167,22 +181,10 @@ fun StatsScreen(vm: ScgoViewModel, settings: com.scgo.app.domain.AppSettings) {
                 Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Поделиться")
             )
         }
-            }
         }
     }
-    val editing by vm.editing.collectAsStateWithLifecycle()
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text("Статистика", color = ScgoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal, fontFamily = com.scgo.app.ui.theme.ScgoFonts.pixel)
-        if (editing) EditableBlocks(
-            settings.statsLayout, UiLayout.statsKeys, UiLayout.statsTitles, { vm.setStatsLayout(it) },
-            { if (it == "SUBJECTS") week.flatten().map { l -> l.subject.trim() }.distinct() else emptyList() }, block,
-        ) else (if (settings.customUi) UiLayout.visible(settings.statsLayout, UiLayout.statsKeys) else UiLayout.statsKeys).forEach { block(it) }
-    }
 }
+
 
 private fun gapLen(p: Pair<com.scgo.app.domain.Lesson, com.scgo.app.domain.Lesson>): Int = p.second.startMin - p.first.endMin
 
