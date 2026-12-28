@@ -272,6 +272,9 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
             Gap(8.dp)
         }
         FilterChips(listOf("Весь год") + (1..scheme.count).map { scheme.label(it) }, period) { period = it }
+        Gap(14.dp)
+        if (data.finals.isEmpty()) Text("Итоговых оценок пока нет", color = ScgoColors.TextDim, fontSize = 13.sp)
+        else FinalsBlock(data.finals, year, period)
     }
 
     val title = if (period == 0) "за год ${yearLabel(year)}" else "${scheme.label(period)}, ${yearLabel(year)}"
@@ -279,16 +282,6 @@ private fun MarksPage(vm: ScgoViewModel, data: DiaryData, today: LocalDate) {
     val scoped = if (period == 0) inYear else inYear.filter { scheme.periodOfDay(it.epochDay) == period }
 
     PastYearsCard(vm, data, cur)
-
-    SectionTitle("Итоговые оценки")
-    if (data.finals.isEmpty()) {
-        EmptyCard(
-            "Итоговых оценок пока нет",
-            "Они появятся, когда школа выставит их за четверть, семестр или год. Если оценки за прошлые периоды не видны, на вкладке «Уроки» нажмите «Загрузить прошлые недели».",
-        )
-    } else {
-        FinalsBlock(data.finals, year, period)
-    }
 
     SectionTitle("Подробнее · $title")
     val bySubject = scoped.groupBy { it.subject }.toSortedMap()
@@ -577,10 +570,12 @@ private fun FinalsBlock(allFinals: List<com.scgo.app.domain.FinalMark>, year: In
     val inYear = allFinals.filter { it.yearOr(cur) == year }
     val finals = if (period == 0) inYear else inYear.filter { finalPeriodNumber(it.period) == period }
     if (finals.isEmpty()) {
-        EmptyCard("Итоговых за этот период нет", "Школа ещё не выставила их или они не загружены.")
+        Text("Итоговых за этот период пока нет", color = ScgoColors.TextDim, fontSize = 13.sp)
         return
     }
-    GlassCard(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth()) {
+        Text("Итоговые", color = ScgoColors.TextDim, fontSize = 13.sp)
+        Gap(8.dp)
         if (period == 0) {
             finals.groupBy { it.subject }.toSortedMap().entries.forEachIndexed { idx, (subject, list) ->
                 if (idx > 0) Gap(14.dp)
