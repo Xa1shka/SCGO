@@ -13,14 +13,12 @@ object UiLayout {
     /** Вкладку «Опции» скрыть нельзя: иначе пользователь не сможет вернуть настройки. */
     val lockedTabs = setOf("SETTINGS")
 
-    val homeKeys = listOf("HEADER", "PHASE", "EXTRAS", "NOTES")
-    val homeTitles = mapOf(
-        "HEADER" to "Заголовок с датой",
-        "NOTES" to "Заметки",
-        "PHASE" to "Текущий урок и таймер",
-        "DAY" to "Прогресс дня",
-        "EXTRAS" to "Неделя и домашка",
-    )
+    val homeKeys = listOf("HEADER", "PHASE", "NEWYEAR", "WEEK", "HOMEWORK", "NOTES", "LOAD", "SUBJECTS", "WINDOWS")
+    /** Эти блоки не показаны, пока их не добавят через «+». */
+    private val optional = setOf("LOAD", "SUBJECTS", "WINDOWS")
+    val homeTitles = mapOf("HEADER" to "Дата", "PHASE" to "Текущий урок", "NEWYEAR" to "Новый год",
+        "WEEK" to "Неделя", "HOMEWORK" to "Домашка", "NOTES" to "Заметки", "LOAD" to "Нагрузка по дням",
+        "SUBJECTS" to "Предметы за неделю", "WINDOWS" to "Окна сегодня")
 
     val statsKeys = listOf("TODAY", "WEEK", "LOAD", "SUBJECTS", "WINDOWS", "SHARE")
     val statsTitles = mapOf("TODAY" to "Сегодня", "WEEK" to "Неделя", "LOAD" to "Нагрузка по дням",
@@ -36,7 +34,7 @@ object UiLayout {
             val k = raw.removePrefix("!")
             if (k in defaults && out.none { it.first == k }) out += k to (!hidden || k in locked)
         }
-        for (k in defaults) if (out.none { it.first == k }) out += k to true
+        for (k in defaults) if (out.none { it.first == k }) out += k to (k !in optional)
         return out
     }
 
@@ -52,4 +50,4 @@ fun AppSettings.visibleTabKeys(): List<String> =
 
 /** Блоки главной экрана в нужном порядке с учётом «своего интерфейса». */
 fun AppSettings.visibleHomeBlocks(): List<String> =
-    if (customUi) UiLayout.visible(homeLayout, UiLayout.homeKeys) else UiLayout.homeKeys
+    UiLayout.visible(if (customUi) homeLayout else emptyList(), UiLayout.homeKeys)
