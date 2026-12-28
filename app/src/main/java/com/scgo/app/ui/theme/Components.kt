@@ -264,6 +264,8 @@ fun FitText(
     val atMin = size.value <= minSize.value
     Text(
         text, modifier = modifier, color = color, fontSize = size, fontFamily = fontFamily, fontWeight = fontWeight,
+        // Высота строки растёт вместе со шрифтом, иначе две строки наезжают друг на друга.
+        lineHeight = (size.value * 1.2f).sp,
         textAlign = textAlign, maxLines = if (wrap) maxLines else 1, softWrap = wrap,
         overflow = if (wrap && atMin) TextOverflow.Ellipsis else TextOverflow.Clip,
         onTextLayout = { r ->
