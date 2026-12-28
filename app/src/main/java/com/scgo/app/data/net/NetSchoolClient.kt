@@ -1,5 +1,6 @@
 package com.scgo.app.data.net
 
+import okhttp3.MediaType.Companion.toMediaType
 import com.scgo.app.data.db.LessonEntity
 import com.scgo.app.domain.FinalMark
 import com.scgo.app.domain.HomeworkItem
@@ -226,6 +227,71 @@ class NetSchoolClient(rawUrl: String) {
     }
 
     /** Имя учителя по заданию (карточка задания). Пустая строка, если сервер его не отдал. */
+    /**
+     * Отчёт «Итоговые отметки» — тем же путём, что и сайт: фильтры, постановка в очередь,
+     * ожидание готовности по WebSocket (SignalR) и скачивание HTML.
+     */
+    fun totalMarks(): List<FinalMark> {
+        var step = "фильтры"
+        try {
+            val sources = JSONObject(exec(req("reports/studenttotalmarks"))).getJSONArray("filterSources")
+            val selected = org.json.JSONArray()
+            for (i in 0 until sources.length()) {
+                val f = sources.getJSONObject(i)
+                val value = f.optString("defaultValue").takeIf { it.isNotBlank() && it != "null" }
+                    ?: f.optJSONArray("items")?.optJSONObject(0)?.optString("value") ?: continue
+                selected.put(JSONObject().put("filterId", f.getString("filterId")).put("filterValue", value))
+            }
+            step = "очередь"
+            val body = JSONObject().put("selectedData", selected).put("params", org.json.JSONArray())
+                .toString().toRequestBody("application/json".toMediaType())
+            val task = JSONObject(exec(req("reports/studenttotalmarks/queue").post(body))).get("taskId")
+
+            step = "ожидание"
+            val done = java.util.concurrent.CountDownLatch(1)
+            var file: String? = null
+            var fail: String? = null
+            val end = "\u001e"
+            val socket = http.newWebSocket(
+                req("signalr/queueHub?access_token=" + java.net.URLEncoder.encode(token.orEmpty(), "UTF-8")).build(),
+                object : okhttp3.WebSocketListener() {
+                    override fun onOpen(webSocket: okhttp3.WebSocket, response: okhttp3.Response) {
+                        webSocket.send("{\"protocol\":\"json\",\"version\":1}$end")
+                    }
+                    override fun onMessage(webSocket: okhttp3.WebSocket, text: String) {
+                        text.split(end).filter { it.isNotBlank() }.forEach { part ->
+                            val m = JSONObject(part)
+                            if (m.length() == 0) { // ответ на рукопожатие
+                                val call = JSONObject().put("type", 1).put("target", "StartTask")
+                                    .put("invocationId", "0").put("arguments", org.json.JSONArray().put(task))
+                                webSocket.send(call.toString() + end)
+                            }
+                            val a = m.optJSONArray("arguments")?.optJSONObject(0)
+                            when (m.optString("target").lowercase()) {
+                                "complete" -> { file = a?.optString("data")?.ifBlank { a.optString("Data") }; done.countDown() }
+                                "error" -> { fail = a?.toString() ?: part; done.countDown() }
+                            }
+                        }
+                    }
+                    override fun onFailure(webSocket: okhttp3.WebSocket, t: Throwable, response: okhttp3.Response?) {
+                        fail = "соединение ${response?.code ?: t.javaClass.simpleName}"; done.countDown()
+                    }
+                },
+            )
+            val ready = done.await(30, TimeUnit.SECONDS)
+            socket.cancel()
+            val id = file?.takeIf { it.isNotBlank() } ?: error(fail ?: if (ready) "пустой ответ" else "сервер не ответил за 30 с")
+
+            step = "разбор"
+            val marks = parseTotalMarks(exec(req("files/$id")), com.scgo.app.domain.academicYearOf(LocalDate.now()))
+            NsReport.error = if (marks.isEmpty()) "Отчёт загружен, но отметок в нём не найдено" else null
+            return marks
+        } catch (e: Exception) {
+            NsReport.error = "Отчёт с итоговыми: $step — ${e.message ?: e.javaClass.simpleName}"
+            return emptyList()
+        }
+    }
+
     fun teacherOf(assignmentId: Int): String = runCatching {
         val o = JSONObject(exec(req("student/diary/assigns/$assignmentId?studentId=$studentId")))
         val t = o.optJSONArray("teachers")
