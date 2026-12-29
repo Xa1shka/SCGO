@@ -212,7 +212,7 @@ object Notifier {
                 rv.setImageViewBitmap(R.id.n_sub, art(sub.ifEmpty { next }, 12f, grey, width))
             } else {
                 val width = (screenDp - 235f).coerceAtLeast(120f)
-                rv.setImageViewBitmap(R.id.n_title, art(title.removePrefix("Далее: "), 16f, white, width))
+                rv.setImageViewBitmap(R.id.n_title, art(title.removePrefix("Далее: "), 15f, white, width))
                 rv.setImageViewBitmap(R.id.n_sub, art(sub.ifEmpty { range }, 11f, grey, width))
             }
             return rv
