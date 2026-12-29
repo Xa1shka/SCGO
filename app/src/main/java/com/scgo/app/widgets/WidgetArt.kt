@@ -63,6 +63,22 @@ object WidgetArt {
      * Блок текста без «…»: кегль уменьшается, а если и так не влезает, строки переносятся.
      * Крупное рисуется пиксельным шрифтом, мелкое — обычным.
      */
+    /** Кольцо прогресса, как на главном экране. */
+    fun ring(ctx: Context, sizeDp: Float, progress: Float, color: Color): Bitmap {
+        val dm = ctx.resources.displayMetrics
+        val size = (sizeDp * dm.density).toInt().coerceIn(1, 600)
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val w = size * 0.06f
+        val box = android.graphics.RectF(w / 2, w / 2, size - w / 2, size - w / 2)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = w; strokeCap = Paint.Cap.ROUND }
+        val cv = android.graphics.Canvas(bmp)
+        p.color = 0x33FFFFFF
+        cv.drawArc(box, 0f, 360f, false, p)
+        p.color = color.toArgb()
+        cv.drawArc(box, -90f, 360f * progress.coerceIn(0f, 1f), false, p)
+        return bmp
+    }
+
     fun line(ctx: Context, text: String, sizeSp: Float, color: Color, maxWidthDp: Float, maxLines: Int = 2): Bitmap {
         val d = ctx.resources.displayMetrics.density
         val maxPx = maxWidthDp.coerceAtLeast(20f) * d
