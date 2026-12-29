@@ -281,7 +281,7 @@ private fun DiaryPickerCard(
     val ru = country == Countries.default.code
     GlassCard(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable { open = !open }.padding(vertical = 4.dp),
+            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -312,12 +312,6 @@ private fun DiaryPickerCard(
                     }
                     Gap(12.dp)
                     PickRow("5", "Другие", "Региональные и новые дневники (экспериментально)", "Открыть", false, onOther)
-                    DiaryCatalog.others(country).forEach { d ->
-                        // «Выбран» только после входа: дневник без привязки выбрать нельзя.
-                        val active = d.source != null && d.source == s.source
-                        Gap(8.dp)
-                        PickRow("", d.name, d.desc, if (active) "Выбран" else "Бета", active, opener(d), nested = true)
-                    }
                     Gap(12.dp)
                     PickRow("6", "Моё расписание", "Без электронного дневника: расписание вручную", if (s.source == Source.CUSTOM) "Выбран" else "Выбрать", s.source == Source.CUSTOM, onCustom)
                 } else {
@@ -335,7 +329,7 @@ private fun DiaryPickerCard(
 private fun PickRow(number: String, title: String, desc: String, pill: String, active: Boolean, onClick: () -> Unit, nested: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().padding(start = if (nested) 30.dp else 0.dp)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
+            .clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
         if (!nested) Text(number, color = ScgoColors.TextDim, fontSize = 12.sp, fontFamily = com.scgo.app.ui.theme.ScgoFonts.text, modifier = Modifier.width(30.dp))
