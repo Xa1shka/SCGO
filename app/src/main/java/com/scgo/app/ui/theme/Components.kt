@@ -58,6 +58,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -138,6 +141,7 @@ fun Modifier.pressFx(
     pressedScale: Float = 0.96f,
     editKey: String? = null,
     editTitle: String = "Цвет кнопок",
+    clipContent: Boolean = true,
     onClick: () -> Unit,
 ): Modifier {
     val tab = LocalUiTab.current
@@ -186,13 +190,15 @@ fun Modifier.pressFx(
                 )
             }
         }
-        .clip(shape)
+        .then(if (clipContent) Modifier.clip(shape) else Modifier)
         .drawWithContent {
-            tint?.let { drawRect(it.copy(alpha = 0.4f)) }
+            // подсветка и волна всегда остаются внутри формы, даже если содержимое не обрезается
+            val area = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithContent)) }
+            tint?.let { clipPath(area) { drawRect(it.copy(alpha = 0.4f)) } }
             drawContent()
             if (fade.value > 0.01f) {
                 val maxR = kotlin.math.hypot(size.width, size.height)
-                drawCircle(Color.White.copy(alpha = 0.14f * fade.value), maxR * grow.value, touch)
+                clipPath(area) { drawCircle(Color.White.copy(alpha = 0.14f * fade.value), maxR * grow.value, touch) }
             }
         }
 }
@@ -200,7 +206,10 @@ fun Modifier.pressFx(
 /** Замена foundation.clickable для всего приложения: те же параметры плюс эффект нажатия. */
 @Composable
 fun Modifier.clickable(enabled: Boolean = true, shape: Shape? = null, onClick: () -> Unit): Modifier =
-    pressFx(enabled = enabled, shape = shape ?: RoundedCornerShape(12.dp), blurRadius = 3.dp, pressedScale = 0.97f, onClick = onClick)
+    pressFx(
+        enabled = enabled, shape = shape ?: RoundedCornerShape(12.dp), blurRadius = 3.dp, pressedScale = 0.97f,
+        clipContent = shape != null, onClick = onClick,
+    )
 
 /** Плоская поверхность: один цвет, без градиентов, бликов и обводок. Параметры оставлены для совместимости. */
 @Composable
@@ -426,7 +435,7 @@ val screenArrangement = Arrangement.spacedBy(14.dp)
 
 /** Фишка: по тапу текст вырастает и пружинит обратно. */
 @Composable
-fun Modifier.popOnTap(): Modifier = pressFx(shape = RoundedCornerShape(16.dp)) {}
+fun Modifier.popOnTap(): Modifier = pressFx(shape = RoundedCornerShape(16.dp), clipContent = false) {}
 
 /** Цифры таймера «перекатываются», когда меняются. */
 @Composable
